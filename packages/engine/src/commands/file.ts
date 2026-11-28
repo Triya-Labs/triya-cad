@@ -50,6 +50,12 @@
 // third-party software it ships and the PlaneGCS module's LGPL and MPL notices. Like OPTIONS it
 // asks the app to show its dialog, waits until it closes, runs transparently and edits nothing.
 //
+// HELP (M10-04): AutoCAD 2024 Help, "HELP (Command)": "Displays the Help system", and "When you
+// press F1 or enter 'HELP while a command is active, Help for that command is displayed". Triya's
+// help is its own pages (`/help/`, built with the app and kept offline), which the app opens in a
+// tab of their own on the topic of the command running; like ABOUT it runs transparently and
+// edits nothing.
+//
 // NEW and QNEW (M5-10): AutoCAD 2024 Help, "NEW": "Creates a new drawing" from the template chosen
 // in the Select Template dialog box; "QNEW": "Starts a new drawing from the default drawing
 // template file", opening Select Template when none is set. The new drawing is the app's (a tab of
@@ -74,8 +80,11 @@ function fileCommand(name: string, action: FileAction): CommandDef {
   };
 }
 
-/** OPTIONS (OP) and ABOUT: a dialog of the app's that edits nothing, inside another command too. */
-function appDialogCommand(name: string, action: 'options' | 'about'): CommandDef {
+/**
+ * OPTIONS (OP), ABOUT and HELP: a window of the app's that edits nothing, inside another command
+ * too.
+ */
+function appDialogCommand(name: string, action: 'options' | 'about' | 'help'): CommandDef {
   return {
     name,
     transparent: true,
@@ -281,6 +290,7 @@ export const FILE_COMMANDS: readonly (() => CommandDef)[] = [
   () => fileCommand('PUBLISH', 'publish'),
   () => appDialogCommand('OPTIONS', 'options'),
   () => appDialogCommand('ABOUT', 'about'),
+  () => appDialogCommand('HELP', 'help'),
   previewCommand,
   () => exportCommand('EXPORT', 'export'),
   () => exportCommand('EXPORTPDF', 'exportpdf'),

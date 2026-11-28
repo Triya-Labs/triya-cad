@@ -13,6 +13,11 @@ import { DYN_DEFAULT_UNITS, type DynUnits } from './dynamic-input';
 export interface CommandLineState {
   /** The command history, as the text window (F2) shows it. */
   readonly lines: readonly string[];
+  /**
+   * The command running (not one run transparently inside it), or undefined at `Command:`: F1
+   * opens its help topic (M10-04).
+   */
+  readonly command?: string | undefined;
   /** The prompt the command engine waits at, or undefined at `Command:`. */
   readonly prompt: Prompt | undefined;
   /**
@@ -62,7 +67,9 @@ export function follow(state: CommandLineState, o: CommandOutput): CommandLineSt
         units: { units: o.units, angles: o.angles, ucs: o.ucs },
       };
     case 'idle':
-      return { ...state, prompt: undefined, promptText: 'Command:' };
+      return { ...state, command: undefined, prompt: undefined, promptText: 'Command:' };
+    case 'start':
+      return o.transparent ? state : { ...state, command: o.command };
     // A command waits on a dialog of the app's (M2-41): the prompt line is empty, as AutoCAD's.
     case 'waiting':
       return { ...state, prompt: undefined, promptText: '' };

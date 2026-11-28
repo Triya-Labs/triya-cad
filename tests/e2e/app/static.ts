@@ -43,8 +43,10 @@ export async function serveBuild(): Promise<StaticApp> {
       res.writeHead(403).end();
       return;
     }
-    // A path that is no file is the app (as a static host's SPA fallback).
-    if (!existsSync(file) || statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+    // A folder is its index.html (the help pages, /help/, M10-04), as a static host serves it, and
+    // a path that is no file is the app (as a static host's SPA fallback).
+    if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!existsSync(file)) file = path.join(DIST, 'index.html');
     const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
     const body = overrides.get(pathname) ?? readFileSync(file);
     // As a host would: hashed assets forever, everything else revalidated.

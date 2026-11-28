@@ -206,6 +206,8 @@ describe('palette search', () => {
       // M4-07 part 4: HATCHEDIT and -HATCHEDIT.
       'HATCHEDIT',
       'HATCHTOBACK',
+      // M10-04: HELP, the help pages.
+      'HELP',
       'HIDEPALETTES',
       'ID',
       'IMAGEADJUST',
