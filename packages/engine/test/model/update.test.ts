@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEntity, updateEntity, updateRecord, type EntityPatch } from '../../src/model/index';
+import { deepFreeze } from '../../src/model/update';
 import { circleGeom, entityInit, layer, lineGeom } from './fixtures';
 
 describe('createEntity', () => {
@@ -84,5 +85,35 @@ describe('updateRecord', () => {
     expect(l.frozen).toBe(false);
     expect(Object.isFrozen(next)).toBe(true);
     expect(() => updateRecord(l, { handle: '99' } as never)).toThrow(/cannot change/);
+  });
+});
+
+describe('deepFreeze', () => {
+  it('freezes every object and array within, leaving typed arrays and values as they are', () => {
+    const bytes = new Uint8Array([1, 2]);
+    const shared = Object.freeze({ x: 1 });
+    const value = {
+      n: 1,
+      s: 'a',
+      none: null,
+      list: [{ a: [1, { b: 2 }] }, 3, 'x', bytes],
+      nested: { deeper: { deepest: {} } },
+      shared,
+    };
+    expect(deepFreeze(value)).toBe(value);
+    const frozen = [
+      value,
+      value.list,
+      value.list[0]!,
+      (value.list[0] as { a: unknown[] }).a,
+      (value.list[0] as { a: unknown[] }).a[1]!,
+      value.nested,
+      value.nested.deeper,
+      value.nested.deeper.deepest,
+    ];
+    for (const o of frozen) expect(Object.isFrozen(o)).toBe(true);
+    expect(Object.isFrozen(bytes)).toBe(false);
+    expect(deepFreeze(5)).toBe(5);
+    expect(deepFreeze(null)).toBe(null);
   });
 });

@@ -93,6 +93,7 @@ export {
   RendererHost,
   preloadRenderWorker,
   type HostCanvas,
+  type PreloadedRenderWorker,
   type RenderWorker,
   type RendererHostOptions,
   type RendererMode,
@@ -103,6 +104,7 @@ export {
   fontBookOf,
   type FontSources,
   type PlotRequest,
+  type PreparedDocument,
   type RenderDocument,
   type RenderSessionOptions,
 } from './session';

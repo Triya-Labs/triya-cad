@@ -70,6 +70,8 @@ export type HostMessage =
        */
       readonly type: 'preload';
       readonly port: unknown;
+      /** The fonts the document's text is bounded in as it comes; the canvas's may differ. */
+      readonly fonts?: FontSources;
     }
   | {
       readonly type: 'init';

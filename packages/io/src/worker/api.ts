@@ -83,10 +83,10 @@ export function createIoApi() {
       kept = new KeptDrawing(bytes, format);
       const doc = kept.read();
       await onProgress?.({ stage: 'map', fraction: 0.9 });
-      const result = kept.map(doc);
-      // The drawing's first render worker gets the document first, straight from here: it
-      // takes its copy while the page takes its own (M10-01 part 2b).
-      render?.postMessage({ init: result.init });
+      // The drawing's first render worker gets the document first, straight from here and as
+      // soon as it is mapped: it takes its copy while this worker measures the drawing and the
+      // page takes its own (M10-01 part 2b).
+      const result = kept.map(doc, render && ((init) => render.postMessage({ init })));
       await onProgress?.({ stage: 'done', fraction: 1 });
       return result;
     },

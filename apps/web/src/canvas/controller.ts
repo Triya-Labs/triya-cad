@@ -277,14 +277,16 @@ export type CanvasMode = 'none' | 'pan' | 'zoom' | 'window';
  * draw in a worker: the I/O worker posts the drawing's document on its port, and the drawing's
  * first canvas takes it.
  */
-export const preloadedRenderers = new PreloadedRenderers(() => {
+export const preloadedRenderers = new PreloadedRenderers((fonts: FontSources) => {
   if (
     typeof OffscreenCanvas === 'undefined' ||
     !('transferControlToOffscreen' in HTMLCanvasElement.prototype)
   )
     return undefined;
   const worker = new RenderWorker();
-  return { worker, port: preloadRenderWorker(worker) };
+  // Its text is bounded in the fonts of now: the canvas sends fonts only if they changed since.
+  const port = preloadRenderWorker(worker, fonts);
+  return { worker: { worker, fonts, terminate: () => worker.terminate() }, port };
 });
 
 /** SNAPMODE and GRIDMODE of the viewport a canvas works in, and where they are kept. */

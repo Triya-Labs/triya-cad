@@ -10,19 +10,19 @@ export interface Preload<W, P> {
   readonly port: P;
 }
 
-export class PreloadedRenderers<W extends { terminate(): void }, P> {
-  readonly #start: () => Preload<W, P> | undefined;
+export class PreloadedRenderers<W extends { terminate(): void }, P, A extends unknown[] = []> {
+  readonly #start: (...args: A) => Preload<W, P> | undefined;
   /** By the opened drawing's init, which its canvases draw: the worker no canvas took yet. */
   readonly #kept = new Map<object, W>();
 
   /** `start` gives undefined where a canvas cannot draw in a worker. */
-  constructor(start: () => Preload<W, P> | undefined) {
+  constructor(start: (...args: A) => Preload<W, P> | undefined) {
     this.#start = start;
   }
 
   /** A render worker for a drawing about to open, waiting for its document on `port`. */
-  start(): Preload<W, P> | undefined {
-    return this.#start();
+  start(...args: A): Preload<W, P> | undefined {
+    return this.#start(...args);
   }
 
   /** The drawing opened: `worker` holds its document, until its first canvas takes it. */

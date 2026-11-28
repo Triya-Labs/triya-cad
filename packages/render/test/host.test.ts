@@ -286,7 +286,7 @@ describe('RendererHost', () => {
       const host = new RendererHost({
         canvas: canvas(visible, true),
         document,
-        preloaded: worker,
+        preloaded: { worker },
         createWorker: () => {
           throw new Error('a second worker');
         },
@@ -311,7 +311,7 @@ describe('RendererHost', () => {
     const host = new RendererHost({
       canvas: canvas(surface('v'), true),
       document: { init: drawingInit([]), block: MODEL },
-      preloaded: worker,
+      preloaded: { worker },
       createLayer: () => surface('l'),
     });
     expect(host.mode).toBe('main');

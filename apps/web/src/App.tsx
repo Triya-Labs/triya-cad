@@ -2263,7 +2263,7 @@ async function open(
   // Its engine worker loads while the file is read (M4-22), and so does the render worker of
   // its first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b).
   nextEngineWorker.start();
-  const render = preloadedRenderers.start();
+  const render = preloadedRenderers.start(fonts.sources());
   let bytes: Uint8Array | undefined;
   try {
     bytes = new Uint8Array(await (await file.getFile()).arrayBuffer());
