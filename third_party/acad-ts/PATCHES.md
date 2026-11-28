@@ -3491,3 +3491,20 @@ A shape file's STYLE record has an empty name, and the table keeps each under a 
 `decodeCadString` constructs a new `TextDecoder` per call, and `DxfTextReader` calls it once per line. In browsers constructing a `TextDecoder` is expensive, so reading a 27 MB ASCII DXF (100,000 entities) spent about half its time there. This returns short all-ASCII byte runs directly (identical output for every supported code page except UTF-16LE, which still goes through the decoder) and caches one decoder per encoding label for the rest. `decode` without `{ stream: true }` resets the decoder each call, so reuse does not change results.
 
 </details>
+
+### 0192 — a reference moved to another table entry is found under its own key
+
+- **File:** `third_party/acad-ts-patches/0192-reference-handler-finds-a-holder-by-its-key.patch`
+- **Touches:** `src/CadObjectReferenceHandler.ts`
+- **Symptom:** When an object's reference to a table entry changed (an entity's layer or linetype, set as the entity is made and again as it is read), `CadObjectReferenceHandler.addReference` took its earlier reference off by searching the holders of every key the table lists. Reading the generated `bench-100k` DXF (M10-01 part 2) spent 0.26 s of the I/O worker's 2.2 s read there.
+- **Fix:** each holder records the key it is listed under (`changeKey` moves it with its set), and only that key's holders are searched. Which holders are listed where is unchanged.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0192 an object referred to another table entry is not searched for under every key" (counts the walks over the layers table's keys while an entity moves to another layer, and checks that removing the layer it left, or a renamed one it left, keeps it on its new layer).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Find an owner's previous table reference by its key, not by searching every key
+
+`CadObjectReferenceHandler.addReference` removes the owner's previous reference by iterating every key's holder set, which makes each layer or linetype assignment cost as much as the table has entries; reading a DXF assigns them twice per entity, and on a 100,000-entity file that was about 12 % of the read. This stores the key on each holder (and updates it in `changeKey`), so the previous holder is removed from its own set directly. Behaviour is unchanged.
+
+</details>
