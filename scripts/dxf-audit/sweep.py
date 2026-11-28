@@ -6,9 +6,11 @@ audits every AC1032 DXF save the suites make through ``saveAc1032Dxf``: with
 ``<hash>.tests.txt`` naming the tests that made it (packages/testkit/src/dxf-audit/saves.ts).
 
 Each save is loaded with ezdxf's ``recover`` and audited exactly as the gate does. A finding is
-allowed when the save's source reports the same code itself (``exceptions.json``, matched by the
-save's ``$FINGERPRINTGUID``, which a save keeps from its source) or when it is the ezdxf
-limitation the gate verifies in the save; any other finding is new and fails the sweep.
+allowed when the save's source reports the same code itself (``exceptions.json``) or when it is
+the ezdxf limitation the gate verifies in the save; any other finding is new and fails the sweep.
+A save's source is the corpus file a test that made it names (the corpus suites name each test by
+its file), or the source whose ``$FINGERPRINTGUID`` the save kept (a source without one, such as
+an R12-R2000 binary DXF, is given a new one by every read, so its name is what finds it).
 
 Usage: python3 scripts/dxf-audit/sweep.py <sweep dir> [--corpus corpus] [--exceptions FILE]
                                          [--markdown FILE]
@@ -58,9 +60,30 @@ def tests_of(save: Path) -> list[tuple[str, str]]:
     return out
 
 
-def source_exceptions(corpus_dir: Path, exceptions: dict[str, list[dict]]) -> dict[str, dict[int, tuple[str, str]]]:
-    """exceptions.json by its sources' fingerprints: code -> (source, reason)."""
-    out: dict[str, dict[int, tuple[str, str]]] = {}
+Allowed = dict[int, tuple[str, str]]  # code -> (source, reason)
+
+
+def named_exceptions(exceptions: dict[str, list[dict]]) -> dict[str, Allowed]:
+    """exceptions.json by its sources' corpus paths."""
+    return {
+        path: {int(e["code"]): (path, e["reason"]) for e in entries} for path, entries in exceptions.items()
+    }
+
+
+def named_in(tests: list[tuple[str, str]], named: dict[str, Allowed]) -> Allowed:
+    """The exceptions of every source the tests name, by its corpus path with or without
+    ``public/`` (the suites name tests either way)."""
+    out: Allowed = {}
+    for path, allowed in named.items():
+        short = path.removeprefix("public/")
+        if any(short in name for _, name in tests):
+            out.update(allowed)
+    return out
+
+
+def source_exceptions(corpus_dir: Path, exceptions: dict[str, list[dict]]) -> dict[str, Allowed]:
+    """exceptions.json by its sources' fingerprints."""
+    out: dict[str, Allowed] = {}
     for path, entries in exceptions.items():
         source = corpus_dir / path
         if source.read_bytes()[:18] == b"AutoCAD Binary DXF":
@@ -95,17 +118,22 @@ class Result:
 
 def sweep(
     saves: list[Path],
-    allowed: dict[str, dict[int, tuple[str, str]]],
+    allowed: dict[str, Allowed],
     audit=gate.audit_file,
     limitation=gate.ezdxf_limitation,
+    named: dict[str, Allowed] | None = None,
 ) -> Result:
-    """Audit ``saves`` and judge each finding; ``audit`` and ``limitation`` are injectable."""
+    """Audit ``saves`` and judge each finding: ``allowed`` are the exceptions by fingerprint,
+    ``named`` by corpus path; ``audit`` and ``limitation`` are injectable."""
     result = Result()
     for save in saves:
         result.checked += 1
-        result.tests[save] = tests_of(save)
+        tests = result.tests[save] = tests_of(save)
         findings = audit(save)
-        source = allowed.get(fingerprint(save) or "", {}) if findings else {}
+        source: Allowed = {}
+        if findings:
+            source.update(allowed.get(fingerprint(save) or "", {}))
+            source.update(named_in(tests, named or {}))
         for x in findings:
             if x.code in source:
                 path, reason = source[x.code]
@@ -181,10 +209,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--markdown", type=Path)
     args = parser.parse_args(argv)
 
-    allowed = source_exceptions(args.corpus, json.loads(args.exceptions.read_text())["files"])
+    exceptions = json.loads(args.exceptions.read_text())["files"]
+    allowed = source_exceptions(args.corpus, exceptions)
     saves = sorted(args.saves.glob("*.dxf"))
     audit = gate.cached(gate.audit_all(saves))
-    result = sweep(saves, allowed, audit=audit)
+    result = sweep(saves, allowed, audit=audit, named=named_exceptions(exceptions))
     for v in result.findings:
         label = "FAIL    " if v.verdict == "new" else "allowed "
         tests = "; ".join(f"{f} > {n}" for f, n in result.tests[v.save][:2])

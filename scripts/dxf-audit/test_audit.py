@@ -239,6 +239,37 @@ class EzdxfLimitationTest(unittest.TestCase):
             self.assertTrue(all(gate.ezdxf_limitation(path, x) is None for x in findings))
 
 
+@unittest.skipUnless(importlib.util.find_spec("ezdxf"), "ezdxf not installed")
+class EmptyGroupTest(unittest.TestCase):
+    """DEC-098 (M10-02): a group whose members were all erased stays defined, as AutoCAD keeps it
+    (M3-08); ezdxf's audit removes it as housekeeping (REMOVE_EMPTY_GROUP)."""
+
+    def save(self, tmp: str) -> Path:
+        import ezdxf
+
+        doc = ezdxf.new("R2018")
+        line = doc.modelspace().add_line((0, 0), (1, 1))
+        doc.groups.new("*A1")
+        doc.groups.new("KEPT").extend([line])
+        path = Path(tmp) / "groups.dxf"
+        doc.saveas(path)
+        return path
+
+    def test_an_empty_group_in_the_save_is_allowed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.save(tmp)
+            findings = gate.audit_file(path)
+            self.assertEqual([x.code for x in findings], [gate.REMOVE_EMPTY_GROUP])
+            self.assertEqual(gate.ezdxf_limitation(path, findings[0]), gate.EMPTY_GROUP)
+
+    def test_a_group_with_members_in_the_save_is_not(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.save(tmp)
+            for name in ("KEPT", "MISSING"):
+                x = gate.Finding("audit", gate.REMOVE_EMPTY_GROUP, f'Removed empty group "{name}".')
+                self.assertIsNone(gate.ezdxf_limitation(path, x))
+
+
 def finding_per_name(path: Path) -> list[gate.Finding]:
     """A picklable fake audit for the process pool: one finding naming the file."""
     return [gate.Finding("audit", len(path.name), path.name)]

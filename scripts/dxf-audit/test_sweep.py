@@ -83,6 +83,25 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(result.checked, 2)
         self.assertEqual(len(result.new()), 1)
 
+    def test_a_finding_the_source_has_is_allowed_by_the_source_a_test_names(self) -> None:
+        exceptions = {"public/bin.dxf": [{"code": 12, "reason": "proxies in the source"}]}
+        named = sweep.named_exceptions(exceptions)
+        self.assertEqual(named, {"public/bin.dxf": {12: ("public/bin.dxf", "proxies in the source")}})
+        # The source has no fingerprint, so the save's own (a new one) matches nothing.
+        self.save("long", "{NEW1}", ["t.test.ts\tcorpus > public/bin.dxf saves"])
+        self.save("short", "{NEW2}", ["t.test.ts\tcorpus > bin.dxf saves"])
+        self.save("other", "{NEW3}", ["t.test.ts\tcorpus > public/binary.dxf saves"])
+        finding = gate.Finding("recover", 12, "Removed invalid type ACAD_PROXY_OBJECT")
+        result = sweep.sweep(
+            sorted(self.saves.glob("*.dxf")),
+            {},
+            audit=fake_audit({n: [finding] for n in ("long.dxf", "short.dxf", "other.dxf")}),
+            limitation=no_limitation,
+            named=named,
+        )
+        verdicts = {r.save.name: r.verdict for r in result.findings}
+        self.assertEqual(verdicts, {"long.dxf": "source", "short.dxf": "source", "other.dxf": "new"})
+
     def test_an_ezdxf_limitation_is_allowed_with_its_reason(self) -> None:
         self.save("a", None, ["t.test.ts\ta"])
         finding = gate.Finding("audit", 202, "Deleted XRECORD(#1) entity with invalid owner handle #2.")

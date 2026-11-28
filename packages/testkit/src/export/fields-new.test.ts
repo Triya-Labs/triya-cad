@@ -200,6 +200,30 @@ describe('fields made in Triya save as DXF and read back', () => {
     expect(orphans).toEqual([]);
   });
 
+  it("drops an erased block reference's attribute fields too (found by M10-02's audit sweep)", async () => {
+    // uncommon.dxf's INSERT 5FA holds an ATTRIB (5FC) whose text is a field; ERASE of the
+    // reference left the ATTRIB's FIELDs in the FIELDLIST, saved with no owner (ezdxf: code 202).
+    const model = modelOf(bytesOf(UNCOMMON));
+    const bus = session(model);
+    const insert = [...model.entities()].find((e) => e.handle === '5FA')!;
+    expect(insert.type).toBe('INSERT');
+    const source = readCadDocument(bytesOf(UNCOMMON));
+    const reference = source.getCadObject(0x5fa) as unknown as { attributes: CadObject[] };
+    const attribute = reference.attributes.find((a) => a.handle === 0x5fc)!;
+    const field = attribute.xDictionary?.getEntry<CadDictionary>('ACAD_FIELD');
+    const root = field instanceof CadDictionary ? field.getEntry<Field>('TEXT') : undefined;
+    expect(root).toBeInstanceOf(Field);
+    const gone = new Set(tree(root!).map((f) => f.handle));
+    await bus.script(['ERASE']);
+    await bus.answer({ kind: 'selection', ids: [insert.id] });
+    const doc = readCadDocument(save(UNCOMMON, model));
+    expect([...listed(doc)].filter((h) => gone.has(h))).toEqual([]);
+    const orphans = [...doc.getCadObjects()].filter(
+      (o) => o instanceof Field && (o.owner === null || o.owner === undefined),
+    );
+    expect(orphans).toEqual([]);
+  });
+
   it("rebuilds an MTEXT's tree when its fields change, and drops it when they are gone", async () => {
     const model = modelOf(bytesOf(COMPLEX));
     const bus = session(model);
