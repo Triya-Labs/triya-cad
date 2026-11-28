@@ -379,11 +379,12 @@ Customization (expanded)
   small-label aliases<textbox_more>
   small-label shortcuts<keyboard>
 Help (expanded)
+  large-label help<question_circle>
   large-label about<info>
 
 ### step 1
 Help (collapsed)
-  ▾ about
+  ▾ help, about
 
 ### step 2
 Customization (collapsed)
