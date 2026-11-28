@@ -19,9 +19,9 @@ import {
   DXF,
   activeCanvas,
   enterCommand,
-  expectDrawn,
   expectShown,
   gridOff,
+  ink,
   openWithDrop,
   openWithPicker,
 } from '../app/page';
@@ -167,16 +167,18 @@ test('a working session breaks no rule of the policy', async ({ context, page })
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -300);
 
-  // pdf.js and its worker draw a PDF underlay.
+  // pdf.js and its worker draw a PDF underlay: its pages add ink (as offline/pwa.spec.ts).
   await openWithPicker(page, path.join(UNDERLAYS, 'pdf-underlay.dxf'));
   await expectShown(page, 'pdf-underlay.dxf');
+  await expect.poll(() => ink(page), { timeout: 15_000 }).toBeGreaterThan(50);
+  const nav = page.getByRole('toolbar', { name: 'Navigation' });
+  await nav.getByRole('button', { name: 'Zoom Extents', exact: true }).click();
+  await nav.getByRole('button', { name: 'Zoom Out', exact: true }).click();
+  await page.waitForTimeout(500);
+  const before = await ink(page);
   await openWithDrop(page, path.join(UNDERLAYS, 'pdf-underlay.pdf'));
-  await expect
-    .poll(() => app.served.filter((p) => /^\/assets\/pdf\.worker/.test(p)).length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0);
-  await expectDrawn(page, { timeout: 30_000 });
+  await expect.poll(() => ink(page), { timeout: 30_000 }).toBeGreaterThan(before + 1000);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await shot('1-underlay-under-csp.png');
 
   // The engine worker compiles the PlaneGCS solver's WebAssembly ('wasm-unsafe-eval'):
