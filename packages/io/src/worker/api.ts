@@ -16,10 +16,10 @@ import {
 
 /**
  * A job's progress. acad-ts parses in one synchronous call, so progress is reported per stage
- * (parse 0, summarize 0.9, done 1) rather than per byte.
+ * (parse 0, summarize or map 0.9, done 1) rather than per byte.
  */
 export interface IoProgress {
-  readonly stage: 'parse' | 'summarize' | 'write' | 'done';
+  readonly stage: 'parse' | 'summarize' | 'map' | 'write' | 'done';
   readonly fraction: number;
 }
 
@@ -72,7 +72,9 @@ export function createIoApi() {
       await onProgress?.({ stage: 'parse', fraction: 0 });
       // What it read stays for the drawing's first save, if the app keeps this worker.
       kept = new KeptDrawing(bytes, format);
-      const result = kept.open();
+      const doc = kept.read();
+      await onProgress?.({ stage: 'map', fraction: 0.9 });
+      const result = kept.map(doc);
       await onProgress?.({ stage: 'done', fraction: 1 });
       return result;
     },

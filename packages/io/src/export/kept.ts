@@ -4,6 +4,7 @@
 // read: the first save writes onto that, and once a save has used it the worker reads the file
 // again while the user goes on drawing (`prepare`), so the next save finds it ready too.
 
+import type { CadDocument } from '@node-projects/acad-ts';
 import { openDocumentModel, type OpenedDocument } from '../map/document';
 import {
   detectFormat,
@@ -31,7 +32,16 @@ export class KeptDrawing {
    * first save.
    */
   open(): OpenedDocument & { summary: ReadSummary } {
-    const doc = readCadDocument(this.#bytes, this.#format);
+    return this.map(this.read());
+  }
+
+  /** The drawing read, for `map` (the worker reports progress between the two). */
+  read(): CadDocument {
+    return readCadDocument(this.#bytes, this.#format);
+  }
+
+  /** `doc`, which `read` gave, mapped as `open` maps it, and kept for the first save. */
+  map(doc: CadDocument): OpenedDocument & { summary: ReadSummary } {
     const summary = summarizeDocument(doc, this.#format);
     const { opened, model } = openDocumentModel(doc);
     this.#base = { original: doc, model };
