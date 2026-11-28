@@ -42,6 +42,7 @@
 // opens the object snap menu (`onSnapMenu`). GRID, LWT and TPY are the renderer's style.
 import type { DrawingDimensionHealth } from '@triya/dims';
 import RenderWorker from '@triya/render/worker?worker';
+import { PreloadedRenderers } from './preloaded';
 import {
   IDENTITY,
   MAX_ACQUIRED,
@@ -109,6 +110,7 @@ import {
   RendererHost,
   fitView,
   gripHalfSize,
+  preloadRenderWorker,
   modelViewOf,
   screenToWorld,
   tessellate,
@@ -269,6 +271,21 @@ const QUICK_CLEAR_PX = 8;
  * corners.
  */
 export type CanvasMode = 'none' | 'pan' | 'zoom' | 'window';
+
+/**
+ * Each opening drawing's first render worker (M10-01 part 2b, DEC-100), where a canvas can
+ * draw in a worker: the I/O worker posts the drawing's document on its port, and the drawing's
+ * first canvas takes it.
+ */
+export const preloadedRenderers = new PreloadedRenderers(() => {
+  if (
+    typeof OffscreenCanvas === 'undefined' ||
+    !('transferControlToOffscreen' in HTMLCanvasElement.prototype)
+  )
+    return undefined;
+  const worker = new RenderWorker();
+  return { worker, port: preloadRenderWorker(worker) };
+});
 
 /** SNAPMODE and GRIDMODE of the viewport a canvas works in, and where they are kept. */
 export interface ViewportModesShown {
@@ -2379,10 +2396,13 @@ export class CanvasController {
   #createHost(): RendererHost {
     this.#sentView = undefined;
     const patterns = this.#hooks.patterns?.() ?? [];
+    // The drawing's first canvas: its render worker has had the document since it opened.
+    const preloaded = preloadedRenderers.take(this.#opened.init);
     const host = new RendererHost({
       canvas: this.canvas,
       document: { init: this.#opened.init, block: this.block },
       createWorker: () => new RenderWorker(),
+      ...(preloaded && { preloaded }),
       style: this.#style(),
       onError: this.#hooks.onError,
       fonts: this.#hooks.fonts?.() ?? BUNDLED_FONTS,

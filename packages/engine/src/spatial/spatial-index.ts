@@ -210,7 +210,9 @@ export class SpatialIndex {
       for (const id of model.blockEntities(h)) all.push(model.entity(id)!);
     }
     index.#update([], all);
-    for (const t of index.#trees.values()) t.repack();
+    // A tree #update packed already has nothing waiting (M10-01 part 2b: packing sorts every box).
+    for (const t of index.#trees.values())
+      if (t.overlay.size > 0 || t.tree.deadCount > 0) t.repack();
     return index;
   }
 

@@ -7,7 +7,7 @@ export type { CadFormat, ReadSummary } from './read';
 export { fidelityDwgConfiguration, fidelityDxfConfiguration, writeCadDocument } from './write';
 export type { WriteOptions } from './write';
 export { createIoApi, ioApi } from './worker/api';
-export type { IoApi, IoProgress, OpenResult, ProgressCallback } from './worker/api';
+export type { IoApi, IoProgress, OpenResult, ProgressCallback, RenderPort } from './worker/api';
 export {
   openInWorker,
   openKeptInWorker,

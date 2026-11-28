@@ -169,6 +169,25 @@ describe('openKeptInWorker (M10-01 part 2, DEC-098)', () => {
     expect(w.terminate).toHaveBeenCalledTimes(1);
   });
 
+  it('posts the mapped document to the render worker too (M10-01 part 2b)', async () => {
+    const bytes = sampleDwg(ACadVersion.AC1032);
+    const { port1, port2 } = new MessageChannel();
+    const sent = new Promise<{ init: unknown }>((resolve) => {
+      port2.addEventListener('message', (e: unknown) =>
+        resolve((e as { data: { init: unknown } }).data),
+      );
+      (port2 as unknown as { start(): void }).start();
+    });
+    const { opened, drawing } = await openKeptInWorker(bytes.slice(), {
+      createWorker: fakeWorker,
+      render: port1,
+    });
+    // (Sent before the page's answer: the render worker takes its copy while the page does.)
+    expect((await sent).init).toEqual(opened.init);
+    port2.close();
+    drawing.close();
+  });
+
   it('rejects a save the writer cannot make, and saves again after it', async () => {
     const bytes = sampleDwg(ACadVersion.AC1032);
     const { changes } = await session(bytes, ['LINE', '0,0', '10,10', '']);

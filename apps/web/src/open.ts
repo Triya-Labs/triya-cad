@@ -2,7 +2,7 @@
 // only the client is imported here, so acad-ts never loads on the main thread.
 import IoWorker from '@triya/io/worker?worker';
 import { openInWorker, openKeptInWorker, type OpenedInWorker } from '@triya/io/client';
-import type { OpenResult } from '@triya/io';
+import type { OpenResult, RenderPort } from '@triya/io';
 
 export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
@@ -21,9 +21,14 @@ const openedInWorkers = new WeakMap<Uint8Array, OpenedInWorker>();
  * same bytes (`openedInWorker`) until `closeOpened`. The worker reads a copy: `bytes` stay the
  * caller's.
  */
-export async function openDrawingKept(bytes: Uint8Array): Promise<OpenResult> {
+export async function openDrawingKept(
+  bytes: Uint8Array,
+  /** Where the drawing's first render worker waits for the document (M10-01 part 2b). */
+  render?: RenderPort,
+): Promise<OpenResult> {
   const { opened, drawing } = await openKeptInWorker(bytes.slice(), {
     createWorker: () => new IoWorker(),
+    ...(render && { render }),
   });
   openedInWorkers.set(bytes, drawing);
   return opened;

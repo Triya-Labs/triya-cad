@@ -208,7 +208,18 @@ export function decodeCadString(bytes: Uint8Array, codePage: string | number | n
 		return '';
 	}
 
-	const encoding = getDecoderEncodingLabel(codePage);
+	return decodeCadStringAs(bytes, getDecoderEncodingLabel(codePage));
+}
+
+/**
+ * decodeCadString with the decoder label getDecoderEncodingLabel gave: a reader decoding line
+ * after line in one code page works the label out once, not for each line.
+ */
+export function decodeCadStringAs(bytes: Uint8Array, encoding: string): string {
+	if (!bytes || bytes.length === 0) {
+		return '';
+	}
+
 	// A DXF is read a line at a time and nearly every line is ASCII, which every code page but
 	// UTF-16 decodes as itself; a browser makes a TextDecoder slowly, so they are kept.
 	if (encoding !== 'utf-16le' && bytes.length <= 1024) {

@@ -8,6 +8,7 @@ import type {
   StylePreview,
   Box,
   ChangeSet,
+  DocumentInit,
   DragMotion,
   EntityId,
   Handle,
@@ -23,6 +24,7 @@ import type {
   TextGeometry,
   TextOutline,
   TextPiece,
+  Tolerance,
   Vec2,
   UnderlaySnapPage,
 } from '@triya/engine';
@@ -45,12 +47,36 @@ import type {
   ViewTransform,
 } from './types';
 
+/**
+ * The space a canvas draws of the document its worker was sent before the canvas came
+ * (`preloadRenderWorker`, M10-01 part 2b): the document itself is not sent again.
+ */
+export interface PreloadedDocument {
+  readonly block: Handle;
+  readonly tol?: Tolerance;
+}
+
+/** What comes on a render worker's preload port, once: the document it will draw. */
+export interface PreloadMessage {
+  readonly init: DocumentInit;
+}
+
 export type HostMessage =
+  | {
+      /**
+       * The end of a MessageChannel (transferred) on which the document the worker's canvas
+       * will draw comes, once, as a `PreloadMessage` (M10-01 part 2b): from the drawing's I/O
+       * worker, straight, as the drawing opens. Sent before `init`.
+       */
+      readonly type: 'preload';
+      readonly port: unknown;
+    }
   | {
       readonly type: 'init';
       /** The transferred OffscreenCanvas (typed loosely: the worker only knows it by shape). */
       readonly canvas: unknown;
-      readonly document: RenderDocument;
+      /** The document, or only the space drawn of the one that came on the preload port. */
+      readonly document: RenderDocument | PreloadedDocument;
       readonly style?: RenderStyle;
       /** The user's .pat files (M1-50). */
       readonly patterns?: readonly string[];

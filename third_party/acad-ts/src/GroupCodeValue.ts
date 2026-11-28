@@ -42,7 +42,23 @@ export class GroupCodeValue {
 		}
 	}
 
+	/** transformValue of the codes 0 to 1071, worked out once: readers ask it for every group. */
+	private static _types: Uint8Array | null = null;
+
 	public static transformValue(code: number): GroupCodeValueType {
+		if (code >= 0 && code <= 1071 && Number.isInteger(code)) {
+			let types = GroupCodeValue._types;
+			if (types === null) {
+				types = new Uint8Array(1072);
+				for (let c = 0; c < types.length; c++) types[c] = GroupCodeValue._transformValue(c);
+				GroupCodeValue._types = types;
+			}
+			return types[code] as GroupCodeValueType;
+		}
+		return GroupCodeValue._transformValue(code);
+	}
+
+	private static _transformValue(code: number): GroupCodeValueType {
 		if (code >= 0 && code <= 4) return GroupCodeValueType.String;
 		if (code === 5) return GroupCodeValueType.Handle;
 		if (code >= 6 && code <= 9) return GroupCodeValueType.String;

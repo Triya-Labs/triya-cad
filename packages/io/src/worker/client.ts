@@ -7,7 +7,7 @@
 import * as Comlink from 'comlink';
 import type { ChangeSet, Clipboard, HeaderValue, LayoutTemplate } from '@triya/engine';
 import type { CadFormat, ReadSummary } from '../read';
-import type { IoApi, IoProgress, OpenResult } from './api';
+import type { IoApi, IoProgress, OpenResult, RenderPort } from './api';
 
 export type IoWorker = Comlink.Endpoint & { terminate(): void };
 
@@ -79,7 +79,13 @@ export interface OpenedInWorker {
  */
 export async function openKeptInWorker(
   bytes: Uint8Array,
-  options: ReadInWorkerOptions,
+  options: ReadInWorkerOptions & {
+    /**
+     * A render worker's port (`preloadRenderWorker`, M10-01 part 2b), transferred: the worker
+     * posts the mapped document on it before it answers.
+     */
+    readonly render?: RenderPort;
+  },
 ): Promise<{ opened: OpenResult; drawing: OpenedInWorker }> {
   let worker: IoWorker | undefined;
   let remote: Comlink.Remote<IoApi> | undefined;
@@ -88,7 +94,9 @@ export async function openKeptInWorker(
     { ...options, createWorker: () => (worker = options.createWorker()) },
     (r, own, progress) => {
       remote = r;
-      return r.open(own, options.format, progress);
+      const { render } = options;
+      const port = render && Comlink.transfer(render, [render as never]);
+      return r.open(own, options.format, progress, port);
     },
     true,
   );

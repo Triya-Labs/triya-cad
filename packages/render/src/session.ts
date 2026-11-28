@@ -133,6 +133,11 @@ export function fontBookOf(sources: FontSources, failed: string[] = []): FontBoo
 
 export interface RenderSessionOptions {
   readonly document: RenderDocument;
+  /**
+   * The engine's model of `document.init`, made already: a render worker sent the document
+   * before its canvas (M10-01 part 2b) makes it while it waits.
+   */
+  readonly model?: DocumentModel;
   readonly surface: Surface;
   readonly createLayer: () => Surface;
   readonly style?: RenderStyle;
@@ -219,7 +224,7 @@ export class RenderSession {
     this.#clock = o.clock ?? (() => performance.timeOrigin + performance.now());
     const { init, block } = o.document;
     this.#block = block;
-    this.model = DocumentModel.create(init);
+    this.model = o.model ?? DocumentModel.create(init);
     const model = this.model;
     const failed: string[] = [];
     this.#text = {

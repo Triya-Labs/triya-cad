@@ -4,7 +4,7 @@ import { DxfFileToken } from '../../../DxfFileToken.js';
 import { GroupCodeValue, GroupCodeValueType } from '../../../GroupCodeValue.js';
 import { DxfException } from '../../../Exceptions/DxfException.js';
 import { MathHelper } from '../../../Math/MathHelper.js';
-import { decodeCadString, decodeDxfUnicode, getDecoderEncodingLabel } from '../../TextEncoding.js';
+import { decodeCadStringAs, decodeDxfUnicode, getDecoderEncodingLabel } from '../../TextEncoding.js';
 import type { DxfRawCode } from '../../../Objects/RawObjectData.js';
 
 export abstract class DxfStreamReaderBase implements IDxfStreamReader {
@@ -22,7 +22,20 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
 
   public position: number = 0;
 
-  public valueRaw: string = '';
+  /** The last line read as written; a text reader decodes it only when asked (`rawLine`). */
+  public get valueRaw(): string {
+    return this.rawLine();
+  }
+
+  public set valueRaw(value: string) {
+    this._valueRaw = value;
+  }
+
+  protected _valueRaw: string = '';
+
+  protected rawLine(): string {
+    return this._valueRaw;
+  }
 
   /** When set, every group code read is appended to it (used to keep unknown objects raw). */
   public recorder: DxfRawCode[] | null = null;
@@ -30,7 +43,11 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
   public get valueAsString(): string {
     // DXF caret notation: ^@ to ^_ are the control characters 0 to 31 (^J a line feed) and
     // "^ " a caret. One pass, left to right, so "^^J" is control character 30 and a J.
-    return String(this.value).replace(/\^([@-_ ])/g, (_, c: string) =>
+    const value = String(this.value);
+    if (value.indexOf('^') === -1) {
+      return value;
+    }
+    return value.replace(/\^([@-_ ])/g, (_, c: string) =>
       c === ' ' ? '^' : String.fromCharCode(c.charCodeAt(0) - 64));
   }
 
@@ -139,7 +156,20 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
   protected abstract lineAsBool(): boolean;
 
   protected decodeString(bytes: Uint8Array): string {
-    return decodeCadString(bytes, this.encoding);
+    return decodeCadStringAs(bytes, this.decoderLabel());
+  }
+
+  private _labelFor: string | null = null;
+
+  private _label: string = '';
+
+  /** getDecoderEncodingLabel(this.encoding), worked out again only when the encoding changes. */
+  protected decoderLabel(): string {
+    if (this._labelFor !== this.encoding) {
+      this._labelFor = this.encoding;
+      this._label = getDecoderEncodingLabel(this.encoding);
+    }
+    return this._label;
   }
 
   private _transformValue(code: GroupCodeValueType): unknown {

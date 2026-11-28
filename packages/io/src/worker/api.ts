@@ -30,6 +30,14 @@ export interface OpenResult extends OpenedDocument {
 
 export type ProgressCallback = (p: IoProgress) => void | Promise<void>;
 
+/**
+ * The end of a MessageChannel whose other end a render worker listens on (M10-01 part 2b,
+ * `preloadRenderWorker`): the mapped document is posted there as `{ init }`.
+ */
+export interface RenderPort {
+  postMessage(message: { readonly init: OpenResult['init'] }): void;
+}
+
 // io compiles without DOM or Node types; workers and Node both have timers.
 declare function setTimeout(f: () => void, ms: number): unknown;
 declare function clearTimeout(t: unknown): void;
@@ -68,6 +76,7 @@ export function createIoApi() {
       bytes: Uint8Array,
       format?: CadFormat,
       onProgress?: ProgressCallback,
+      render?: RenderPort,
     ): Promise<OpenResult> {
       await onProgress?.({ stage: 'parse', fraction: 0 });
       // What it read stays for the drawing's first save, if the app keeps this worker.
@@ -75,6 +84,9 @@ export function createIoApi() {
       const doc = kept.read();
       await onProgress?.({ stage: 'map', fraction: 0.9 });
       const result = kept.map(doc);
+      // The drawing's first render worker gets the document first, straight from here: it
+      // takes its copy while the page takes its own (M10-01 part 2b).
+      render?.postMessage({ init: result.init });
       await onProgress?.({ stage: 'done', fraction: 1 });
       return result;
     },

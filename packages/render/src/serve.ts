@@ -10,8 +10,15 @@
 // renderer that was linked after the engine applied a change (or replays the log on creation)
 // waits for the main thread's copies, which always come, and none is applied twice.
 
+import { DocumentModel, type DocumentInit } from '@triya/engine';
 import type { Surface } from './canvas2d';
-import type { ChangeMessage, Endpoint, HostMessage, WorkerMessage } from './protocol';
+import type {
+  ChangeMessage,
+  Endpoint,
+  HostMessage,
+  PreloadMessage,
+  WorkerMessage,
+} from './protocol';
 import { RenderSession } from './session';
 import type { BitmapFactory } from './thumbnail';
 
@@ -30,6 +37,14 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
   /** Whether the canvas has a size and a view: what a change from the engine needs to draw. */
   let sized = false;
   let viewed = false;
+  /**
+   * The document sent on the preload port (M10-01 part 2b), and its model, made as soon as it
+   * comes; undefined until then.
+   */
+  let preloaded: { init: DocumentInit; model: DocumentModel } | undefined;
+  let preloading = false;
+  /** What the host sent from an `init` that came before the preloaded document, in order. */
+  let held: HostMessage[] | undefined;
 
   const fail = (e: unknown, id?: number): void => {
     const message = e instanceof Error ? e.message : String(e);
@@ -49,10 +64,51 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
     }
   };
 
+  /** The preload port's one message: the document, whose model is made at once. */
+  const preload = (port: unknown): void => {
+    const p = port as Endpoint<PreloadMessage, never> & { start?(): void; close?(): void };
+    preloading = true;
+    p.addEventListener('message', ({ data }) => {
+      p.close?.();
+      try {
+        preloaded = { init: data.init, model: DocumentModel.create(data.init) };
+      } catch (e) {
+        fail(e);
+        return;
+      }
+      const waiting = held ?? [];
+      held = undefined;
+      for (const h of waiting) receive(h);
+    });
+    p.start?.();
+  };
+
   const handle = (m: HostMessage): void => {
+    if (held) {
+      held.push(m);
+      return;
+    }
+    if (m.type === 'preload') {
+      preload(m.port);
+      return;
+    }
     if (m.type === 'init') {
+      let document = m.document;
+      let model: DocumentModel | undefined;
+      if (!('init' in document)) {
+        if (!preloading) throw new Error("render worker got 'init' with no document");
+        // The document is on its way: the canvas waits for it, and so does all that follows.
+        if (!preloaded) {
+          held = [m];
+          return;
+        }
+        document = { ...document, init: preloaded.init };
+        model = preloaded.model;
+        preloaded = undefined;
+      }
       session = new RenderSession({
-        document: m.document,
+        document,
+        ...(model && { model }),
         surface: o.surfaceOf(m.canvas),
         createLayer: o.createLayer,
         ...(m.style && { style: m.style }),
@@ -262,11 +318,13 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
     }
   };
 
-  port.addEventListener('message', ({ data }) => {
+  function receive(data: HostMessage): void {
     try {
       handle(data);
     } catch (e) {
       fail(e, 'id' in data ? data.id : undefined);
     }
-  });
+  }
+
+  port.addEventListener('message', ({ data }) => receive(data));
 }

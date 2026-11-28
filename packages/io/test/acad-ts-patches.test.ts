@@ -28,6 +28,7 @@ import {
   DwgStreamWriterBase,
   DwgWriter,
   DxfReader,
+  DxfTextReader,
   DxfWriter,
   DxfWriterConfiguration,
   EvaluationGraph,
@@ -3063,5 +3064,102 @@ describe('acad-ts local patches', () => {
     doc.layers!.remove('C');
     expect(line.layer.name).toBe('D');
     expect(walks).toBe(0);
+  });
+
+  it('0193 a DXF read makes no string of a line that holds a whole number', () => {
+    // Every line of a text DXF was made a string, the group codes and whole numbers included,
+    // and its encoding label worked out again for each: much of the 2.3 s the I/O worker took
+    // to read bench-100k (M10-01 part 2b).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    for (let i = 0; i < 200; i++) {
+      const line = new Line();
+      line.color = new Color(1 + (i % 200));
+      doc.entities!.add(line);
+    }
+    const bytes = writeCadDocument(doc, { format: 'dxf' });
+    let lines = 0;
+    for (const b of bytes) if (b === 0x0a) lines++;
+    const all = new DxfTextReader(bytes);
+    const decoded = vi.spyOn(
+      all as unknown as { decodeString(b: Uint8Array): string },
+      'decodeString',
+    );
+    let pairs = 0;
+    do {
+      all.readNext();
+      pairs++;
+    } while (all.valueAsString !== 'EOF');
+    expect(pairs * 2).toBe(lines);
+    // Half the lines are group codes; of the values, only the coordinates and texts are decoded.
+    expect(decoded.mock.calls.length).toBeLessThan(lines * 0.4);
+    const read = readCadDocument(bytes, 'dxf');
+    expect([...read.entities!].filter((e) => e instanceof Line).map((l) => l.color.index)).toEqual(
+      Array.from({ length: 200 }, (_, i) => 1 + (i % 200)),
+    );
+
+    // Each line still reads as parseInt (or parseFloat) reads its text: blanks before and
+    // after, a sign, digits up to the first that is not one, 0x before a handle, -0, too many
+    // digits for a double to hold exactly, CRLF endings and a code page's no-break space.
+    const lines2: [code: string, value: string][] = [
+      ['  5', '0x1F'],
+      [' 70', '-0'],
+      ['90', '+12abc'],
+      ['  62', '\t7 '],
+      ['5', '12345678901234567'],
+      ['90', '-9007199254740993'],
+      ['70', ' 7'],
+      ['40', ' -1.25e3'],
+      ['10', '-0.0'],
+      ['20', '5.42314618290402'],
+      ['30', '12345678.123456789'],
+      ['41', '.5'],
+      ['42', '7.'],
+      ['43', '0.1'],
+      ['44', 'Infinity'],
+      ['45', '.'],
+      ['1', ' text '],
+      ['330', 'ab'],
+      ['70', 'x'],
+    ];
+    const text = lines2.map(([c, v]) => `${c}\r\n${v}\r\n`).join('');
+    const reader = new DxfTextReader(
+      Uint8Array.from(text, (c) => {
+        const n = c.charCodeAt(0);
+        if (n > 0xff) throw new Error('not a code page character');
+        return n;
+      }),
+    );
+    for (const [c, v] of lines2) {
+      reader.readNext();
+      const code = parseInt(c, 10);
+      expect(reader.code, c).toBe(code);
+      const expected = (() => {
+        if (code === 1) return v;
+        if (code >= 10 && code <= 59) return isNaN(parseFloat(v)) ? 0 : parseFloat(v);
+        const n = code === 5 || code === 330 ? parseInt(v, 16) : parseInt(v, 10);
+        return isNaN(n) ? 0 : n;
+      })();
+      expect(
+        Object.is(reader.value, expected),
+        `${c}: ${JSON.stringify(v)} → ${String(reader.value)}`,
+      ).toBe(true);
+      // R12's DIMBLK is a block name under the handle code 5, read as the line holds it.
+      expect(reader.valueRaw, c).toBe(v);
+    }
+    // Decimals as drafting programs write them, against parseFloat.
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const decimals = Array.from({ length: 5000 }, () => {
+      const digits = 1 + Math.floor(random() * 17);
+      const n = (random() - 0.5) * 10 ** Math.floor(random() * 12 - 4);
+      return Number(n.toPrecision(digits)).toString();
+    });
+    const numbers = new DxfTextReader(
+      new TextEncoder().encode(decimals.map((d) => `40\n${d}\n`).join('')),
+    );
+    for (const d of decimals) {
+      numbers.readNext();
+      expect(Object.is(numbers.value, parseFloat(d)), d).toBe(true);
+    }
   });
 });

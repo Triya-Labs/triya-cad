@@ -3,7 +3,7 @@
 // invalidation tests check that an index updated change by change answers exactly like a
 // fresh build and like a brute-force scan, including through nested block references.
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   boxesOverlap,
   ChangeSetBuilder,
@@ -16,6 +16,7 @@ import {
   type HeaderValue,
 } from '../../src/index';
 import { entityBounds, SpatialIndex, type BoundsContext } from '../../src/spatial/index';
+import { PackedRTree } from '../../src/spatial/packed-tree';
 import {
   blockRecord,
   circleGeom,
@@ -142,6 +143,44 @@ describe('queries', () => {
     expect(index.query(MODEL_SPACE, box(500, 500, 600, 600))).toEqual([]);
     // Touching counts: the box is closed.
     expect(index.query(MODEL_SPACE, box(10, 0, 12, 1))).toEqual([idOf(model, '50')]);
+  });
+
+  it("packs each block's tree once as it builds (M10-01 part 2b)", () => {
+    // Every tree was packed twice: once as its entities were bounded, again at the end. Each
+    // pack sorts every box of a drawing's model space (100k on bench-100k).
+    const blocks = [
+      [MODEL_SPACE, '*Model_Space'],
+      [PAPER_SPACE, '*Paper_Space'],
+    ] as const;
+    const model = DocumentModel.create({
+      meta: { sourceVersion: 'AC1032', codePage: 'ANSI_1252', insUnits: 4, measurement: 'metric' },
+      handSeed: '1000',
+      header: new Map<string, HeaderValue>(),
+      tables: {
+        layers: [layer(LAYER_0, '0')],
+        linetypes: [linetype('14', 'Continuous')],
+        blockRecords: blocks.map(([h, n]) => blockRecord(h, n)),
+      },
+      blocks: blocks.map(([handle, name]) => ({ handle, name, basePoint: { x: 0, y: 0 } })),
+      entities: [
+        ...Array.from({ length: 600 }, (_, i) =>
+          entityInit((0x100 + i).toString(16).toUpperCase(), lineGeom(i, 0, i + 1, 1)),
+        ),
+        entityInit('900', lineGeom(0, 0, 1, 1), { owner: PAPER_SPACE }),
+      ],
+    });
+    const build = vi.spyOn(PackedRTree, 'build');
+    let index: SpatialIndex;
+    let packed: number[];
+    try {
+      index = SpatialIndex.build(model, { tol });
+      packed = build.mock.calls.filter(([items]) => items.length > 0).map(([i]) => i.length);
+    } finally {
+      build.mockRestore();
+    }
+    expect(packed.sort((a, b) => a - b)).toEqual([1, 600]);
+    expect(index.query(MODEL_SPACE, box(10.5, 0, 10.6, 1))).toHaveLength(1);
+    expect(index.query(PAPER_SPACE, box(0, 0, 1, 1))).toHaveLength(1);
   });
 
   it('keeps layouts apart: paper space has its own tree', () => {
