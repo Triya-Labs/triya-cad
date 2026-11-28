@@ -94,6 +94,33 @@ describe('FontBook', () => {
     expect(book.face(shx('isocp'))).toEqual({ kind: 'shx', font: f });
     expect(book.missing.has('isocp')).toBe(true);
   });
+
+  it('resolves a font once, until another is added (M10-01 part 2b)', () => {
+    // Each run of text asked the book for its face, which looked the font up by file name,
+    // family and stand-in again: 0.13 s of opening bench-100k's 15,000 texts.
+    const book = new FontBook({ alternate: 'simplex.shx' });
+    const simplex = romans();
+    book.addShx('simplex', simplex);
+    const face = book.face(shx('isocp'));
+    expect(face).toEqual({ kind: 'shx', font: simplex });
+    expect(book.face(shx('isocp'))).toBe(face);
+    // Still recorded for every drawing the book draws, after it is forgotten.
+    book.missing.clear();
+    book.substitutions.clear();
+    expect(book.face(shx('isocp'))).toBe(face);
+    expect(book.missing.has('isocp')).toBe(true);
+    expect(book.substitutions.get('isocp')).toBe('simplex');
+    // A font added since: looked up again.
+    const isocp = romans();
+    book.addShx('isocp.shx', isocp);
+    expect(book.face(shx('isocp'))?.font).toBe(isocp);
+    const regular = ttf();
+    const family = { name: 'Triya Test Sans', kind: 'ttf' as const, bold: true, italic: false };
+    expect(book.face(family)?.font).toBe(simplex);
+    book.addTtf(regular);
+    expect(book.face(family)?.font).toBe(regular);
+    expect(book.resolve({ ...family, bold: false }).face?.font).toBe(regular);
+  });
 });
 
 describe('FontBook with the bundled fonts (M1-09)', () => {

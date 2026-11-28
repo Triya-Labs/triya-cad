@@ -40,10 +40,16 @@ export class KeptDrawing {
     return readCadDocument(this.#bytes, this.#format);
   }
 
-  /** `doc`, which `read` gave, mapped as `open` maps it, and kept for the first save. */
-  map(doc: CadDocument): OpenedDocument & { summary: ReadSummary } {
+  /**
+   * `doc`, which `read` gave, mapped as `open` maps it, and kept for the first save. `mapped`
+   * is handed the document as soon as it is mapped (`openDocumentModel`).
+   */
+  map(
+    doc: CadDocument,
+    mapped?: (init: OpenedDocument['init']) => void,
+  ): OpenedDocument & { summary: ReadSummary } {
     const summary = summarizeDocument(doc, this.#format);
-    const { opened, model } = openDocumentModel(doc);
+    const { opened, model } = openDocumentModel(doc, mapped);
     this.#base = { original: doc, model };
     return { summary, ...opened };
   }

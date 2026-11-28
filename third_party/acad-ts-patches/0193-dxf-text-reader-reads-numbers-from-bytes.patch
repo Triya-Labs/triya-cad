@@ -1,0 +1,375 @@
+diff --git a/src/GroupCodeValue.ts b/src/GroupCodeValue.ts
+index cf0a897..3a664be 100644
+--- a/src/GroupCodeValue.ts
++++ b/src/GroupCodeValue.ts
+@@ -42,7 +42,23 @@ export class GroupCodeValue {
+ 		}
+ 	}
+ 
++	/** transformValue of the codes 0 to 1071, worked out once: readers ask it for every group. */
++	private static _types: Uint8Array | null = null;
++
+ 	public static transformValue(code: number): GroupCodeValueType {
++		if (code >= 0 && code <= 1071 && Number.isInteger(code)) {
++			let types = GroupCodeValue._types;
++			if (types === null) {
++				types = new Uint8Array(1072);
++				for (let c = 0; c < types.length; c++) types[c] = GroupCodeValue._transformValue(c);
++				GroupCodeValue._types = types;
++			}
++			return types[code] as GroupCodeValueType;
++		}
++		return GroupCodeValue._transformValue(code);
++	}
++
++	private static _transformValue(code: number): GroupCodeValueType {
+ 		if (code >= 0 && code <= 4) return GroupCodeValueType.String;
+ 		if (code === 5) return GroupCodeValueType.Handle;
+ 		if (code >= 6 && code <= 9) return GroupCodeValueType.String;
+@@ -89,6 +105,6 @@ export class GroupCodeValue {
+ 		if (code === 1071) return GroupCodeValueType.ExtendedDataInt32;
+ 		return GroupCodeValueType.None;
+ 	}
+-}
+-
+-export { GroupCodeValueType } from './GroupCodeValueType.js';
++}
++
++export { GroupCodeValueType } from './GroupCodeValueType.js';
+diff --git a/src/IO/DXF/DxfStreamReader/DxfStreamReaderBase.ts b/src/IO/DXF/DxfStreamReader/DxfStreamReaderBase.ts
+index 587568d..15a3dfc 100644
+--- a/src/IO/DXF/DxfStreamReader/DxfStreamReaderBase.ts
++++ b/src/IO/DXF/DxfStreamReader/DxfStreamReaderBase.ts
+@@ -4,7 +4,7 @@ import { DxfFileToken } from '../../../DxfFileToken.js';
+ import { GroupCodeValue, GroupCodeValueType } from '../../../GroupCodeValue.js';
+ import { DxfException } from '../../../Exceptions/DxfException.js';
+ import { MathHelper } from '../../../Math/MathHelper.js';
+-import { decodeCadString, decodeDxfUnicode, getDecoderEncodingLabel } from '../../TextEncoding.js';
++import { decodeCadStringAs, decodeDxfUnicode, getDecoderEncodingLabel } from '../../TextEncoding.js';
+ import type { DxfRawCode } from '../../../Objects/RawObjectData.js';
+ 
+ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
+@@ -22,7 +22,20 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
+ 
+   public position: number = 0;
+ 
+-  public valueRaw: string = '';
++  /** The last line read as written; a text reader decodes it only when asked (`rawLine`). */
++  public get valueRaw(): string {
++    return this.rawLine();
++  }
++
++  public set valueRaw(value: string) {
++    this._valueRaw = value;
++  }
++
++  protected _valueRaw: string = '';
++
++  protected rawLine(): string {
++    return this._valueRaw;
++  }
+ 
+   /** When set, every group code read is appended to it (used to keep unknown objects raw). */
+   public recorder: DxfRawCode[] | null = null;
+@@ -30,7 +43,11 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
+   public get valueAsString(): string {
+     // DXF caret notation: ^@ to ^_ are the control characters 0 to 31 (^J a line feed) and
+     // "^ " a caret. One pass, left to right, so "^^J" is control character 30 and a J.
+-    return String(this.value).replace(/\^([@-_ ])/g, (_, c: string) =>
++    const value = String(this.value);
++    if (value.indexOf('^') === -1) {
++      return value;
++    }
++    return value.replace(/\^([@-_ ])/g, (_, c: string) =>
+       c === ' ' ? '^' : String.fromCharCode(c.charCodeAt(0) - 64));
+   }
+ 
+@@ -139,7 +156,20 @@ export abstract class DxfStreamReaderBase implements IDxfStreamReader {
+   protected abstract lineAsBool(): boolean;
+ 
+   protected decodeString(bytes: Uint8Array): string {
+-    return decodeCadString(bytes, this.encoding);
++    return decodeCadStringAs(bytes, this.decoderLabel());
++  }
++
++  private _labelFor: string | null = null;
++
++  private _label: string = '';
++
++  /** getDecoderEncodingLabel(this.encoding), worked out again only when the encoding changes. */
++  protected decoderLabel(): string {
++    if (this._labelFor !== this.encoding) {
++      this._labelFor = this.encoding;
++      this._label = getDecoderEncodingLabel(this.encoding);
++    }
++    return this._label;
+   }
+ 
+   private _transformValue(code: GroupCodeValueType): unknown {
+diff --git a/src/IO/DXF/DxfStreamReader/DxfTextReader.ts b/src/IO/DXF/DxfStreamReader/DxfTextReader.ts
+index 69f6d1b..9b06d74 100644
+--- a/src/IO/DXF/DxfStreamReader/DxfTextReader.ts
++++ b/src/IO/DXF/DxfStreamReader/DxfTextReader.ts
+@@ -1,6 +1,9 @@
+ import { DxfStreamReaderBase } from './DxfStreamReaderBase.js';
+ import { DxfCode } from '../../../DxfCode.js';
+ 
++/** 10^0 to 10^15, each an exact double. */
++const POWERS_OF_TEN = [1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
++
+ export class DxfTextReader extends DxfStreamReaderBase {
+   protected get baseStream(): Uint8Array {
+     return this._data;
+@@ -26,30 +29,103 @@ export class DxfTextReader extends DxfStreamReaderBase {
+     this.position += 2;
+   }
+ 
+-  protected readStringLine(): string {
++  /** Where the last line read starts and ends (its line ending left out). */
++  private _lineStart: number = 0;
++
++  private _lineEnd: number = 0;
++
++  /** Whether the last line read is still undecoded (`rawLine` decodes it when asked). */
++  private _rawPending: boolean = false;
++
++  /**
++   * Moves to the next line. Group codes and whole numbers are read from its bytes, without
++   * making it a string: most of a file's lines are those (M10-01 part 2b).
++   */
++  private nextLine(): void {
++    const data = this._data;
++    const length = data.length;
+     let end = this._bytePos;
+-    while (end < this._data.length && this._data[end] !== 0x0A) {
++    while (end < length && data[end] !== 0x0A) {
+       end++;
+     }
+ 
+-    let lineBytes = this._data.subarray(this._bytePos, end);
+-    this._bytePos = end < this._data.length ? end + 1 : end;
++    this._lineStart = this._bytePos;
++    // ReadLine removes line endings, not spaces: SAT continuation chunks
++    // (and ordinary text values) may carry significant boundary whitespace.
++    this._lineEnd = end > this._bytePos && data[end - 1] === 0x0D ? end - 1 : end;
++    this._bytePos = end < length ? end + 1 : end;
++    this._rawPending = true;
++  }
+ 
+-    if (lineBytes.length > 0 && lineBytes[lineBytes.length - 1] === 0x0D) {
+-      lineBytes = lineBytes.subarray(0, lineBytes.length - 1);
++  protected override rawLine(): string {
++    if (this._rawPending) {
++      this._rawPending = false;
++      this._valueRaw = this.decodeString(this._data.subarray(this._lineStart, this._lineEnd));
+     }
++    return this._valueRaw;
++  }
+ 
+-    // ReadLine removes line endings, not spaces: SAT continuation chunks
+-    // (and ordinary text values) may carry significant boundary whitespace.
+-    const line = this.decodeString(lineBytes);
+-    this.valueRaw = line;
+-    return this.valueRaw;
++  protected readStringLine(): string {
++    this.nextLine();
++    return this.rawLine();
+   }
+ 
+-  protected readCode(): DxfCode {
+-    const line = this.readStringLine();
++  /**
++   * parseInt(line, radix) of the next line, read from its bytes when they are ASCII up to its
++   * digits and the digits are few enough to add up exactly; otherwise parseInt of the line.
++   */
++  private lineAsInteger(radix: 10 | 16): number {
++    this.nextLine();
++    const data = this._data;
++    const end = this._lineEnd;
++    let i = this._lineStart;
++    // UTF-16 lines are not one byte a character.
++    if (this.decoderLabel() === 'utf-16le') {
++      return parseInt(this.rawLine(), radix);
++    }
++    // parseInt skips white space first; past ASCII (a no-break space) the line decides.
++    while (i < end && (data[i] === 0x20 || (data[i] >= 0x09 && data[i] <= 0x0D))) {
++      i++;
++    }
++    if (i < end && data[i] >= 0x80) {
++      return parseInt(this.rawLine(), radix);
++    }
++    let sign = 1;
++    if (i < end && (data[i] === 0x2D || data[i] === 0x2B)) {
++      sign = data[i] === 0x2D ? -1 : 1;
++      i++;
++    }
++    // parseInt(s, 16) drops a 0x after the sign.
++    if (radix === 16 && i + 1 < end && data[i] === 0x30 && (data[i + 1] | 0x20) === 0x78) {
++      i += 2;
++    }
++    let value = 0;
++    let digits = 0;
++    for (; i < end; i++) {
++      const b = data[i];
++      let d: number;
++      if (b >= 0x30 && b <= 0x39) {
++        d = b - 0x30;
++      } else if (radix === 16 && (b | 0x20) >= 0x61 && (b | 0x20) <= 0x66) {
++        d = (b | 0x20) - 0x57;
++      } else {
++        break;
++      }
++      value = value * radix + d;
++      digits++;
++    }
++    if (digits === 0) {
++      return NaN;
++    }
++    // Up to 15 decimal or 13 hex digits every partial sum is a whole number below 2^53.
++    if (digits > (radix === 10 ? 15 : 13)) {
++      return parseInt(this.rawLine(), radix);
++    }
++    return sign * value;
++  }
+ 
+-    const value = parseInt(line, 10);
++  protected readCode(): DxfCode {
++    const value = this.lineAsInteger(10);
+     if (!isNaN(value)) {
+       return value as DxfCode;
+     }
+@@ -60,26 +136,74 @@ export class DxfTextReader extends DxfStreamReaderBase {
+   }
+ 
+   protected lineAsBool(): boolean {
+-    const str = this.readStringLine();
+-    const result = parseInt(str, 10);
++    const result = this.lineAsInteger(10);
+     if (!isNaN(result)) {
+       return result > 0;
+     }
+     return false;
+   }
+ 
++  /**
++   * parseFloat of the next line. A decimal of at most 15 digits and no exponent is its digits
++   * as a whole number divided by a power of ten, both exact doubles, which one correctly
++   * rounded division makes the double parseFloat gives (Clinger's fast path); anything else is
++   * parsed as a string.
++   */
+   protected lineAsDouble(): number {
+-    const str = this.readStringLine();
+-    const result = parseFloat(str);
++    this.nextLine();
++    const result = this.lineAsDecimal();
+     if (!isNaN(result)) {
+       return result;
+     }
+     return 0.0;
+   }
+ 
++  private lineAsDecimal(): number {
++    const data = this._data;
++    const end = this._lineEnd;
++    let i = this._lineStart;
++    if (this.decoderLabel() === 'utf-16le') {
++      return parseFloat(this.rawLine());
++    }
++    while (i < end && (data[i] === 0x20 || (data[i] >= 0x09 && data[i] <= 0x0D))) {
++      i++;
++    }
++    let sign = 1;
++    if (i < end && (data[i] === 0x2D || data[i] === 0x2B)) {
++      sign = data[i] === 0x2D ? -1 : 1;
++      i++;
++    }
++    let mantissa = 0;
++    let digits = 0;
++    let fraction = 0;
++    let point = false;
++    for (; i < end; i++) {
++      const b = data[i];
++      if (b >= 0x30 && b <= 0x39) {
++        mantissa = mantissa * 10 + (b - 0x30);
++        digits++;
++        if (point) {
++          fraction++;
++        }
++      } else if (b === 0x2E && !point) {
++        point = true;
++      } else {
++        break;
++      }
++    }
++    // An exponent, Infinity, a no-break space or too many digits: as parseFloat reads it.
++    if (
++      digits === 0 ||
++      digits > 15 ||
++      (i < end && (data[i] === 0x45 || data[i] === 0x65 || data[i] >= 0x80))
++    ) {
++      return parseFloat(this.rawLine());
++    }
++    return (sign * mantissa) / POWERS_OF_TEN[fraction];
++  }
++
+   protected lineAsShort(): number {
+-    const str = this.readStringLine();
+-    const result = parseInt(str, 10);
++    const result = this.lineAsInteger(10);
+     if (!isNaN(result)) {
+       return result;
+     }
+@@ -87,8 +211,7 @@ export class DxfTextReader extends DxfStreamReaderBase {
+   }
+ 
+   protected lineAsInt(): number {
+-    const str = this.readStringLine();
+-    const result = parseInt(str, 10);
++    const result = this.lineAsInteger(10);
+     if (!isNaN(result)) {
+       return result;
+     }
+@@ -96,8 +219,7 @@ export class DxfTextReader extends DxfStreamReaderBase {
+   }
+ 
+   protected lineAsLong(): number {
+-    const str = this.readStringLine();
+-    const result = parseInt(str, 10);
++    const result = this.lineAsInteger(10);
+     if (!isNaN(result)) {
+       return result;
+     }
+@@ -105,8 +227,7 @@ export class DxfTextReader extends DxfStreamReaderBase {
+   }
+ 
+   protected lineAsHandle(): number {
+-    const str = this.readStringLine();
+-    const result = parseInt(str, 16);
++    const result = this.lineAsInteger(16);
+     if (!isNaN(result)) {
+       return result;
+     }
+diff --git a/src/IO/TextEncoding.ts b/src/IO/TextEncoding.ts
+index 365bdb3..2c50064 100644
+--- a/src/IO/TextEncoding.ts
++++ b/src/IO/TextEncoding.ts
+@@ -208,7 +208,18 @@ export function decodeCadString(bytes: Uint8Array, codePage: string | number | n
+ 		return '';
+ 	}
+ 
+-	const encoding = getDecoderEncodingLabel(codePage);
++	return decodeCadStringAs(bytes, getDecoderEncodingLabel(codePage));
++}
++
++/**
++ * decodeCadString with the decoder label getDecoderEncodingLabel gave: a reader decoding line
++ * after line in one code page works the label out once, not for each line.
++ */
++export function decodeCadStringAs(bytes: Uint8Array, encoding: string): string {
++	if (!bytes || bytes.length === 0) {
++		return '';
++	}
++
+ 	// A DXF is read a line at a time and nearly every line is ASCII, which every code page but
+ 	// UTF-16 decodes as itself; a browser makes a TextDecoder slowly, so they are kept.
+ 	if (encoding !== 'utf-16le' && bytes.length <= 1024) {

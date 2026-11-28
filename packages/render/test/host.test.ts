@@ -12,6 +12,7 @@ import {
   RenderSession,
   RendererHost,
   documentTolerance,
+  preloadRenderWorker,
   serveRenderer,
   type BitmapFactory,
   type HostCanvas,
@@ -63,13 +64,16 @@ function inProcessWorker(
       // The transferred canvas moves as is; everything else is structured-cloned.
       // The engine's change port (M2-62) is transferred too.
       const data: HostMessage =
-        m.type === 'init'
-          ? {
-              ...structuredClone({ ...m, canvas: undefined, changes: undefined }),
-              canvas: m.canvas,
-              ...(m.changes !== undefined && { changes: m.changes }),
-            }
-          : structuredClone(m);
+        // The port the document comes on (M10-01 part 2b) is transferred.
+        m.type === 'preload'
+          ? m
+          : m.type === 'init'
+            ? {
+                ...structuredClone({ ...m, canvas: undefined, changes: undefined }),
+                canvas: m.canvas,
+                ...(m.changes !== undefined && { changes: m.changes }),
+              }
+            : structuredClone(m);
       queueMicrotask(() => toWorker.forEach((l) => l({ data })));
     },
     addEventListener(_type: 'message', l: (e: { data: WorkerMessage }) => void) {
@@ -239,6 +243,79 @@ describe('RendererHost', () => {
     expect(log(workerSurfaces).flat().length).toBeGreaterThan(20);
     expect(log(workerSurfaces)).toEqual(log(mainSurfaces));
     expect(workerSurfaces[0]!.canvas).toEqual({ width: 200, height: 100 });
+  });
+
+  it('draws a document its worker was sent before its canvas, as one the canvas brought (M10-01 part 2b)', async () => {
+    // A drawing's first render worker starts with its open, and the I/O worker that maps the
+    // drawing posts the document straight to it: the main thread neither copies it there nor
+    // waits for the worker to take its copy.
+    const entities = [
+      entity('20', line(0, 0, 10, 0)),
+      entity('21', { kind: 'CIRCLE', center: { x: 5, y: 1 }, radius: 2 }),
+    ];
+    const init = drawingInit(entities);
+    const document = { init, block: MODEL, tol: toleranceForSize(1000) };
+    const draw = async (h: RendererHost) => {
+      h.resize(100, 50, 2);
+      h.setView({ center: { x: 5, y: 0 }, scale: 10 });
+      h.frame();
+      await h.flush();
+      return h.extents();
+    };
+    const sent: Recorded[] = [];
+    const sentHost = new RendererHost({
+      canvas: canvas(record(sent, 'visible'), true),
+      document,
+      createWorker: () => inProcessWorker(sent),
+      style: STYLE,
+    });
+    const sentExtents = await draw(sentHost);
+    // The document reaches the worker before the canvas does, or after it.
+    for (const early of [true, false]) {
+      const surfaces: Recorded[] = [];
+      const visible = record(surfaces, 'visible');
+      const worker = inProcessWorker(surfaces);
+      const posted: HostMessage[] = [];
+      const post = worker.postMessage.bind(worker);
+      worker.postMessage = (m: HostMessage) => {
+        posted.push(m);
+        post(m);
+      };
+      const port = preloadRenderWorker(worker);
+      if (early) port.postMessage({ init });
+      const host = new RendererHost({
+        canvas: canvas(visible, true),
+        document,
+        preloaded: { worker },
+        createWorker: () => {
+          throw new Error('a second worker');
+        },
+        style: STYLE,
+      });
+      if (!early) setTimeout(() => port.postMessage({ init }), 5);
+      expect(await draw(host), String(early)).toEqual(sentExtents);
+      expect(log(surfaces), String(early)).toEqual(log(sent));
+      // The canvas brought the space to draw, not the document.
+      const first = posted.find((m) => m.type === 'init');
+      expect(first && 'init' in first.document, String(early)).toBe(false);
+      port.close();
+      host.dispose();
+    }
+    sentHost.dispose();
+  });
+
+  it('ends a worker sent the document when its canvas draws on the main thread', () => {
+    const worker = inProcessWorker([]);
+    preloadRenderWorker(worker).close();
+    vi.unstubAllGlobals();
+    const host = new RendererHost({
+      canvas: canvas(surface('v'), true),
+      document: { init: drawingInit([]), block: MODEL },
+      preloaded: { worker },
+      createLayer: () => surface('l'),
+    });
+    expect(host.mode).toBe('main');
+    expect(worker.terminated).toBe(true);
   });
 
   it('copies the last frame as a thumbnail on the worker as on the main thread (M1-22)', async () => {

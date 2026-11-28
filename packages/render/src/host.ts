@@ -76,6 +76,12 @@ export interface RendererHostOptions {
    * Without it the host runs on the main thread.
    */
   readonly createWorker?: () => RenderWorker;
+  /**
+   * A render worker started before the canvas and sent `document`'s init already, on the port
+   * `preloadRenderWorker` gave (M10-01 part 2b): the host uses it in place of a new worker and
+   * sends only the space drawn. Ended at once when the renderer runs on the main thread.
+   */
+  readonly preloaded?: PreloadedRenderWorker;
   readonly style?: RenderStyle;
   /** The user's .pat files (M1-50), in the order added. */
   readonly patterns?: readonly string[];
@@ -106,6 +112,27 @@ interface Pending {
   reject(e: Error): void;
 }
 
+/**
+ * Starts `worker` waiting for the document its canvas will draw (M10-01 part 2b): returns the
+ * end of a MessageChannel on which whoever has the document posts it, once, as a
+ * `PreloadMessage` ({ init }); the drawing's I/O worker, as it maps the drawing, so the main
+ * thread neither copies it to the render worker nor waits while the worker takes its copy.
+ * Hand the worker to the canvas's `RendererHost` as `preloaded`.
+ */
+export function preloadRenderWorker(worker: RenderWorker, fonts?: FontSources): MessagePort {
+  const channel = new MessageChannel();
+  worker.postMessage({ type: 'preload', port: channel.port2, ...(fonts && { fonts }) }, [
+    channel.port2,
+  ]);
+  return channel.port1;
+}
+
+/** A render worker `preloadRenderWorker` started, with the fonts it was given. */
+export interface PreloadedRenderWorker {
+  readonly worker: RenderWorker;
+  readonly fonts?: FontSources;
+}
+
 export class RendererHost {
   readonly mode: RendererMode;
   readonly #worker: RenderWorker | undefined;
@@ -133,7 +160,13 @@ export class RendererHost {
         throw e;
       });
     const wanted = o.mode ?? 'auto';
-    const worker = wanted === 'main' ? false : RendererHost.canUseWorker(o.canvas, o.createWorker);
+    const preloaded = o.preloaded?.worker;
+    const worker =
+      wanted === 'main'
+        ? false
+        : RendererHost.canUseWorker(o.canvas, preloaded ? () => preloaded : o.createWorker);
+    // A worker sent the document for nothing: the main thread draws it.
+    if (!worker) preloaded?.terminate();
     if (wanted === 'worker' && !worker) {
       throw new Error('the render worker needs createWorker and OffscreenCanvas transfer');
     }
@@ -141,9 +174,10 @@ export class RendererHost {
     this.#createBitmap = o.createBitmap;
     this.#onUnderlayRequest = o.onUnderlayRequest;
 
-    if (worker && o.createWorker && o.canvas.transferControlToOffscreen) {
+    const create = preloaded ? () => preloaded : o.createWorker;
+    if (worker && create && o.canvas.transferControlToOffscreen) {
       const offscreen = o.canvas.transferControlToOffscreen();
-      const w = o.createWorker();
+      const w = create();
       this.#worker = w;
       w.addEventListener('message', ({ data }) => this.#receive(data));
       const link = o.connect?.();
@@ -152,10 +186,13 @@ export class RendererHost {
         {
           type: 'init',
           canvas: offscreen,
-          document: o.document,
+          document: o.preloaded
+            ? { block: o.document.block, ...(o.document.tol && { tol: o.document.tol }) }
+            : o.document,
           ...(o.style && { style: o.style }),
           ...(o.patterns && { patterns: o.patterns }),
-          ...(o.fonts && { fonts: o.fonts }),
+          // A preloaded worker has the fonts it was started with, unless they changed since.
+          ...(o.fonts && o.fonts !== o.preloaded?.fonts && { fonts: o.fonts }),
           ...(link && { changes: link.port }),
         },
         [offscreen as Transferable, ...(link ? [link.port as Transferable] : [])],

@@ -46,6 +46,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   CanvasController,
+  preloadedRenderers,
   type CanvasHooks,
   type CanvasMode,
   type PickedPoint,
@@ -1178,6 +1179,7 @@ async function closeDoc(id: number): Promise<boolean> {
   store.close(id);
   engines.stop(id);
   if (doc.file) closeOpened(doc.file.bytes);
+  preloadedRenderers.close(doc.opened.init);
   commandLines.forget(id);
   undoStates.forget(id);
   ribbonPropertiesStore.forget(id);
@@ -2286,15 +2288,18 @@ async function open(
   } = {},
 ): Promise<number | undefined> {
   store.startOpening(file.name);
-  // Its engine worker loads while the file is read (M4-22).
+  // Its engine worker loads while the file is read (M4-22), and so does the render worker of
+  // its first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b).
   nextEngineWorker.start();
+  const render = preloadedRenderers.start(fonts.sources());
   let bytes: Uint8Array | undefined;
   try {
     bytes = new Uint8Array(await (await file.getFile()).arrayBuffer());
     // The I/O worker takes its own copy: the app keeps the bytes, which every save starts from.
     // It stays with the drawing for its saves (M10-01 part 2, DEC-098).
-    const opened = await openDrawingKept(bytes);
+    const opened = await openDrawingKept(bytes, render?.port);
     if (!opened.modelSpace) throw new Error('the drawing has no model space');
+    if (render) preloadedRenderers.keep(opened.init, render.worker);
     const handle = file.handle?.kind === 'file' ? (file.handle as SaveHandle) : undefined;
     const saved = drawingFile(bytes, opened.summary, handle);
     const edits = recovered?.edits ?? (options.changes?.length ? 1 : undefined);
@@ -2319,6 +2324,7 @@ async function open(
     return id;
   } catch (e) {
     nextEngineWorker.discard();
+    preloadedRenderers.discard(render);
     if (bytes) closeOpened(bytes);
     store.failed(file.name, openError(file.name, e));
     return undefined;

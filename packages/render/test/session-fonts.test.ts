@@ -3,11 +3,17 @@
 // draws (a font the drawing names but nobody has, here romans.shx, through its bundled
 // equivalent), and the spatial index bounds text by its glyphs instead of leaving it unknown.
 // The worker gets the same sources in its init message and draws the same calls.
-import { toleranceForSize, type EntityInit, type TextStyleRecord } from '@triya/engine';
+import {
+  SpatialIndex,
+  toleranceForSize,
+  type EntityInit,
+  type TextStyleRecord,
+} from '@triya/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RenderSession,
   RendererHost,
+  preloadRenderWorker,
   serveRenderer,
   type FontSources,
   type HostCanvas,
@@ -131,10 +137,13 @@ function inProcessWorker(made: Recorded[]): RenderWorker {
   );
   return {
     postMessage(m: HostMessage) {
+      // The canvas and the preload port (M10-01 part 2b) are transferred.
       const data: HostMessage =
         m.type === 'init'
           ? { ...structuredClone({ ...m, canvas: undefined }), canvas: m.canvas }
-          : structuredClone(m);
+          : m.type === 'preload'
+            ? { ...structuredClone({ ...m, port: undefined }), port: m.port }
+            : structuredClone(m);
       queueMicrotask(() => toWorker.forEach((l) => l({ data })));
     },
     addEventListener(_type: 'message', l: (e: { data: WorkerMessage }) => void) {
@@ -196,5 +205,64 @@ describe('bundled fonts through RendererHost (M1-72)', () => {
       workerSurfaces.flatMap((s) => s.ctx.calls).filter((c) => c[0] === 'lineTo').length,
     ).toBeGreaterThan(10);
     expect(calls(workerSurfaces)).toEqual(calls(mainSurfaces));
+  });
+  it('bounds the text of a document sent before its canvas in the fonts sent with it (M10-01 part 2b)', async () => {
+    // A preloaded worker lays the drawing's text out for its spatial index while the page is
+    // still taking its copy of the drawing: the fonts come with the port, and only fonts that
+    // changed since come with the canvas.
+    const canvas = (visible: Recorded): HostCanvas => ({
+      width: 0,
+      height: 0,
+      getContext: () => visible.ctx,
+      transferControlToOffscreen: () => visible,
+    });
+    const draw = async (h: RendererHost, fonts?: FontSources) => {
+      h.resize(200, 100, 1);
+      h.setView({ center: { x: 20, y: 5 }, scale: 4 });
+      h.frame();
+      if (fonts) {
+        h.setFonts(fonts);
+        h.frame();
+      }
+      await h.flush();
+      return h.extents();
+    };
+    const calls = (surfaces: Recorded[]) => surfaces.map((s) => s.ctx.calls);
+    const ONE = { shx: [FONTS.shx![1]!] };
+    // As the app's canvases send it: the tolerance from the drawing's extents.
+    const document = { init: drawingInit([text], { textStyles: [style] }), block: MODEL };
+    for (const later of [FONTS, ONE]) {
+      const sent: Recorded[] = [surface('visible')];
+      const sentHost = new RendererHost({
+        canvas: canvas(sent[0]!),
+        document,
+        createWorker: () => inProcessWorker(sent),
+        style: STYLE_DARK,
+        fonts: later,
+      });
+      const sentExtents = await draw(sentHost);
+      const surfaces: Recorded[] = [surface('visible')];
+      const worker = inProcessWorker(surfaces);
+      const build = vi.spyOn(SpatialIndex, 'build');
+      try {
+        const port = preloadRenderWorker(worker, FONTS);
+        port.postMessage({ init: document.init });
+        await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(1));
+        const host = new RendererHost({
+          canvas: canvas(surfaces[0]!),
+          document,
+          preloaded: { worker, fonts: FONTS },
+          style: STYLE_DARK,
+          fonts: later,
+        });
+        expect(await draw(host)).toEqual(sentExtents);
+        // The index built before the canvas came is the one drawn from.
+        expect(build).toHaveBeenCalledTimes(1);
+        expect(calls(surfaces)).toEqual(calls(sent));
+        port.close();
+      } finally {
+        build.mockRestore();
+      }
+    }
   });
 });

@@ -113,11 +113,19 @@ export function openDocument(doc: CadDocument): OpenedDocument {
  * `openDocument`, with the engine's document it measured the extents on: a fresh one, which a
  * save may replay the session onto (`KeptDrawing`, M10-01 part 2).
  */
-export function openDocumentModel(doc: CadDocument): {
+export function openDocumentModel(
+  doc: CadDocument,
+  /**
+   * Handed the document as soon as it is mapped, before its model is made and its extents
+   * measured: the drawing's render worker needs nothing more (M10-01 part 2b).
+   */
+  mapped?: (init: DocumentInit) => void,
+): {
   opened: OpenedDocument;
   model: DocumentModel;
 } {
   const { init, unmapped } = mapDocument(doc);
+  mapped?.(init);
   const modelSpace = init.blocks?.find((b) => b.name.toUpperCase() === '*MODEL_SPACE')?.handle;
   const model = DocumentModel.create(init);
   return {

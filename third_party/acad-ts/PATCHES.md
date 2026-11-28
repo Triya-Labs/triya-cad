@@ -3508,3 +3508,20 @@ A shape file's STYLE record has an empty name, and the table keeps each under a 
 `CadObjectReferenceHandler.addReference` removes the owner's previous reference by iterating every key's holder set, which makes each layer or linetype assignment cost as much as the table has entries; reading a DXF assigns them twice per entity, and on a 100,000-entity file that was about 12 % of the read. This stores the key on each holder (and updates it in `changeKey`), so the previous holder is removed from its own set directly. Behaviour is unchanged.
 
 </details>
+
+### 0193 — a DXF text read makes no string of a line that holds a number
+
+- **File:** `third_party/acad-ts-patches/0193-dxf-text-reader-reads-numbers-from-bytes.patch`
+- **Touches:** `src/IO/DXF/DxfStreamReader/DxfTextReader.ts`, `src/IO/DXF/DxfStreamReader/DxfStreamReaderBase.ts`, `src/IO/TextEncoding.ts`, `src/GroupCodeValue.ts`
+- **Symptom:** `DxfTextReader` decoded every line of the file to a string, group codes and numbers included, worked the encoding label out again for each (`getDecoderEncodingLabel`), and `GroupCodeValue.transformValue` walked its ranges for every group; `valueAsString` ran its caret regular expression on every value. Reading the generated `bench-100k` DXF (M10-01 part 2b) took 3.2 s in Node, most of it there and in the garbage the strings made.
+- **Fix:** a group code, integer, handle or boolean line is read from its bytes as `parseInt(line, radix)` reads it (leading white space, a sign, `0x` before a hex digit, digits up to the first that is not one, `-0`), when the line is ASCII up to its digits and the digits are few enough to add up exactly (15 decimal, 13 hex); otherwise the line is decoded and parsed as before. A double line of at most 15 digits, a point and no exponent is its digits as a whole number divided by a power of ten: both exact doubles, so the one correctly rounded division is the double `parseFloat` gives (Clinger's fast path); anything else is decoded and given to `parseFloat`. `valueRaw` is decoded only when asked (R12's DIMBLK under group 5 still reads as written). The decoder label is worked out once per encoding (`decodeCadStringAs`), `transformValue` keeps a table of the codes 0–1071, and `valueAsString` returns a value without a caret as it is. The read of bench-100k: 3.2 → 2.8 s in Node.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0193 a DXF read makes no string of a line that holds a whole number" (counts the lines a DXF read decodes; reads code, integer, handle and double lines with blanks, signs, `0x`, `-0`, too many digits, CRLF, a no-break space and exponents as parseInt/parseFloat read their text; 5000 random decimals against parseFloat).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Read DXF group codes and numbers from the line's bytes
+
+`DxfTextReader` turns every line into a string through `decodeCadString`, which also resolves the encoding label on each call, and then parses group codes, integers and handles with `parseInt` and doubles with `parseFloat`. Most lines of a DXF are numbers, so a large file spends much of its read making strings and collecting them. This reads integer lines straight from the bytes with `parseInt`'s rules (falling back to the string for non-ASCII leading characters or more digits than a double holds exactly), reads short decimals without an exponent with Clinger's exact fast path (falling back to `parseFloat` otherwise), decodes `valueRaw` lazily, caches the decoder label per encoding, tabulates `GroupCodeValue.transformValue` for codes 0–1071 and skips the caret regex when a value has no caret. Values read are unchanged; on a 27 MB ASCII DXF of 100,000 entities the read is about 14 % faster in Node.
+
+</details>

@@ -80,6 +80,14 @@ export class FontBook implements TextFonts {
   readonly #ttfFiles = new Map<string, TtfFont>();
   readonly #families = new Map<string, TtfFont[]>();
   readonly #alternate: string | undefined;
+  /**
+   * What `resolve` found for each font asked for since a font was last added (M10-01 part 2b):
+   * every run of text asks, and most drawings name a handful of fonts.
+   */
+  readonly #resolved = new Map<
+    string,
+    { readonly face?: TextFace; readonly substitute?: string }
+  >();
   /** Requested font names that were drawn with another font or not at all. */
   readonly missing = new Set<string>();
   /** Requested font name → the loaded font (by file key) that drew it instead, for the health report. */
@@ -90,10 +98,12 @@ export class FontBook implements TextFonts {
   }
 
   addShx(fileName: string, font: ShxFont): void {
+    this.#resolved.clear();
     this.#shx.set(fileKey(fileName), font);
   }
 
   addTtf(font: TtfFont, fileName?: string): void {
+    this.#resolved.clear();
     if (fileName) this.#ttfFiles.set(fileKey(fileName), font);
     const family = font.family.toLowerCase();
     this.#families.set(family, [...(this.#families.get(family) ?? []), font]);
@@ -112,6 +122,16 @@ export class FontBook implements TextFonts {
    * drawing, as `missing` and `substitutions` gather every drawing the book has drawn.
    */
   resolve(font: MTextFont): { readonly face?: TextFace; readonly substitute?: string } {
+    const key = `${font.kind}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}${font.name}`;
+    let r = this.#resolved.get(key);
+    if (!r) {
+      r = this.#lookUp(font);
+      this.#resolved.set(key, r);
+    }
+    return r;
+  }
+
+  #lookUp(font: MTextFont): { readonly face?: TextFace; readonly substitute?: string } {
     const found = this.#find(font);
     if (found) return { face: found };
     const key = this.#substitute(font.name);

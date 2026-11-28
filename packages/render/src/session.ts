@@ -133,6 +133,12 @@ export function fontBookOf(sources: FontSources, failed: string[] = []): FontBoo
 
 export interface RenderSessionOptions {
   readonly document: RenderDocument;
+  /**
+   * `document.init`'s model and spatial index, with its text bounded in `fonts`, made already
+   * (`RenderSession.prepare`): a render worker sent the document before its canvas (M10-01
+   * part 2b) makes them while it waits. Its `fonts` stand for `fonts`.
+   */
+  readonly prepared?: PreparedDocument;
   readonly surface: Surface;
   readonly createLayer: () => Surface;
   readonly style?: RenderStyle;
@@ -169,7 +175,70 @@ export function documentTolerance(init: DocumentInit): Tolerance {
   return isPoint(min) && isPoint(max) ? toleranceFromExtents(min, max) : toleranceForSize(1);
 }
 
+/**
+ * A document's model and spatial index as a render session starts on them (`prepare`): its
+ * text bounded in its fonts, and its PDF underlays by the page sizes the session learns.
+ */
+export interface PreparedDocument {
+  readonly model: DocumentModel;
+  readonly index: SpatialIndex;
+  readonly tol: Tolerance;
+  readonly text: { fonts: FontBook; readonly style: TextContext['style'] };
+  readonly fontWarnings: readonly string[];
+  /** Whether it was given fonts (without, text draws nothing). */
+  readonly fonts: boolean;
+  /** The page size of a PDF underlay's definition, once the session knows it. */
+  underlayPage: (definition: Handle) => UnderlayRaster['page'] | undefined;
+}
+
 export class RenderSession {
+  /**
+   * The model and spatial index a session on `init` draws from, with text bounded in `fonts`
+   * (M10-01 part 2b: a render worker makes them before its canvas comes). `model`, when given,
+   * is `init`'s model made already.
+   */
+  static prepare(
+    init: DocumentInit,
+    fonts?: FontSources,
+    tol: Tolerance = documentTolerance(init),
+    model: DocumentModel = DocumentModel.create(init),
+  ): PreparedDocument {
+    const failed: string[] = [];
+    const text = {
+      fonts: fontBookOf(fonts ?? {}, failed),
+      style: (h: Handle) => model.tables.textStyles.get(h),
+    };
+    // The session takes over the page sizes once it starts; none is known before.
+    const pages = { of: (_: Handle): UnderlayRaster['page'] | undefined => undefined };
+    // Text is bounded by its glyphs (M1-35), through the fonts in force at each query, so
+    // culling and extents see it; text no loaded font serves stays unknown and always draws.
+    const index = SpatialIndex.build(model, {
+      tol,
+      annotationBounds: textBounds(text),
+      // TOLERANCE frames and dimensions drawn without their block (from the dimension engine,
+      // M2-30) are bounded by what they draw, their text measured in the same fonts.
+      measureText: textMeasure(text),
+      dimensionParts,
+      // An unclipped underlay shows its whole page, whose size only its PDF gives (M1-20).
+      underlayPage: (h) => pages.of(h),
+    });
+    const prepared: PreparedDocument = {
+      model,
+      tol,
+      text,
+      index,
+      fontWarnings: failed,
+      fonts: fonts !== undefined,
+      get underlayPage() {
+        return pages.of;
+      },
+      set underlayPage(f) {
+        pages.of = f;
+      },
+    };
+    return prepared;
+  }
+
   readonly model: DocumentModel;
   readonly index: SpatialIndex;
   readonly renderer: Canvas2DRenderer;
@@ -219,27 +288,13 @@ export class RenderSession {
     this.#clock = o.clock ?? (() => performance.timeOrigin + performance.now());
     const { init, block } = o.document;
     this.#block = block;
-    this.model = DocumentModel.create(init);
-    const model = this.model;
-    const failed: string[] = [];
-    this.#text = {
-      fonts: fontBookOf(o.fonts ?? {}, failed),
-      style: (h) => model.tables.textStyles.get(h),
-    };
-    this.fontWarnings = failed;
-    // Text is bounded by its glyphs (M1-35), through the fonts in force at each query, so
-    // culling and extents see it; text no loaded font serves stays unknown and always draws.
-    this.#tol = o.document.tol ?? documentTolerance(init);
-    this.index = SpatialIndex.build(this.model, {
-      tol: this.#tol,
-      annotationBounds: textBounds(this.#text),
-      // TOLERANCE frames and dimensions drawn without their block (from the dimension engine,
-      // M2-30) are bounded by what they draw, their text measured in the same fonts.
-      measureText: textMeasure(this.#text),
-      dimensionParts,
-      // An unclipped underlay shows its whole page, whose size only its PDF gives (M1-20).
-      underlayPage: (h) => this.#underlayPage(h),
-    });
+    const p = o.prepared ?? RenderSession.prepare(init, o.fonts, o.document.tol);
+    this.model = p.model;
+    this.#text = p.text;
+    this.fontWarnings = p.fontWarnings;
+    this.#tol = p.tol;
+    this.index = p.index;
+    p.underlayPage = (h) => this.#underlayPage(h);
     this.renderer = new Canvas2DRenderer({
       model: this.model,
       index: this.index,
@@ -248,7 +303,7 @@ export class RenderSession {
       createLayer: o.createLayer,
       ...(o.style && { style: o.style }),
       ...(o.patterns && { patterns: o.patterns }),
-      ...(o.fonts && { fonts: this.#text.fonts }),
+      ...(p.fonts && { fonts: this.#text.fonts }),
       ...(o.paint && { paint: o.paint }),
       ...(o.now && { now: o.now }),
       ...(o.requestIdle && { requestIdle: o.requestIdle }),
