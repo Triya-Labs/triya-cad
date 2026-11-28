@@ -2028,8 +2028,16 @@ function entity(e: Entity, owner: BlockRecord, ctx: Ctx): EntityInit | UnmappedE
 }
 
 /** Every entity of every block record, mapped or reported. */
-export function mapEntities(doc: CadDocument): MappedEntities {
+export function mapEntities(
+  doc: CadDocument,
+  /**
+   * Handed the entities `size` at a time as they are mapped, in order, the last part when all
+   * are (M10-01 part 2c: the render worker makes each while the next is mapped).
+   */
+  parts?: { readonly size: number; readonly take: (entities: EntityInit[]) => void },
+): MappedEntities {
   const entities: EntityInit[] = [];
+  let taken = 0;
   const unmapped: UnmappedEntity[] = [];
   const byName = new Map([...(doc.textStyles ?? [])].map((s) => [s.name.toUpperCase(), s]));
   const dimByName = new Map([...(doc.dimensionStyles ?? [])].map((s) => [s.name.toUpperCase(), s]));
@@ -2046,8 +2054,11 @@ export function mapEntities(doc: CadDocument): MappedEntities {
       const m = entity(e, block, ctx);
       if ('geom' in m) entities.push(m);
       else unmapped.push(m);
+      if (parts && entities.length - taken >= parts.size)
+        parts.take(entities.slice(taken, (taken = entities.length)));
     }
   }
+  if (parts && entities.length > taken) parts.take(entities.slice(taken));
   return { entities, unmapped };
 }
 

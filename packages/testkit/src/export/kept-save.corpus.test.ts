@@ -2,7 +2,8 @@
 // document that worker read when it opened the drawing, instead of reading and mapping the file
 // again (3.5 s of bench-100k's 4.5 s save). Opening must leave that document as a fresh read
 // has it: on every readable public corpus file the kept drawing's first save, after edits made on
-// the document the open mapped, is byte for byte `saveSession`'s.
+// the document the open mapped, is byte for byte `saveSession`'s. The open posts the document in
+// parts (part 2c), which put together are the document the page gets.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -13,6 +14,7 @@ import {
   eraseObjects,
   type ChangeSet,
   type DocumentInit,
+  type DocumentPart,
 } from '@triya/engine';
 import { KeptDrawing, saveSession } from '@triya/io';
 import { afterAll, beforeAll, describe, expect, vi } from 'vitest';
@@ -51,6 +53,18 @@ async function edits(init: DocumentInit): Promise<ChangeSet[]> {
   return log;
 }
 
+/** The document the parts posted to a render worker make. */
+function joinParts(parts: readonly DocumentPart[]): DocumentInit {
+  let init = {} as DocumentInit;
+  const entities: NonNullable<DocumentInit['entities']>[number][] = [];
+  for (const p of parts) {
+    if ('head' in p) init = { ...p.head, ...init };
+    else if ('entities' in p) entities.push(...p.entities);
+    else init = { ...init, ...p.rest };
+  }
+  return { ...init, entities };
+}
+
 describe('Save onto the document the open read (M10-01 part 2, DEC-098)', () => {
   // A file without $FINGERPRINTGUID or $VERSIONGUID gets a random one at each read.
   beforeAll(() => {
@@ -65,8 +79,16 @@ describe('Save onto the document the open read (M10-01 part 2, DEC-098)', () => 
     async (f) => {
       const bytes = new Uint8Array(readFileSync(`${corpusDir}${f.path}`));
       const kept = new KeptDrawing(bytes.slice());
-      const opened = withPinnedClock(() => kept.open());
+      // As the app's I/O worker opens it (M10-01 part 2c): the document posted to the render
+      // worker in parts as it is mapped, copied as each is posted, then the extents measured.
+      const parts: DocumentPart[] = [];
+      const opened = withPinnedClock(() =>
+        kept.mapFirst(kept.read(), (p) => parts.push(structuredClone(p))),
+      );
       expect(opened.modelSpace, f.path).toBeDefined();
+      // Nothing mapped later changes a part posted before: the render worker's copy is the page's.
+      expect(joinParts(parts), f.path).toEqual(opened.init);
+      withPinnedClock(() => kept.measure());
       const log = await edits(opened.init);
       // A save after the first writes onto a read made ahead (`prepare`), which is the read
       // `saveSession` makes; save.test.ts saves twice in a kept worker.

@@ -4,6 +4,7 @@
 // equivalent), and the spatial index bounds text by its glyphs instead of leaving it unknown.
 // The worker gets the same sources in its init message and draws the same calls.
 import {
+  DocumentModel,
   SpatialIndex,
   toleranceForSize,
   type EntityInit,
@@ -23,7 +24,7 @@ import {
 } from '../src/index';
 import complex from '../../../assets/fonts/oet-complex.json';
 import simplex from '../../../assets/fonts/oet-simplex.json';
-import { drawingInit, entity, MODEL, surface } from './fixtures';
+import { documentParts, drawingInit, entity, MODEL, surface } from './fixtures';
 
 type Recorded = ReturnType<typeof surface>;
 
@@ -244,10 +245,13 @@ describe('bundled fonts through RendererHost (M1-72)', () => {
       const surfaces: Recorded[] = [surface('visible')];
       const worker = inProcessWorker(surfaces);
       const build = vi.spyOn(SpatialIndex, 'build');
+      const create = vi.spyOn(DocumentModel, 'create');
       try {
         const port = preloadRenderWorker(worker, FONTS);
-        port.postMessage({ init: document.init });
+        // In parts, as the I/O worker maps it (M10-01 part 2c): the model is made of them.
+        for (const m of documentParts(document.init)) port.postMessage(m);
         await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(1));
+        expect(create).not.toHaveBeenCalled();
         const host = new RendererHost({
           canvas: canvas(surfaces[0]!),
           document,
@@ -262,6 +266,7 @@ describe('bundled fonts through RendererHost (M1-72)', () => {
         port.close();
       } finally {
         build.mockRestore();
+        create.mockRestore();
       }
     }
   });

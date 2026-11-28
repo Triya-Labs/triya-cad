@@ -3,6 +3,7 @@
 import IoWorker from '@triya/io/worker?worker';
 import { openInWorker, openKeptInWorker, type OpenedInWorker } from '@triya/io/client';
 import type { OpenResult, RenderPort } from '@triya/io';
+import { SpareWorker } from './spare-worker';
 
 export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
@@ -17,6 +18,12 @@ export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> 
 const openedInWorkers = new WeakMap<Uint8Array, OpenedInWorker>();
 
 /**
+ * The I/O worker of the next drawing to open (M10-01 part 2c): started with the open, it loads
+ * its code (the DXF and DWG readers) while the file is read, as the engine and render workers do.
+ */
+export const nextIoWorker = new SpareWorker(() => new IoWorker());
+
+/**
  * Opens the drawing `bytes` hold as `openDrawing` does, keeping its I/O worker for saves of the
  * same bytes (`openedInWorker`) until `closeOpened`. The worker reads a copy: `bytes` stay the
  * caller's.
@@ -27,7 +34,7 @@ export async function openDrawingKept(
   render?: RenderPort,
 ): Promise<OpenResult> {
   const { opened, drawing } = await openKeptInWorker(bytes.slice(), {
-    createWorker: () => new IoWorker(),
+    createWorker: () => nextIoWorker.take(),
     ...(render && { render }),
   });
   openedInWorkers.set(bytes, drawing);

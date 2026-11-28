@@ -8,7 +8,7 @@ import type {
   StylePreview,
   Box,
   ChangeSet,
-  DocumentInit,
+  DocumentPart,
   DragMotion,
   EntityId,
   Handle,
@@ -56,10 +56,11 @@ export interface PreloadedDocument {
   readonly tol?: Tolerance;
 }
 
-/** What comes on a render worker's preload port, once: the document it will draw. */
-export interface PreloadMessage {
-  readonly init: DocumentInit;
-}
+/**
+ * What comes on a render worker's preload port: the document it will draw, in parts as the
+ * drawing's I/O worker maps it (M10-01 part 2c): its head, its entities, the rest.
+ */
+export type PreloadMessage = DocumentPart;
 
 export type HostMessage =
   | {

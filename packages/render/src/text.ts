@@ -998,6 +998,11 @@ export function boundedTextPrimitives(
   g: TextGeometry | MTextGeometry,
   ctx: TextContext,
 ): RenderPrimitive[] {
+  // Laid out already in the same fonts and style (a document's part as it came, M10-01 part
+  // 2c): the same glyphs, in the same paint.
+  const kept = bounded.get(g);
+  if (kept && kept.fonts === ctx.fonts && kept.record === ctx.style(g.style) && keepable(g, ctx))
+    return kept.prims;
   const prims = textPrimitives(g, { color: PAINT }, ctx);
   if (keepable(g, ctx)) bounded.set(g, { fonts: ctx.fonts, record: ctx.style(g.style), prims });
   return prims;

@@ -1,13 +1,15 @@
 // Save and Save As (M2-13): the app keeps the bytes it opened and its engine's change log; the
 // I/O worker replays the log onto a fresh read and writes an AC1032 DXF (DEC-047), checking what
 // the session added against AC1032 rather than the version the drawing was read in.
-import { ACadVersion } from '@node-projects/acad-ts';
+import { ACadVersion, Line, XYZ } from '@node-projects/acad-ts';
 import {
   ChangeSetBuilder,
   DocumentModel,
   PromptBus,
   builtinCommands,
   type ChangeSet,
+  type DocumentInit,
+  type DocumentPart,
 } from '@triya/engine';
 import * as Comlink from 'comlink';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +17,8 @@ import {
   createIoApi,
   documentInit,
   ioApi,
+  openDocument,
+  openDocumentModel,
   openKeptInWorker,
   readCadDocument,
   saveInWorker,
@@ -48,6 +52,18 @@ async function session(
   const bus = new PromptBus({ model, registry, apply, ...(space && { space: () => space }) });
   for (const s of scripts) await bus.script(s);
   return { model, changes };
+}
+
+/** A document sent in parts, put together again as one init. */
+function joinParts(parts: readonly DocumentPart[]): DocumentInit {
+  let init = {} as DocumentInit;
+  const entities: NonNullable<DocumentInit['entities']>[number][] = [];
+  for (const p of parts) {
+    if ('head' in p) init = { ...p.head, ...init };
+    else if ('entities' in p) entities.push(...p.entities);
+    else init = { ...init, ...p.rest };
+  }
+  return { ...init, entities };
 }
 
 const header = (dxf: Uint8Array) => readCadDocument(dxf, 'dxf').header!;
@@ -169,13 +185,16 @@ describe('openKeptInWorker (M10-01 part 2, DEC-098)', () => {
     expect(w.terminate).toHaveBeenCalledTimes(1);
   });
 
-  it('posts the mapped document to the render worker too (M10-01 part 2b)', async () => {
+  it('posts the document to the render worker in parts as it maps it (M10-01 part 2b, 2c)', async () => {
     const bytes = sampleDwg(ACadVersion.AC1032);
     const { port1, port2 } = new MessageChannel();
-    const sent = new Promise<{ init: unknown }>((resolve) => {
-      port2.addEventListener('message', (e: unknown) =>
-        resolve((e as { data: { init: unknown } }).data),
-      );
+    const parts: DocumentPart[] = [];
+    const sent = new Promise<void>((resolve) => {
+      port2.addEventListener('message', (e: unknown) => {
+        const part = (e as { data: DocumentPart }).data;
+        parts.push(part);
+        if ('rest' in part) resolve();
+      });
       (port2 as unknown as { start(): void }).start();
     });
     const { opened, drawing } = await openKeptInWorker(bytes.slice(), {
@@ -183,9 +202,38 @@ describe('openKeptInWorker (M10-01 part 2, DEC-098)', () => {
       render: port1,
     });
     // (Sent before the page's answer: the render worker takes its copy while the page does.)
-    expect((await sent).init).toEqual(opened.init);
+    await sent;
+    expect(Object.keys(parts[0]!)).toEqual(['head']);
+    expect(Object.keys(parts.at(-1)!)).toEqual(['rest']);
+    expect(parts.slice(1, -1).every((p) => 'entities' in p)).toBe(true);
+    expect(joinParts(parts)).toEqual(opened.init);
     port2.close();
     drawing.close();
+  });
+
+  it('answers before it measures the drawing; the extents follow (M10-01 part 2c)', async () => {
+    // The page takes its copy of the drawing while this worker makes the save's model and
+    // measures the extents on it, which fill the extents the answer brought.
+    const bytes = sampleDwg(ACadVersion.AC1032);
+    const { opened, drawing } = await openKeptInWorker(bytes.slice(), { createWorker: fakeWorker });
+    const whole = openDocument(readCadDocument(bytes));
+    expect(opened.init.entities).toEqual(whole.init.entities);
+    expect(Object.keys(opened.extents)).toEqual([]);
+    await drawing.measured;
+    expect(opened.extents).toEqual(whole.extents);
+    expect(Object.keys(opened.extents).length).toBeGreaterThan(0);
+    drawing.close();
+  });
+
+  it('maps the entities in parts of the size asked, the head first and the rest last', () => {
+    const doc = readCadDocument(sampleDwg(ACadVersion.AC1032));
+    for (let i = 0; i < 4; i++) doc.entities!.add(new Line(new XYZ(i, 0, 0), new XYZ(i, 1, 0)));
+    const parts: DocumentPart[] = [];
+    const { opened } = openDocumentModel(doc, (p) => parts.push(p), 2);
+    const sizes = parts.flatMap((p) => ('entities' in p ? [p.entities.length] : []));
+    expect(sizes).toEqual([2, 2, 1]);
+    expect(joinParts(parts)).toEqual(opened.init);
+    expect(opened.init).toEqual(openDocumentModel(doc).opened.init);
   });
 
   it('rejects a save the writer cannot make, and saves again after it', async () => {

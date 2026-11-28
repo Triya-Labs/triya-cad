@@ -5,7 +5,14 @@
 // again while the user goes on drawing (`prepare`), so the next save finds it ready too.
 
 import type { CadDocument } from '@node-projects/acad-ts';
-import { openDocumentModel, type OpenedDocument } from '../map/document';
+import type { DocumentPart } from '@triya/engine';
+import {
+  mapOpened,
+  measureOpened,
+  openDocumentModel,
+  type MappedDocument,
+  type OpenedDocument,
+} from '../map/document';
 import {
   detectFormat,
   readCadDocument,
@@ -20,6 +27,8 @@ export class KeptDrawing {
   readonly #format: CadFormat;
   /** What the next save writes onto, when read ahead. */
   #base: SaveBase | undefined;
+  /** What `mapFirst` mapped, until `measure`. */
+  #measuring: { readonly doc: CadDocument; readonly mapped: MappedDocument } | undefined;
 
   /** `bytes`, the drawing's file as opened, are kept: do not change them. */
   constructor(bytes: Uint8Array, format?: CadFormat) {
@@ -41,17 +50,41 @@ export class KeptDrawing {
   }
 
   /**
-   * `doc`, which `read` gave, mapped as `open` maps it, and kept for the first save. `mapped`
-   * is handed the document as soon as it is mapped (`openDocumentModel`).
+   * `doc`, which `read` gave, mapped as `open` maps it, and kept for the first save. `part`
+   * is handed the document in parts as it is mapped (`openDocumentModel`).
    */
   map(
     doc: CadDocument,
-    mapped?: (init: OpenedDocument['init']) => void,
+    part?: (p: DocumentPart) => void,
   ): OpenedDocument & { summary: ReadSummary } {
     const summary = summarizeDocument(doc, this.#format);
-    const { opened, model } = openDocumentModel(doc, mapped);
+    const { opened, model } = openDocumentModel(doc, part);
     this.#base = { original: doc, model };
     return { summary, ...opened };
+  }
+
+  /**
+   * `map` without the extents, which `measure` makes next (M10-01 part 2c): the page takes its
+   * copy of the drawing while this worker makes the first save's model and measures on it.
+   */
+  mapFirst(
+    doc: CadDocument,
+    part?: (p: DocumentPart) => void,
+  ): MappedDocument & { summary: ReadSummary } {
+    const summary = summarizeDocument(doc, this.#format);
+    const mapped = mapOpened(doc, part);
+    this.#measuring = { doc, mapped };
+    return { summary, ...mapped };
+  }
+
+  /** The extents of what `mapFirst` mapped, measured on the first save's model, which it keeps. */
+  measure(): OpenedDocument['extents'] {
+    const m = this.#measuring;
+    if (!m) throw new Error('This worker has mapped no drawing to measure.');
+    this.#measuring = undefined;
+    const { model, extents } = measureOpened(m.mapped);
+    this.#base ??= { original: m.doc, model };
+    return extents;
   }
 
   /** Reads the next save's base now, unless it is ready. */

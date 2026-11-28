@@ -202,7 +202,7 @@ import { propertySheets } from './properties';
 import { paletteStack, type PaletteName } from './palette-stack';
 import { PaletteDock } from './PaletteDock';
 import { NavBar, namedViewsOf } from './NavBar';
-import { closeOpened, openDrawing, openDrawingKept, openError } from './open';
+import { closeOpened, nextIoWorker, openDrawing, openDrawingKept, openError } from './open';
 import { drawingFileReply, type HeldDrawing } from './block-files';
 import { pdfFileReply } from './pdf-files';
 import { writeXrefFile, xrefDrawingReply, xrefFileReply } from './xref-files';
@@ -2288,9 +2288,11 @@ async function open(
   } = {},
 ): Promise<number | undefined> {
   store.startOpening(file.name);
-  // Its engine worker loads while the file is read (M4-22), and so does the render worker of
-  // its first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b).
+  // Its engine worker loads while the file is read (M4-22), and so do the render worker of its
+  // first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b), and the
+  // I/O worker (part 2c).
   nextEngineWorker.start();
+  nextIoWorker.start();
   const render = preloadedRenderers.start(fonts.sources());
   let bytes: Uint8Array | undefined;
   try {
@@ -2324,6 +2326,7 @@ async function open(
     return id;
   } catch (e) {
     nextEngineWorker.discard();
+    nextIoWorker.discard();
     preloadedRenderers.discard(render);
     if (bytes) closeOpened(bytes);
     store.failed(file.name, openError(file.name, e));
