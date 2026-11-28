@@ -33,13 +33,14 @@ const MARGIN = 1.2;
  * Each budget: PRD §12's target, and the budget asserted (the target with the margin, or, while
  * the app is slower, the slowest time CI's runner measured after M10-01's last part, with the
  * margin; DEC-097). CI's runners differ by up to 1.6× between runs of the same commit, every
- * time scaling alike, so one run is not a budget. The six `performance budgets` runs after
- * M10-01 part 2 (#698, #699, main, #697): bench-ga 1627–2465 ms, bench-100k open 4831–7896 ms,
- * save 1116–1838 ms (T5 met; part 1's run: 2499, 8234 and 4944 ms).
+ * time scaling alike, so one run is not a budget. The five `performance budgets` runs of
+ * M10-01 part 2b (#702): bench-ga 1167–2108 ms, bench-100k open 3423–5875 ms, save 1025–1847 ms
+ * (T5 met; part 2's six runs: 1627–2465, 4831–7896 and 1116–1838 ms; part 1's run: 2499, 8234
+ * and 4944 ms).
  */
 const BUDGETS = {
-  openGa: { target: 500, budget: 2470 * MARGIN },
-  open100k: { target: 3000, budget: 7900 * MARGIN },
+  openGa: { target: 500, budget: 2110 * MARGIN },
+  open100k: { target: 3000, budget: 5880 * MARGIN },
   save100k: { target: 2000, budget: 2000 * MARGIN },
 } as const;
 
