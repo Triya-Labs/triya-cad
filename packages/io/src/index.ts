@@ -6,9 +6,16 @@ export { detectFormat, readCadDocument, summarizeDocument } from './read';
 export type { CadFormat, ReadSummary } from './read';
 export { fidelityDwgConfiguration, fidelityDxfConfiguration, writeCadDocument } from './write';
 export type { WriteOptions } from './write';
-export { ioApi } from './worker/api';
+export { createIoApi, ioApi } from './worker/api';
 export type { IoApi, IoProgress, OpenResult, ProgressCallback } from './worker/api';
-export { openInWorker, readInWorker, saveInWorker, writeBlockInWorker } from './worker/client';
+export {
+  openInWorker,
+  openKeptInWorker,
+  readInWorker,
+  saveInWorker,
+  writeBlockInWorker,
+  type OpenedInWorker,
+} from './worker/client';
 export type {
   AbortSignalLike,
   IoWorker,
@@ -54,11 +61,19 @@ export {
   type ExportSummary,
   type TriyaToAcadOptions,
 } from './export/export';
-export { saveDxf, saveSession, SAVE_VERSION } from './export/save';
+export {
+  readSaveBase,
+  saveDxf,
+  saveOnto,
+  saveSession,
+  SAVE_VERSION,
+  type SaveBase,
+} from './export/save';
+export { KeptDrawing } from './export/kept';
 export { blankDrawing, writeBlockDrawing } from './export/write-block';
 export { WRITABLE_TYPES } from './export/entities';
 export { documentObjects, PassthroughStore } from './export/passthrough';
-export { documentInit, openDocument, type OpenedDocument } from './map/document';
+export { documentInit, openDocument, openDocumentModel, type OpenedDocument } from './map/document';
 export { drawingFacts, type DrawingFacts, type DrawingReference } from './health/facts';
 export {
   healthReport,

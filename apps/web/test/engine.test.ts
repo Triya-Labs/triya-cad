@@ -75,6 +75,25 @@ function inProcessWorker(): EngineWorker & { terminated: boolean } {
 }
 
 describe('EngineHost', () => {
+  // M10-01 part 2: cloning a large drawing for the engine worker held up the page's task in
+  // which the drawing's first canvas sends its own copy to the render worker that draws it.
+  it('sends the drawing to its worker after the current task, and later messages after it', async () => {
+    const sent: string[] = [];
+    const worker: EngineWorker = {
+      postMessage: (m) => void sent.push(m.type),
+      addEventListener: () => {},
+      terminate: () => {},
+    };
+    const host = new EngineHost(init, () => worker);
+    host.command({ kind: 'submit', text: 'LINE' });
+    host.connect();
+    expect(sent).toEqual([]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual(['init', 'command', 'renderer']);
+    host.command({ kind: 'submit', text: '0,0' });
+    expect(sent).toEqual(['init', 'command', 'renderer', 'command']);
+  });
+
   it('runs the session in the worker or on the main thread, answering alike', async () => {
     const worker = inProcessWorker();
     const off = new EngineHost(init, () => worker);

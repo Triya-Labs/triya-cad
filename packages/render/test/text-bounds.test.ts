@@ -17,6 +17,7 @@ import {
   tessellate,
   textBounds,
   textOutline,
+  textPrimitives,
   type TextContext,
 } from '../src/index';
 import { drawing, entity, MODEL, surface } from './fixtures';
@@ -246,5 +247,84 @@ describe('field shading in text extents (M4-10 part 3)', () => {
       fieldShade: true,
     } as const;
     expect(primitivesBox([shade])).toBeUndefined();
+  });
+});
+
+// M10-01 part 2: a drawing's first frame laid each text out twice, for its bounds in the spatial
+// index and again for its glyphs (1.6 s of bench-100k's render worker build).
+describe('a text bounded for the spatial index is drawn without laying it out again', () => {
+  const counting = () => {
+    const fonts = fontBook();
+    const asked = { faces: 0 };
+    const counted = new Proxy(fonts, {
+      get(target, key) {
+        const v: unknown = Reflect.get(target, key, target);
+        if (typeof v !== 'function') return v;
+        return (...args: unknown[]) => {
+          if (key === 'face') asked.faces++;
+          return (v as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    return { c: { fonts: counted, style: ctx().style } as TextContext, asked };
+  };
+  const mtext = (contents: string, extra: Partial<MTextGeometry> = {}): MTextGeometry => ({
+    kind: 'MTEXT',
+    contents,
+    style: STYLE,
+    position: { x: 3, y: 4 },
+    height: 5,
+    width: 0,
+    rotation: 0.3,
+    attachment: 1,
+    direction: 1,
+    lineSpacingStyle: 1,
+    lineSpacing: 1,
+    ...extra,
+  });
+  const cases: [string, () => TextGeometry | MTextGeometry][] = [
+    ['a TEXT', () => text('AB', { rotation: 0.5 })],
+    ['an MTEXT with a coloured run', () => mtext('A{\\C1;B}A')],
+    [
+      'an MTEXT with a mask and a frame',
+      () =>
+        mtext('AB', {
+          background: { flags: 1 | 16, color: { kind: 'aci', index: 3 }, scale: 1.5 },
+        }),
+    ],
+  ];
+  const paints = [{ color: 'foreground' }, { color: '#00ff00', lineweight: 0.5 }] as const;
+
+  it.each(cases)('draws %s in its own colour and lineweight, as laid out afresh', (_, make) => {
+    for (const paint of paints) {
+      const { c, asked } = counting();
+      const fresh = textPrimitives(make(), paint, c);
+      const g = make();
+      textBounds(c)(g);
+      asked.faces = 0;
+      expect(textPrimitives(g, paint, c)).toEqual(fresh);
+      expect(asked.faces).toBe(0);
+      // Taken once: a second draw lays it out again.
+      expect(textPrimitives(g, paint, c)).toEqual(fresh);
+      expect(asked.faces).toBeGreaterThan(0);
+    }
+  });
+
+  it('lays it out again in a paint one of its runs shares, and after its style changes', () => {
+    const { c } = counting();
+    const g = mtext('A{\\C1;B}A');
+    const red = textPrimitives(mtext('{\\C1;B}'), { color: 'foreground' }, c)[0]!;
+    const paint = { color: (red as { color: string }).color };
+    const fresh = textPrimitives(mtext('A{\\C1;B}A'), paint, c);
+    textBounds(c)(g);
+    expect(textPrimitives(g, paint, c)).toEqual(fresh);
+
+    const wide = { ...romansStyle, widthFactor: 2 };
+    const h = text('AB');
+    textBounds(c)(h);
+    const widened = { ...c, style: () => wide };
+    expect(textPrimitives(h, paints[0], widened)).toEqual(
+      textPrimitives(text('AB'), paints[0], widened),
+    );
   });
 });

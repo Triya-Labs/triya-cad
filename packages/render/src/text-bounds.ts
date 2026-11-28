@@ -19,7 +19,13 @@ import type {
 } from '@triya/engine';
 import { styleFont } from '@triya/text';
 import { applyAffine } from './affine';
-import { attributeText, placedText, STANDARD_FONT, textPrimitives, type TextContext } from './text';
+import {
+  attributeText,
+  boundedTextPrimitives,
+  placedText,
+  STANDARD_FONT,
+  type TextContext,
+} from './text';
 import { PATH_A, PATH_C, PATH_E, PATH_L, PATH_M, PATH_Q, type RenderPrimitive } from './types';
 
 /** Points a path never leaves: line ends, curve control points, arc and ellipse boxes. */
@@ -114,7 +120,8 @@ export function textBounds(ctx: TextContext): AnnotationBounds {
   return (g) => {
     const t = asText(g);
     if (!t) return undefined;
-    const box = primitivesBox(textPrimitives(t, { color: 'foreground' }, ctx));
+    // Kept for the renderer's first draw of the text (M10-01 part 2).
+    const box = primitivesBox(boundedTextPrimitives(t, ctx));
     if (box) return box;
     const style = ctx.style(t.style);
     const served = ctx.fonts.face(style ? styleFont(style) : STANDARD_FONT) !== undefined;

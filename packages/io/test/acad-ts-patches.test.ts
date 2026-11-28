@@ -3021,4 +3021,47 @@ describe('acad-ts local patches', () => {
       ).toEqual(values);
     }
   });
+
+  it('0192 an object referred to another table entry is not searched for under every key', () => {
+    // An entity's layer and linetype are set as it is made and again as read, and each time the
+    // table's reference handler searched every key it lists for the entity's last reference:
+    // 0.26 s of the read of bench-100k (M10-01 part 2).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    for (const name of ['A', 'B', 'D', ...Array.from({ length: 50 }, (_, i) => `L${i}`)])
+      doc.layers!.add(new Layer(name));
+    const line = new Line();
+    doc.entities!.add(line);
+    line.layer = doc.layers!.tryGetValue('A')!;
+    for (let i = 0; i < 50; i++) {
+      const other = new Line();
+      doc.entities!.add(other);
+      other.layer = doc.layers!.tryGetValue(`L${i}`)!;
+    }
+    // The handler's keys, counting the walks through them.
+    type Handler = { _references: Map<string, unknown> };
+    const handler = (doc.layers as unknown as { _referenceHandler: Handler })._referenceHandler;
+    let walks = 0;
+    const listed = handler._references;
+    handler._references = new (class extends Map<string, unknown> {
+      override [Symbol.iterator]() {
+        walks++;
+        return super[Symbol.iterator]();
+      }
+      override entries() {
+        walks++;
+        return super.entries();
+      }
+    })(listed);
+    line.layer = doc.layers!.tryGetValue('B')!;
+    expect(walks).toBe(0);
+    // Its reference moved: removing the layer it left keeps it where it is now.
+    doc.layers!.remove('A');
+    expect(line.layer.name).toBe('B');
+    // A renamed layer's references follow it, and leave it as they did before.
+    doc.layers!.tryGetValue('B')!.name = 'C';
+    line.layer = doc.layers!.tryGetValue('D')!;
+    doc.layers!.remove('C');
+    expect(line.layer.name).toBe('D');
+    expect(walks).toBe(0);
+  });
 });

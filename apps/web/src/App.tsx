@@ -201,7 +201,7 @@ import { propertySheets } from './properties';
 import { paletteStack, type PaletteName } from './palette-stack';
 import { PaletteDock } from './PaletteDock';
 import { NavBar, namedViewsOf } from './NavBar';
-import { openDrawing, openError } from './open';
+import { closeOpened, openDrawing, openDrawingKept, openError } from './open';
 import { drawingFileReply, type HeldDrawing } from './block-files';
 import { pdfFileReply } from './pdf-files';
 import { writeXrefFile, xrefDrawingReply, xrefFileReply } from './xref-files';
@@ -1159,6 +1159,7 @@ async function closeDoc(id: number): Promise<boolean> {
   compareSession.closed(id);
   store.close(id);
   engines.stop(id);
+  if (doc.file) closeOpened(doc.file.bytes);
   commandLines.forget(id);
   undoStates.forget(id);
   ribbonPropertiesStore.forget(id);
@@ -2259,10 +2260,12 @@ async function open(
   store.startOpening(file.name);
   // Its engine worker loads while the file is read (M4-22).
   nextEngineWorker.start();
+  let bytes: Uint8Array | undefined;
   try {
-    const bytes = new Uint8Array(await (await file.getFile()).arrayBuffer());
+    bytes = new Uint8Array(await (await file.getFile()).arrayBuffer());
     // The I/O worker takes its own copy: the app keeps the bytes, which every save starts from.
-    const opened = await openDrawing(bytes.slice());
+    // It stays with the drawing for its saves (M10-01 part 2, DEC-098).
+    const opened = await openDrawingKept(bytes);
     if (!opened.modelSpace) throw new Error('the drawing has no model space');
     const handle = file.handle?.kind === 'file' ? (file.handle as SaveHandle) : undefined;
     const saved = drawingFile(bytes, opened.summary, handle);
@@ -2288,6 +2291,7 @@ async function open(
     return id;
   } catch (e) {
     nextEngineWorker.discard();
+    if (bytes) closeOpened(bytes);
     store.failed(file.name, openError(file.name, e));
     return undefined;
   }

@@ -27,17 +27,35 @@ export function saveDxf(original: CadDocument, model: DocumentModel): Uint8Array
 }
 
 /**
- * The drawing `bytes` held with the session's `changes` applied, in order, saved as an AC1032
- * DXF (`saveDxf`). `changes` are the engine's change sets as the app logged them (structured
- * clones are fine).
+ * What a save writes onto (M10-01 part 2): the drawing as read, consumed by the save, and the
+ * engine's document mapped from it, onto which the save replays the session's change log.
  */
+export interface SaveBase {
+  readonly original: CadDocument;
+  readonly model: DocumentModel;
+}
+
+/** `bytes` read and mapped as a save's base. */
+export function readSaveBase(bytes: Uint8Array, format?: CadFormat): SaveBase {
+  const original = readCadDocument(bytes, format);
+  return { original, model: DocumentModel.create(documentInit(original)) };
+}
+
+/**
+ * `base` with the session's `changes` applied, in order, saved as an AC1032 DXF (`saveDxf`).
+ * `changes` are the engine's change sets as the app logged them (structured clones are fine).
+ * `base` is used up, whether or not the save succeeds.
+ */
+export function saveOnto(base: SaveBase, changes: readonly ChangeSet[]): Uint8Array {
+  for (const cs of changes) applyToReplica(base.model, cs, 'saved document');
+  return saveDxf(base.original, base.model);
+}
+
+/** The drawing `bytes` held with the session's `changes` applied, saved (`saveOnto`). */
 export function saveSession(
   bytes: Uint8Array,
   changes: readonly ChangeSet[],
   format?: CadFormat,
 ): Uint8Array {
-  const original = readCadDocument(bytes, format);
-  const model = DocumentModel.create(documentInit(original));
-  for (const cs of changes) applyToReplica(model, cs, 'saved document');
-  return saveDxf(original, model);
+  return saveOnto(readSaveBase(bytes, format), changes);
 }

@@ -106,13 +106,28 @@ const point = (v: HeaderValue | undefined): { x: number; y: number } | undefined
   typeof v === 'object' ? v : undefined;
 
 export function openDocument(doc: CadDocument): OpenedDocument {
+  return openDocumentModel(doc).opened;
+}
+
+/**
+ * `openDocument`, with the engine's document it measured the extents on: a fresh one, which a
+ * save may replay the session onto (`KeptDrawing`, M10-01 part 2).
+ */
+export function openDocumentModel(doc: CadDocument): {
+  opened: OpenedDocument;
+  model: DocumentModel;
+} {
   const { init, unmapped } = mapDocument(doc);
   const modelSpace = init.blocks?.find((b) => b.name.toUpperCase() === '*MODEL_SPACE')?.handle;
+  const model = DocumentModel.create(init);
   return {
-    init,
-    modelSpace,
-    extents: spaceExtents(init, modelSpace),
-    facts: drawingFacts(doc, init, unmapped),
+    opened: {
+      init,
+      modelSpace,
+      extents: spaceExtents(model, modelSpace),
+      facts: drawingFacts(doc, init, unmapped),
+    },
+    model,
   };
 }
 
@@ -122,8 +137,7 @@ export function openDocument(doc: CadDocument): OpenedDocument {
  * of text alone falls back to the header's `$EXTMIN`/`$EXTMAX`. The app measures again with
  * text once its renderer has loaded the fonts (`RendererHost.extents`, M1-35 part 2).
  */
-function spaceExtents(init: DocumentInit, modelSpace: Handle | undefined): Record<Handle, Box> {
-  const model = DocumentModel.create(init);
+function spaceExtents(model: DocumentModel, modelSpace: Handle | undefined): Record<Handle, Box> {
   const header = model.header;
   const min = point(header.get('$EXTMIN'));
   const max = point(header.get('$EXTMAX'));

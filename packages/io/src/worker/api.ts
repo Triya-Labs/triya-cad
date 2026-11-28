@@ -2,9 +2,10 @@
 // arguments, so the same object runs behind a real Worker or, in tests, a MessageChannel.
 import type { ChangeSet, Clipboard, HeaderValue, LayoutTemplate } from '@triya/engine';
 import * as Comlink from 'comlink';
+import { KeptDrawing } from '../export/kept';
 import { saveSession } from '../export/save';
 import { writeBlockDrawing } from '../export/write-block';
-import { openDocument, type OpenedDocument } from '../map/document';
+import type { OpenedDocument } from '../map/document';
 import {
   detectFormat,
   readCadDocument,
@@ -29,70 +30,111 @@ export interface OpenResult extends OpenedDocument {
 
 export type ProgressCallback = (p: IoProgress) => void | Promise<void>;
 
-export const ioApi = {
-  /** Parses a DWG or DXF and summarises it. Throws the reader's error on an unreadable file. */
-  async read(
-    bytes: Uint8Array,
-    format?: CadFormat,
-    onProgress?: ProgressCallback,
-  ): Promise<ReadSummary> {
-    // Progress goes back over the port; awaiting it keeps the stages in order.
-    await onProgress?.({ stage: 'parse', fraction: 0 });
-    const f = format ?? detectFormat(bytes);
-    const doc = readCadDocument(bytes, f);
-    await onProgress?.({ stage: 'summarize', fraction: 0.9 });
-    const summary = summarizeDocument(doc, f);
-    await onProgress?.({ stage: 'done', fraction: 1 });
-    return summary;
-  },
+// io compiles without DOM or Node types; workers and Node both have timers.
+declare function setTimeout(f: () => void, ms: number): unknown;
+declare function clearTimeout(t: unknown): void;
 
-  /**
-   * Parses a DWG or DXF and maps it to a Triya document (AcadToTriya), with its summary. The
-   * result is plain data, so it crosses postMessage as a structured clone.
-   */
-  async open(
-    bytes: Uint8Array,
-    format?: CadFormat,
-    onProgress?: ProgressCallback,
-  ): Promise<OpenResult> {
-    await onProgress?.({ stage: 'parse', fraction: 0 });
-    const f = format ?? detectFormat(bytes);
-    const doc = readCadDocument(bytes, f);
-    await onProgress?.({ stage: 'map', fraction: 0.9 });
-    const result = { summary: summarizeDocument(doc, f), ...openDocument(doc) };
-    await onProgress?.({ stage: 'done', fraction: 1 });
-    return result;
-  },
+/**
+ * What a worker exposes. The worker keeps the drawing it opened for its saves while the app
+ * keeps the worker (`openKeptInWorker`, M10-01 part 2, DEC-098), so each worker (or, in tests,
+ * each MessageChannel) has an API of its own.
+ */
+export function createIoApi() {
+  let kept: KeptDrawing | undefined;
+  /** The read of the next save's base, waiting for the worker to be idle. */
+  let preparing: unknown;
+  return {
+    /** Parses a DWG or DXF and summarises it. Throws the reader's error on an unreadable file. */
+    async read(
+      bytes: Uint8Array,
+      format?: CadFormat,
+      onProgress?: ProgressCallback,
+    ): Promise<ReadSummary> {
+      // Progress goes back over the port; awaiting it keeps the stages in order.
+      await onProgress?.({ stage: 'parse', fraction: 0 });
+      const f = format ?? detectFormat(bytes);
+      const doc = readCadDocument(bytes, f);
+      await onProgress?.({ stage: 'summarize', fraction: 0.9 });
+      const summary = summarizeDocument(doc, f);
+      await onProgress?.({ stage: 'done', fraction: 1 });
+      return summary;
+    },
 
-  /**
-   * Save and Save As (M2-13): the drawing `bytes` held, with the change sets its engine applied
-   * since it opened, as an AC1032 DXF (`saveSession`). Throws `UnsupportedChangeError` for a
-   * change no writer handles yet.
-   */
-  async save(
-    bytes: Uint8Array,
-    changes: readonly ChangeSet[],
-    format?: CadFormat,
-    onProgress?: ProgressCallback,
-  ): Promise<Uint8Array> {
-    await onProgress?.({ stage: 'write', fraction: 0 });
-    const out = saveSession(bytes, changes, format);
-    await onProgress?.({ stage: 'done', fraction: 1 });
-    return Comlink.transfer(out, [out.buffer]);
-  },
+    /**
+     * Parses a DWG or DXF and maps it to a Triya document (AcadToTriya), with its summary. The
+     * result is plain data, so it crosses postMessage as a structured clone.
+     */
+    async open(
+      bytes: Uint8Array,
+      format?: CadFormat,
+      onProgress?: ProgressCallback,
+    ): Promise<OpenResult> {
+      await onProgress?.({ stage: 'parse', fraction: 0 });
+      // What it read stays for the drawing's first save, if the app keeps this worker.
+      kept = new KeptDrawing(bytes, format);
+      const doc = kept.read();
+      await onProgress?.({ stage: 'map', fraction: 0.9 });
+      const result = kept.map(doc);
+      await onProgress?.({ stage: 'done', fraction: 1 });
+      return result;
+    },
 
-  /**
-   * WBLOCK (M5-01 part 4): a new AC1032 DXF holding `content`'s objects, based at its origin,
-   * with `header`'s variables (`writeBlockDrawing`); LAYOUT SAveas's `layout` (M6-01 part 4).
-   */
-  async writeBlock(
-    content: Clipboard,
-    header: Readonly<Record<string, HeaderValue>>,
-    layout?: LayoutTemplate,
-  ): Promise<Uint8Array> {
-    const out = writeBlockDrawing(content, header, layout);
-    return Comlink.transfer(out, [out.buffer]);
-  },
-};
+    /**
+     * Save and Save As in the worker that opened the drawing (M10-01 part 2): `save`, onto what
+     * the open read, or read again ahead of it. Once written the worker reads the file again for
+     * the next save as soon as it is idle.
+     */
+    async saveOpened(
+      changes: readonly ChangeSet[],
+      onProgress?: ProgressCallback,
+    ): Promise<Uint8Array> {
+      if (!kept) throw new Error('This worker has opened no drawing.');
+      await onProgress?.({ stage: 'write', fraction: 0 });
+      clearTimeout(preparing);
+      const drawing = kept;
+      let out: Uint8Array;
+      try {
+        out = drawing.save(changes);
+      } finally {
+        preparing = setTimeout(() => drawing.prepare(), 0);
+      }
+      await onProgress?.({ stage: 'done', fraction: 1 });
+      return Comlink.transfer(out, [out.buffer]);
+    },
 
-export type IoApi = typeof ioApi;
+    /**
+     * Save and Save As (M2-13): the drawing `bytes` held, with the change sets its engine applied
+     * since it opened, as an AC1032 DXF (`saveSession`). Throws `UnsupportedChangeError` for a
+     * change no writer handles yet.
+     */
+    async save(
+      bytes: Uint8Array,
+      changes: readonly ChangeSet[],
+      format?: CadFormat,
+      onProgress?: ProgressCallback,
+    ): Promise<Uint8Array> {
+      await onProgress?.({ stage: 'write', fraction: 0 });
+      const out = saveSession(bytes, changes, format);
+      await onProgress?.({ stage: 'done', fraction: 1 });
+      return Comlink.transfer(out, [out.buffer]);
+    },
+
+    /**
+     * WBLOCK (M5-01 part 4): a new AC1032 DXF holding `content`'s objects, based at its origin,
+     * with `header`'s variables (`writeBlockDrawing`); LAYOUT SAveas's `layout` (M6-01 part 4).
+     */
+    async writeBlock(
+      content: Clipboard,
+      header: Readonly<Record<string, HeaderValue>>,
+      layout?: LayoutTemplate,
+    ): Promise<Uint8Array> {
+      const out = writeBlockDrawing(content, header, layout);
+      return Comlink.transfer(out, [out.buffer]);
+    },
+  };
+}
+
+/** The API of a worker that keeps no drawing open between calls (or of one that does). */
+export const ioApi = createIoApi();
+
+export type IoApi = ReturnType<typeof createIoApi>;

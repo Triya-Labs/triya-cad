@@ -12,15 +12,17 @@ import {
 import * as Comlink from 'comlink';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createIoApi,
   documentInit,
   ioApi,
+  openKeptInWorker,
   readCadDocument,
   saveInWorker,
   saveSession,
   UnsupportedChangeError,
   type IoWorker,
 } from '../src/index';
-import { sampleDwg, sampleDxf } from './fixtures';
+import { ascii, sampleDwg, sampleDxf } from './fixtures';
 
 // io compiles without DOM or Node types; Node provides these at runtime.
 interface Port extends Comlink.Endpoint {
@@ -119,6 +121,62 @@ describe('saveSession', () => {
     const b = new ChangeSetBuilder(model);
     b.setHeader('$ACADVER', 'AC1009');
     expect(() => saveSession(bytes, [structuredClone(b.build())])).toThrow(UnsupportedChangeError);
+  });
+});
+
+describe('openKeptInWorker (M10-01 part 2, DEC-098)', () => {
+  function fakeWorker(): IoWorker & { terminate: ReturnType<typeof vi.fn> } {
+    const { port1, port2 } = new MessageChannel();
+    Comlink.expose(createIoApi(), port1);
+    const terminate = vi.fn(() => {
+      port1.close();
+      port2.close();
+    });
+    return Object.assign(port2, { terminate });
+  }
+
+  it('opens a drawing, keeps its worker and saves in it, as often as asked, until closed', async () => {
+    const bytes = sampleDwg(ACadVersion.AC1032);
+    const { changes } = await session(bytes, ['LINE', '0,0', '10,10', '']);
+    const w = fakeWorker();
+    const { opened, drawing } = await openKeptInWorker(bytes.slice(), { createWorker: () => w });
+    expect(opened.summary).toMatchObject({ format: 'dwg', version: 'AC1032' });
+    expect(w.terminate).not.toHaveBeenCalled();
+    const stages: string[] = [];
+    const first = await drawing.save(changes, (p) => void stages.push(p.stage));
+    expect(stages).toEqual(['write', 'done']);
+    expect(header(first).version).toBe(ACadVersion.AC1032);
+    // The same as a save in a worker of its own, the first time and every time after.
+    const alone = saveSession(bytes, changes);
+    // (The corpus test compares the bytes, with the clock pinned.)
+    const entities = (b: Uint8Array) =>
+      documentInit(readCadDocument(b)).entities?.map((e) => [e.handle, e.type]);
+    expect(entities(first)).toEqual(entities(alone));
+    expect(entities(await drawing.save(Promise.resolve(changes)))).toEqual(entities(alone));
+    drawing.close();
+    expect(w.terminate).toHaveBeenCalledTimes(1);
+    await expect(drawing.save(changes)).rejects.toThrow(/closed/);
+  });
+
+  it('ends the worker when the drawing cannot be opened', async () => {
+    const w = fakeWorker();
+    await expect(
+      openKeptInWorker(ascii('AC1032 this is not a drawing'), {
+        createWorker: () => w,
+        format: 'dwg',
+      }),
+    ).rejects.toThrow(/./);
+    expect(w.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a save the writer cannot make, and saves again after it', async () => {
+    const bytes = sampleDwg(ACadVersion.AC1032);
+    const { changes } = await session(bytes, ['LINE', '0,0', '10,10', '']);
+    const { drawing } = await openKeptInWorker(bytes.slice(), { createWorker: fakeWorker });
+    const unknown = { entities: { added: [{ entity: { handle: 'FFFF', type: 'NOPE' } }] } };
+    await expect(drawing.save([unknown as unknown as ChangeSet])).rejects.toThrow(/./);
+    expect(header(await drawing.save(changes)).version).toBe(ACadVersion.AC1032);
+    drawing.close();
   });
 });
 
