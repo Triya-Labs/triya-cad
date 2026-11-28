@@ -241,7 +241,7 @@ class EzdxfLimitationTest(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("ezdxf"), "ezdxf not installed")
 class EmptyGroupTest(unittest.TestCase):
-    """DEC-098 (M10-02): a group whose members were all erased stays defined, as AutoCAD keeps it
+    """DEC-099 (M10-02): a group whose members were all erased stays defined, as AutoCAD keeps it
     (M3-08); ezdxf's audit removes it as housekeeping (REMOVE_EMPTY_GROUP)."""
 
     def save(self, tmp: str) -> Path:

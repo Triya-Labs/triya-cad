@@ -15,12 +15,12 @@ The one unreadable file is `ezdxf/integration_tests/recover02.dxf` (acad-ts: "Un
 
 ## The sweep
 
-The gate audits the saves the corpus suites name (`writeAuditSave`). 49 more testkit suites saved AC1032 DXFs through `saveAc1032Dxf` (PEDIT, TRIM, FILLET, OFFSET, BREAK, the text, table, field, layer-state, dimension-style and multileader-style suites among them) that no audit read. With `TRIYA_DXF_SWEEP_DIR` set, `saveAc1032Dxf` now keeps every save once by the SHA-1 of its bytes, with the tests that made it, and `scripts/dxf-audit/sweep.py` audits them as the gate does (DEC-098).
+The gate audits the saves the corpus suites name (`writeAuditSave`). 49 more testkit suites saved AC1032 DXFs through `saveAc1032Dxf` (PEDIT, TRIM, FILLET, OFFSET, BREAK, the text, table, field, layer-state, dimension-style and multileader-style suites among them) that no audit read. With `TRIYA_DXF_SWEEP_DIR` set, `saveAc1032Dxf` now keeps every save once by the SHA-1 of its bytes, with the tests that made it, and `scripts/dxf-audit/sweep.py` audits them as the gate does (DEC-099).
 
 The first sweep (4,941 distinct saves) found 46 findings of their own, of two kinds:
 
 - **Fixed: an erased block reference's attribute fields were saved with no owner.** ERASE of `uncommon.dxf`'s INSERT `5FA`, whose ATTRIB holds a Date field, left the ATTRIB's FIELDs in the drawing's FIELDLIST, so the save wrote the root `_text` FIELD with owner 0 (ezdxf: "Deleted FIELD with invalid owner handle", code 202; 2 saves, by the core edit commands' and BREAK/EXPLODE suites, both of which erase it). `forgetFields` now takes an INSERT's attributes' fields out with it, as M5-01 did for an erased text's (`packages/io/src/export/fields.ts`; test: `fields-new.test.ts`).
-- **Allowed: empty groups.** PEDIT's conversions on `sample_AC1018_ascii.dxf`, `sample_AC1018_binary.dxf`, `sample_base.dwg` (the same drawing) and `groups.dxf` left groups `*A1`, `*A2`, `G1` and `G2` with no members; ezdxf's audit removes an empty group as housekeeping (REMOVE_EMPTY_GROUP, 105). An empty GROUP is valid DXF and AutoCAD keeps a group whose members are all gone (M3-08), so the gate and the sweep allow 105 when the save really holds the group with no members (DEC-098). Why the groups emptied, a converted object leaving its groups, is roadmap M10-12.
+- **Allowed: empty groups.** PEDIT's conversions on `sample_AC1018_ascii.dxf`, `sample_AC1018_binary.dxf`, `sample_base.dwg` (the same drawing) and `groups.dxf` left groups `*A1`, `*A2`, `G1` and `G2` with no members; ezdxf's audit removes an empty group as housekeeping (REMOVE_EMPTY_GROUP, 105). An empty GROUP is valid DXF and AutoCAD keeps a group whose members are all gone (M3-08), so the gate and the sweep allow 105 when the save really holds the group with no members (DEC-099). Why the groups emptied, a converted object leaving its groups, is roadmap M10-12.
 
 Allowed findings in the final sweep, by kind:
 
@@ -30,7 +30,7 @@ Allowed findings in the final sweep, by kind:
 | recover 12, ACAD_PROXY_OBJECT in the visual style, scale list, detail/section view style and multileader style dictionaries | 3,360 | the source's own: `bin_dxf_r13.dxf`, `bin_dxf_r14.dxf` (`exceptions.json`) |
 | recover 103, DIMENSION without its block | 245 | the source's own: `duplicate_handles.dxf` |
 | recover 205, invalid lineweight (a LINE, and once the polyline PEDIT made of it) | 42 | the source's own: `valid_lineweights.dxf` |
-| recover 105, empty group | 42 | empty GROUP verified in the save (DEC-098) |
+| recover 105, empty group | 42 | empty GROUP verified in the save (DEC-099) |
 
 What the sweep does not cover: the `packages/io` unit tests' saves of documents they build in code, and the app's own saves in the Playwright suites (both reach the same `saveDxf` as the testkit suites).
 
