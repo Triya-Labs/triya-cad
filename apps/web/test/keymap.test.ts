@@ -245,7 +245,7 @@ describe('the default keyboard map', () => {
   // Shortcuts Reference"), every one: the action Triya runs for it, or null with the reason it
   // has none. A key added to or left out of the map changes this table.
   const AUTOCAD_KEYS: Readonly<Record<string, string | readonly [null, string]>> = {
-    F1: [null, 'Help: Triya has no help window (M7-07 has the learn links)'],
+    F1: 'help',
     F2: 'history',
     'Ctrl+F2': 'history',
     F3: 'drafting:osnap',

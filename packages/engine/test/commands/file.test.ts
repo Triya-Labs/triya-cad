@@ -103,6 +103,29 @@ describe('the file commands', () => {
     expect(bus.undo.state.undoable).toBe(0);
   });
 
+  it('HELP opens the help, transparently inside another command (M10-04)', async () => {
+    const { bus, asked, model } = setup(() => ({ ok: true }));
+    const version = model.version;
+    await bus.submit('HELP');
+    expect(asked).toEqual([{ op: 'file', action: 'help' }]);
+    expect(bus.command).toBeUndefined();
+    // 'HELP inside LINE: the app opens LINE's topic (it knows the command running) and LINE
+    // goes on asking for its point, as AutoCAD's 'HELP and F1 do.
+    await bus.submit('LINE');
+    await bus.submit("'HELP");
+    expect(asked).toHaveLength(2);
+    expect(bus.promptText).toBe('Specify first point:');
+    await bus.cancel();
+    expect(model.version).toBe(version);
+    expect(bus.undo.state.undoable).toBe(0);
+  });
+
+  it('says so when the app could not open the help', async () => {
+    const { bus } = setup(() => ({ ok: false, message: 'The browser blocked the Help tab.' }));
+    await bus.submit('HELP');
+    expect(bus.history.at(-1)).toBe('The browser blocked the Help tab.');
+  });
+
   it('reports what the app could not do', async () => {
     const { bus } = setup(() => ({ ok: false, message: 'Save cancelled.' }));
     await bus.submit('QSAVE');

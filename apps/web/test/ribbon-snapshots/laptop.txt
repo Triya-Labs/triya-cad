@@ -379,11 +379,12 @@ Customization (expanded)
   icon        aliases<textbox_more>
   icon        shortcuts<keyboard>
 Help (expanded)
+  icon        help<question_circle>
   icon        about<info>
 
 ### step 1
 Help (collapsed)
-  ▾ about
+  ▾ help, about
 
 ### step 2
 Customization (collapsed)

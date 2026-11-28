@@ -75,6 +75,13 @@ describe('offlineAssets', () => {
     expect(a.core.filter((f) => f.endsWith('.dxf'))).toEqual([]);
   });
 
+  it('caches the help site with the shell (M10-04), as the page it is served at', () => {
+    const a = offlineAssets([...BUILD, 'help/index.html', 'assets/help-Mn34Op56.js']);
+    expect(a.core).toContain('/help/');
+    expect(a.core).toContain('/assets/help-Mn34Op56.js');
+    expect(a.core).not.toContain('/help/index.html');
+  });
+
   it('names the cache after the build, so a new build gets a new cache', () => {
     const a = offlineAssets(BUILD);
     expect(a.version).toMatch(/^[0-9a-z]+$/);
@@ -198,6 +205,19 @@ describe('OfflineCache', () => {
     expect(await (await off.respond(get('/assets/io.worker-CIaNE-lB.js')))!.text()).toBe(
       'body of /assets/io.worker-CIaNE-lB.js',
     );
+    expect(offline.asked).toEqual([]);
+  });
+
+  it('serves the help pages with no connection (M10-04), the app for every other page', async () => {
+    const { s } = storage();
+    const built = offlineAssets([...BUILD, 'help/index.html']);
+    await new OfflineCache(built, s, server().fetch, ORIGIN).install();
+    const offline = server({ offline: true });
+    const off = new OfflineCache(built, s, offline.fetch, ORIGIN);
+    expect(await (await off.respond(nav('/help/')))!.text()).toBe('body of /help/');
+    expect(await (await off.respond(nav('/help/#commands/LINE')))!.text()).toBe('body of /help/');
+    expect(await (await off.respond(nav('/help')))!.text()).toBe('body of /help/');
+    expect(await (await off.respond(nav('/helpful')))!.text()).toBe('body of /');
     expect(offline.asked).toEqual([]);
   });
 

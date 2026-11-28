@@ -102,6 +102,7 @@ const NAMES = [
   'position_to_back',
   'position_to_front',
   'print',
+  'question_circle',
   'rectangle_landscape',
   'rename',
   'resize',

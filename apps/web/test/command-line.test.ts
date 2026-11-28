@@ -65,6 +65,18 @@ describe('the command line state', () => {
     expect([s.prompt, s.promptText]).toEqual([undefined, '']);
   });
 
+  it('knows the command running, not a transparent one inside it, for F1 (M10-04)', () => {
+    const outputs: CommandOutput[] = [
+      { type: 'start', command: 'LINE', transparent: false },
+      { type: 'start', command: 'ZOOM', transparent: true },
+      { type: 'end', command: 'ZOOM', cancelled: false },
+    ];
+    const s = outputs.reduce(follow, IDLE);
+    expect(IDLE.command).toBeUndefined();
+    expect(s.command).toBe('LINE');
+    expect(follow(s, { type: 'idle' }).command).toBeUndefined();
+  });
+
   it('keeps typed input for recall, without blanks or repeats', () => {
     const s = ['L', 'L', '  ', '0,0'].reduce(typed, IDLE);
     expect(s.recent).toEqual(['L', '0,0']);

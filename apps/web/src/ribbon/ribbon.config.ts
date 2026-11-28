@@ -889,11 +889,15 @@ const TOOLS: RibbonTab = {
     },
     {
       // UI_SPEC §2's Tools > About (M9-07): AutoCAD keeps About in its InfoCenter's Help menu,
-      // which Triya has not; an app action, so it opens with no drawing open too.
+      // which Triya has not; an app action, so it opens with no drawing open too. Help (M10-04)
+      // opens the help pages, as InfoCenter's Help and F1 do.
       id: 'help',
       label: 'Help',
       compress: { order: 1, keep: [] },
-      items: [act('about', 'About', 'info', 'app:about', BIG)],
+      items: [
+        act('help', 'Help', 'question_circle', 'app:help', BIG),
+        act('about', 'About', 'info', 'app:about', BIG),
+      ],
     },
   ],
 };

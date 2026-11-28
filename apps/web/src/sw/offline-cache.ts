@@ -34,8 +34,10 @@ export function offlineAssets(files: readonly string[]): OfflineAssets {
     .map((f) => f.replaceAll('\\', '/').replace(/^\/+/, ''))
     .filter((f) => !LEFT_OUT.test(f))
     .sort();
-  // The shell is cached as the app's start URL, which every navigation is served.
-  const url = (f: string) => (f === 'index.html' ? '/' : `/${f}`);
+  // The shell is cached as the app's start URL, which every navigation is served; the help
+  // site's page (M10-04) as the URL its pages are at.
+  const url = (f: string) =>
+    f.endsWith('index.html') ? `/${f.slice(0, -'index.html'.length)}` : `/${f}`;
   const core = paths.filter((f) => !LAZY.test(f)).map(url);
   const lazy = paths.filter((f) => LAZY.test(f)).map(url);
   // The paths carry Vite's content hashes, so they name the build; index.html's own content is
@@ -74,6 +76,13 @@ export interface Fetched {
   readonly request: Request;
   readonly navigate: boolean;
 }
+
+/** The help site's page (M10-04): `/help/` and its topics, which are anchors of it. */
+const HELP_PAGE = '/help/';
+
+/** The page a navigation is served: the help's for its pages, the app's for every other. */
+const page = (path: string): string =>
+  path === '/help' || path.startsWith(HELP_PAGE) ? HELP_PAGE : '/';
 
 export class OfflineCache {
   readonly #name: string;
@@ -128,7 +137,7 @@ export class OfflineCache {
     if (request.method !== 'GET') return undefined;
     const url = new URL(request.url);
     if (url.origin !== this.origin) return undefined;
-    if (navigate) return this.#cached('/', request);
+    if (navigate) return this.#cached(page(url.pathname), request);
     if (this.#known.has(url.pathname)) return this.#cached(url.pathname, request);
     if (this.#lazy.has(url.pathname)) return this.#lazily(url.pathname, request);
     return undefined;

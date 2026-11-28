@@ -88,12 +88,12 @@ describe('Coming from AutoCAD', () => {
 });
 
 describe('learn links', () => {
-  it('open the project pages over https in a new tab', () => {
-    expect(LEARN_LINKS.map((l) => l.label)).toEqual([
-      'Command reference',
-      'Source code and issues',
-      'Open Engineering Tools',
+  it("open the app's help pages (M10-04) and the project pages over https", () => {
+    expect(LEARN_LINKS.map((l) => [l.label, l.href])).toEqual([
+      ['Help', '/help/'],
+      ['Command reference', '/help/#commands'],
+      ['Source code and issues', 'https://github.com/shubhs650/triya-cad-2d'],
+      ['Open Engineering Tools', 'https://openengtools.com/'],
     ]);
-    for (const l of LEARN_LINKS) expect(l.href).toMatch(/^https:\/\//);
   });
 });
