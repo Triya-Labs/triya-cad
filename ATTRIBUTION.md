@@ -22,7 +22,7 @@ Every runtime or asset dependency is listed here. Adding a dependency without a 
 | Vite, Vitest | build and test tooling (React has its own row below); not shipped | MIT | npm |
 | pixelmatch 7 | golden-image pixel comparison in `@triya/testkit` (fidelity harness, M1-24); dev only, not shipped | ISC | https://github.com/mapbox/pixelmatch |
 | pngjs 7 (and `@types/pngjs`, MIT) | PNG decode/encode for the golden-image comparison (`@triya/testkit`, M1-24); dev only, not shipped | MIT | https://github.com/pngjs/pngjs |
-| React 19.2 and React DOM (`apps/web`, M1-22); `@vitejs/plugin-react` 5 and `@types/react`, `@types/react-dom` (build and types only, not shipped) | app shell UI | MIT | https://github.com/facebook/react, https://github.com/vitejs/vite-plugin-react |
+| React 19.2 and React DOM (`apps/web`, M1-22); `@vitejs/plugin-react` 5 and `@types/react`, `@types/react-dom` (build and types only, not shipped) | app shell UI; React DOM ships with its dependency `scheduler` 0.27 (MIT, from the React repository) | MIT | https://github.com/facebook/react, https://github.com/vitejs/vite-plugin-react |
 | Comlink 4.4.2 | `@triya/io` worker RPC (M1-06) | Apache-2.0 | https://github.com/GoogleChromeLabs/comlink |
 | ESLint, @eslint/js, typescript-eslint, eslint-plugin-boundaries, globals, Prettier, Turborepo, Husky | dev tooling (lint, module boundaries, format, task runner, git hooks); not shipped | MIT | npm |
 | eslint-import-resolver-typescript | dev tooling (resolves `@triya/*` for the boundary rule); not shipped | ISC | npm |

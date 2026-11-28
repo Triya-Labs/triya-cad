@@ -91,6 +91,17 @@ describe('offlineAssets', () => {
     // Windows paths from a directory listing read the same.
     expect(offlineAssets(BUILD.map((f) => f.replace('/', '\\'))).core).toEqual(a.core);
   });
+
+  it("leaves out the host's _headers file and makes a new policy a new version (M10-05)", () => {
+    // Pages reads `_headers` and never serves it, so caching it would fail the install; the
+    // cached responses keep the headers they were served with, so a build whose headers change
+    // needs a cache of its own to reach a visitor who has the old one.
+    const a = offlineAssets([...BUILD, '_headers'], 'A: 1');
+    expect(a.core).not.toContain('/_headers');
+    expect(a.version).toBe(offlineAssets(BUILD, 'A: 1').version);
+    expect(offlineAssets(BUILD, 'A: 2').version).not.toBe(a.version);
+    expect(offlineAssets(BUILD).version).not.toBe(a.version);
+  });
 });
 
 /** Caches in memory, as the browser's CacheStorage keeps them, keyed by URL. */
