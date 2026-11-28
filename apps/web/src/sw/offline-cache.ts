@@ -26,10 +26,16 @@ export interface OfflineAssets {
  * .dxf files a build has (the templates are bundled as modules).
  */
 const LAZY = /^assets\/(pdf[.-]|planegcs[.-]|[^/]+\.dxf$)/;
-const LEFT_OUT = /(\.map|^sw\.js)$/;
+// Source maps, the worker itself, and the host's `_headers` file (M10-05), which Pages reads and
+// never serves.
+const LEFT_OUT = /(\.map|^sw\.js|^_headers)$/;
 
-/** The offline files of a build, from the paths of its output folder. */
-export function offlineAssets(files: readonly string[]): OfflineAssets {
+/**
+ * The offline files of a build, from the paths of its output folder. `headers` is the `_headers`
+ * file the host serves them with (M10-05): the cache keeps each response's headers, so a build
+ * with a new security policy needs a version of its own to reach visitors who have the old one.
+ */
+export function offlineAssets(files: readonly string[], headers = ''): OfflineAssets {
   const paths = files
     .map((f) => f.replaceAll('\\', '/').replace(/^\/+/, ''))
     .filter((f) => !LEFT_OUT.test(f))
@@ -42,7 +48,7 @@ export function offlineAssets(files: readonly string[]): OfflineAssets {
   const lazy = paths.filter((f) => LAZY.test(f)).map(url);
   // The paths carry Vite's content hashes, so they name the build; index.html's own content is
   // covered by the hashed files it loads.
-  return { version: hash(paths.join('\n')), core: core.sort(), lazy };
+  return { version: hash(`${paths.join('\n')}\n${headers}`), core: core.sort(), lazy };
 }
 
 /** FNV-1a, 32 bits, in base 36: a short stable name, not a security measure. */
