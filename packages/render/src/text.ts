@@ -957,7 +957,78 @@ export function textPrimitives(
   paint: Paint,
   ctx: TextContext,
 ): RenderPrimitive[] {
+  const kept = bounded.get(g);
+  if (kept) {
+    bounded.delete(g);
+    if (kept.fonts === ctx.fonts && kept.record === ctx.style(g.style) && keepable(g, ctx)) {
+      const out = repaint(kept.prims, paint);
+      if (out) return out;
+    }
+  }
   return g.kind === 'TEXT' ? textPrimitivesOf(g, paint, ctx) : mtextPrimitives(g, paint, ctx);
+}
+
+/**
+ * M10-01 part 2: a text's glyphs as the spatial index bounded them, kept for the renderer's
+ * first draw of the same text in the same fonts and style, which takes them. A drawing's first
+ * frame laid every text out twice, for its bounds and for its glyphs (1.6 s of bench-100k's
+ * render worker build). They are drawn in `PAINT`, which the draw replaces with its own paint.
+ */
+const bounded = new WeakMap<
+  object,
+  {
+    readonly fonts: TextFonts;
+    readonly record: TextStyleRecord | undefined;
+    readonly prims: RenderPrimitive[];
+  }
+>();
+
+/** The colour glyphs drawn in the text's own paint get while they wait for it (no colour's name). */
+const PAINT = '\u0000paint';
+
+/** Fields evaluate when laid out, so a text holding one is laid out each time. */
+const keepable = (g: TextGeometry | MTextGeometry, ctx: TextContext): boolean =>
+  !g.field && !ctx.evaluateField;
+
+/**
+ * `textPrimitives` for the spatial index's bounds of the text (`textBounds`), whose glyphs the
+ * renderer then draws without laying the text out again.
+ */
+export function boundedTextPrimitives(
+  g: TextGeometry | MTextGeometry,
+  ctx: TextContext,
+): RenderPrimitive[] {
+  const prims = textPrimitives(g, { color: PAINT }, ctx);
+  if (keepable(g, ctx)) bounded.set(g, { fonts: ctx.fonts, record: ctx.style(g.style), prims });
+  return prims;
+}
+
+/**
+ * `prims`, drawn in `PAINT`, as `Collector` draws them in `paint`: its colour for `PAINT`, and
+ * every stroke in its lineweight. Undefined when a run's own colour is the paint's: drawn in it,
+ * that run's glyphs share the group of the paint's.
+ */
+function repaint(prims: readonly RenderPrimitive[], paint: Paint): RenderPrimitive[] | undefined {
+  const out: RenderPrimitive[] = [];
+  for (const p of prims) {
+    if (p.kind !== 'stroke' && p.kind !== 'fill') {
+      out.push(p);
+      continue;
+    }
+    if (p.text && p.color === paint.color) return undefined;
+    const color = p.color === PAINT ? paint.color : p.color;
+    if (p.kind === 'fill') {
+      out.push(color === p.color ? p : { ...p, color });
+      continue;
+    }
+    const { lineweight: _, ...rest } = p;
+    out.push({
+      ...rest,
+      color,
+      ...(paint.lineweight === undefined ? {} : { lineweight: paint.lineweight }),
+    });
+  }
+  return out;
 }
 
 /**

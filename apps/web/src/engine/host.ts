@@ -31,6 +31,26 @@ interface PendingBlocks {
   reject(e: Error): void;
 }
 
+/**
+ * `w`, sent `init` after the current task, and every message posted meanwhile after it, in order
+ * (M10-01 part 2). Cloning a large drawing for the engine took 0.3 s of the main thread
+ * (bench-100k), in the task in which the drawing's first canvas sends its own copy to the render
+ * worker that draws its first frame; the engine is not needed for that frame.
+ */
+function initLater(w: EngineWorker, init: EngineRequest): EngineWorker {
+  let waiting: [EngineRequest, Transferable[] | undefined][] | undefined = [];
+  setTimeout(() => {
+    w.postMessage(init);
+    for (const [m, t] of waiting!) w.postMessage(m, t);
+    waiting = undefined;
+  }, 0);
+  return {
+    postMessage: (m, t) => (waiting ? void waiting.push([m, t]) : w.postMessage(m, t)),
+    addEventListener: (type, listener) => w.addEventListener(type, listener),
+    terminate: () => w.terminate(),
+  };
+}
+
 export class EngineHost {
   readonly mode: 'worker' | 'main';
   readonly #worker: EngineWorker | undefined;
@@ -58,9 +78,11 @@ export class EngineHost {
     if (createWorker) {
       this.mode = 'worker';
       const w = createWorker();
-      this.#worker = w;
+      this.#worker = initLater(
+        w,
+        changes.length ? { type: 'init', init, changes } : { type: 'init', init },
+      );
       w.addEventListener('message', ({ data }) => this.#receive(data));
-      w.postMessage(changes.length ? { type: 'init', init, changes } : { type: 'init', init });
     } else {
       this.mode = 'main';
       this.#session = new EngineSession(init, ENGINE_SERVICES, changes);
