@@ -57,6 +57,59 @@ export function openInWorker(bytes: Uint8Array, options: ReadInWorkerOptions): P
   );
 }
 
+/** A drawing open in the I/O worker that opened it, for its saves (`openKeptInWorker`). */
+export interface OpenedInWorker {
+  /**
+   * Save and Save As (M2-13) in the drawing's worker: the drawing as opened with `changes`, as
+   * an AC1032 DXF, written onto what the worker read when it opened it (M10-01 part 2).
+   */
+  save(
+    changes: readonly ChangeSet[] | Promise<readonly ChangeSet[]>,
+    onProgress?: (p: IoProgress) => void,
+  ): Promise<Uint8Array>;
+  /** Ends the worker, and what it keeps of the drawing with it. */
+  close(): void;
+}
+
+/**
+ * Opens a drawing as `openInWorker` does, but keeps the worker (M10-01 part 2, DEC-098, an
+ * exception to ARCHITECTURE.md §3's worker per job): it holds what it read, so the drawing's
+ * saves skip reading and mapping the file again. The caller ends it with `close` when the
+ * drawing closes. When the open fails or is aborted the worker ends at once.
+ */
+export async function openKeptInWorker(
+  bytes: Uint8Array,
+  options: ReadInWorkerOptions,
+): Promise<{ opened: OpenResult; drawing: OpenedInWorker }> {
+  let worker: IoWorker | undefined;
+  let remote: Comlink.Remote<IoApi> | undefined;
+  const opened = await runJob(
+    bytes,
+    { ...options, createWorker: () => (worker = options.createWorker()) },
+    (r, own, progress) => {
+      remote = r;
+      return r.open(own, options.format, progress);
+    },
+    true,
+  );
+  let closed = false;
+  return {
+    opened,
+    drawing: {
+      save: async (changes, onProgress) => {
+        if (closed) throw new Error('The drawing was closed.');
+        const progress = onProgress && Comlink.proxy(onProgress);
+        return remote!.saveOpened(await changes, progress);
+      },
+      close: () => {
+        if (closed) return;
+        closed = true;
+        worker!.terminate();
+      },
+    },
+  };
+}
+
 export interface SaveInWorkerOptions extends ReadInWorkerOptions {
   /**
    * The change sets the drawing's engine applied since it opened, in order; or a promise of
@@ -99,6 +152,8 @@ async function runJob<T>(
     own: Uint8Array,
     progress: ((p: IoProgress) => void) | undefined,
   ) => Promise<T>,
+  /** Keeps the worker once the job succeeds (`openKeptInWorker`). */
+  keep = false,
 ): Promise<T> {
   const { signal } = options;
   if (signal?.aborted) throw abortError();
@@ -107,6 +162,7 @@ async function runJob<T>(
   const worker = options.createWorker();
   const remote = Comlink.wrap<IoApi>(worker);
   let onAbort: (() => void) | undefined;
+  let done = false;
   try {
     const aborted = new Promise<never>((_, reject) => {
       onAbort = () => reject(abortError());
@@ -114,10 +170,12 @@ async function runJob<T>(
     });
     const progress = options.onProgress && Comlink.proxy(options.onProgress);
     const job = call(remote, Comlink.transfer(own, [own.buffer]), progress);
-    return await Promise.race([job, aborted]);
+    const out = await Promise.race([job, aborted]);
+    done = true;
+    return out;
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort);
     // Terminating discards the worker's whole heap (the parsed document included).
-    worker.terminate();
+    if (!(keep && done)) worker.terminate();
   }
 }
