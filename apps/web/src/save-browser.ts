@@ -2,6 +2,7 @@
 // File System Access save picker or a download places it.
 import IoWorker from '@triya/io/worker?worker';
 import { saveInWorker } from '@triya/io/client';
+import { openedInWorker } from './open';
 import type { FolderHandle, PictureFilesEnv } from './picture-files';
 import type { SaveEnv, SaveHandle } from './save';
 
@@ -23,7 +24,11 @@ interface PickerWindow {
 export function browserSave(win: Window = window): SaveEnv {
   const picker = (win as unknown as PickerWindow).showSaveFilePicker;
   return {
-    write: (bytes, changes) => saveInWorker(bytes, { changes, createWorker: () => new IoWorker() }),
+    // In the worker that opened the drawing, which kept what it read (M10-01 part 2, DEC-098);
+    // in a new one for a drawing that has none.
+    write: (bytes, changes) =>
+      openedInWorker(bytes)?.save(changes) ??
+      saveInWorker(bytes, { changes, createWorker: () => new IoWorker() }),
     ...(picker && {
       pick: (suggestedName: string) =>
         picker.call(win, { suggestedName, types: [DXF_TYPE], excludeAcceptAllOption: true }),

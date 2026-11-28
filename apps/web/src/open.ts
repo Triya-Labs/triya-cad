@@ -1,12 +1,43 @@
 // Opening a drawing (M1-22): the bytes go to a fresh I/O worker, which parses and maps them;
 // only the client is imported here, so acad-ts never loads on the main thread.
 import IoWorker from '@triya/io/worker?worker';
-import { openInWorker } from '@triya/io/client';
+import { openInWorker, openKeptInWorker, type OpenedInWorker } from '@triya/io/client';
 import type { OpenResult } from '@triya/io';
 
 export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> {
   const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
   return openInWorker(bytes, { createWorker: () => new IoWorker() });
+}
+
+/**
+ * Each drawing open in a tab keeps the I/O worker that opened it, for its saves (M10-01 part 2,
+ * DEC-098), by the bytes the app keeps of the drawing: every save starts from those bytes, and
+ * the worker holds what it read of them.
+ */
+const openedInWorkers = new WeakMap<Uint8Array, OpenedInWorker>();
+
+/**
+ * Opens the drawing `bytes` hold as `openDrawing` does, keeping its I/O worker for saves of the
+ * same bytes (`openedInWorker`) until `closeOpened`. The worker reads a copy: `bytes` stay the
+ * caller's.
+ */
+export async function openDrawingKept(bytes: Uint8Array): Promise<OpenResult> {
+  const { opened, drawing } = await openKeptInWorker(bytes.slice(), {
+    createWorker: () => new IoWorker(),
+  });
+  openedInWorkers.set(bytes, drawing);
+  return opened;
+}
+
+/** The I/O worker that opened the drawing `bytes` hold, while it is open. */
+export function openedInWorker(bytes: Uint8Array): OpenedInWorker | undefined {
+  return openedInWorkers.get(bytes);
+}
+
+/** Ends the I/O worker kept for the drawing `bytes` hold: the drawing closed. */
+export function closeOpened(bytes: Uint8Array): void {
+  openedInWorkers.get(bytes)?.close();
+  openedInWorkers.delete(bytes);
 }
 
 /** The message shown when a file cannot be opened. */
