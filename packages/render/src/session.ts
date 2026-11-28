@@ -260,7 +260,7 @@ export class RenderSession {
   }
 
   /**
-   * `prepare` for a document that comes in parts (M10-01 part 2c, DEC-101): the I/O worker
+   * `prepare` for a document that comes in parts (M10-01 part 2c, DEC-102): the I/O worker
    * posts its head, its entities as it maps them, then the rest. Each part's entities are made
    * as it comes, and their TEXT and MTEXT laid out in `fonts` for the spatial index, while the
    * I/O worker maps and sends the next; `finish` makes the model and its index of them.

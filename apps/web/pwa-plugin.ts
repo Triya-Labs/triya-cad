@@ -4,9 +4,15 @@
 // `__TRIYA_OFFLINE__` becomes the list of the build's files (`offlineAssets`), so each build's
 // worker carries its own cache name and the browser sees an update when anything changed.
 // The dev server registers no worker (`pwa.ts`), so this plugin applies to builds only.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+//
+// It also secures the build (M10-05, DEC-101, `security.ts`): every built page gets an
+// `integrity` attribute on each script, module preload and stylesheet it loads (a page with an
+// inline script or one from another origin fails the build), and `_headers` gives the host the
+// Content Security Policy and the other security headers for every path.
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { headersFile, withIntegrity } from './security';
 import { offlineAssets } from './src/sw/offline-cache';
 
 const PLACEHOLDER = '__TRIYA_OFFLINE__';
@@ -49,7 +55,19 @@ export function pwa(): Plugin {
       if (/^\s*(import|export)\b/m.test(code))
         throw new Error('sw.js must not import or export (it shares a module with the app?)');
       if (!code.includes(PLACEHOLDER)) throw new Error(`sw.js has no ${PLACEHOLDER}`);
-      const assets = offlineAssets(filesUnder(dir));
+      const read = (p: string) => {
+        const file = path.join(dir, p);
+        return file.startsWith(dir) && existsSync(file) && statSync(file).isFile()
+          ? readFileSync(file)
+          : undefined;
+      };
+      for (const page of filesUnder(dir).filter((f) => f.endsWith('.html'))) {
+        const file = path.join(dir, page);
+        writeFileSync(file, withIntegrity(readFileSync(file, 'utf8'), read));
+      }
+      const headers = headersFile();
+      writeFileSync(path.join(dir, '_headers'), headers);
+      const assets = offlineAssets(filesUnder(dir), headers);
       writeFileSync(sw, code.replaceAll(PLACEHOLDER, JSON.stringify(assets)));
     },
   };

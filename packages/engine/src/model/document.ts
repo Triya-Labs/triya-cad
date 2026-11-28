@@ -107,7 +107,7 @@ interface MadeParts {
 }
 
 /**
- * Makes a `DocumentModel` of a drawing sent in parts (M10-01 part 2c, DEC-101): its head first,
+ * Makes a `DocumentModel` of a drawing sent in parts (M10-01 part 2c, DEC-102): its head first,
  * then its entities in any number of parts, then the rest. Each part's entities are made (given
  * their ids and frozen) as it comes, and the table records with the head, so text can be laid out
  * in its style before the drawing has all come; `finish` checks everything as `create` does.
