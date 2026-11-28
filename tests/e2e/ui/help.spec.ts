@@ -30,6 +30,7 @@ test('Tools > Help opens the help: command reference, keyboard card, guide and p
 }) => {
   await page.goto(app.url);
   await page.getByRole('tab', { name: 'Tools', exact: true }).click();
+  await shot(page, '0-tools-help-panel');
   const opened = page.waitForEvent('popup');
   await page
     .getByRole('group', { name: 'Help' })
