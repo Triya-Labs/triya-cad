@@ -28,6 +28,7 @@ import {
   Field,
   FieldList,
   FieldStateFlags,
+  Insert,
 } from '@node-projects/acad-ts';
 import type { EvaluationOptionFlags } from '@node-projects/acad-ts';
 import { FIELD_OPTIONS_ALL, fieldFormat, type DrawingField } from '@triya/engine';
@@ -148,9 +149,11 @@ function addTree(r: Resolver, o: CadObject, d: DrawingField): void {
 /**
  * An erased text's fields leave the drawing's FIELDLIST with it (found by M5-01: BLOCK erases
  * the texts it copies into the block): the list would otherwise still name FIELDs whose
- * dictionary went with the text, which the save writes with no owner.
+ * dictionary went with the text, which the save writes with no owner. An erased block
+ * reference's attributes go with it, and so do their fields (found by M10-02's audit sweep).
  */
 export function forgetFields(o: CadObject): void {
+  if (o instanceof Insert) for (const a of o.attributes) forgetFields(a);
   const root = rootField(o);
   const list = root && fieldList(o);
   if (!list) return;
