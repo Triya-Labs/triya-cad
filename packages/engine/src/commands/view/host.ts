@@ -626,6 +626,11 @@ export type FileAction =
   /** ABOUT (M9-07): the About dialog, answered when it closes. */
   | 'about'
   /**
+   * HELP (M10-04): the help pages in a tab of their own, on the topic of the command HELP runs
+   * inside (the app knows which); answered once the tab is opened.
+   */
+  | 'help'
+  /**
    * PAGESETUP (M6-01 part 3): the Page Setup Manager, which may ask for a window as `plot` does
    * (its Page Setup dialog's Window<).
    */

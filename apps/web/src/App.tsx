@@ -223,6 +223,7 @@ import { RedlinePanel } from './RedlinePanel';
 import { redline, redlineDrawingName } from './redline';
 import { StartScreen } from './StartScreen';
 import { sampleFile, type Sample } from './start-screen';
+import { helpUrl } from './help/reference';
 import { Autosaver, RecoveryOffers } from './recovery';
 import { indexedDbRecovery, webLocks } from './recovery-browser';
 import { Ribbon, type AppWindow } from './Ribbon';
@@ -352,6 +353,23 @@ const picturing = new Map<CanvasController, Promise<unknown>>();
 const PICTURE_WAIT_MS = 10_000;
 
 /** Disposes `c` now, or once the picture being copied from it is in. */
+/**
+ * The help pages (M10-04) in a tab of their own, on the topic of `command` (the command running):
+ * one tab, named, so F1 again shows the new topic there, as AutoCAD's help window does. False when
+ * the browser kept the tab from opening (a pop-up blocker).
+ */
+function openHelp(command?: string): boolean {
+  const tab = window.open(helpUrl(command), 'triya-help');
+  tab?.focus();
+  return tab !== null;
+}
+
+/** The command running in the drawing shown, for F1's topic. */
+const commandShown = (): string | undefined => {
+  const { active } = store.getSnapshot();
+  return active === undefined ? undefined : commandLines.get(active).command;
+};
+
 function disposeCanvas(c: CanvasController): void {
   const busy = picturing.get(c);
   if (busy) void busy.finally(() => c.dispose());
@@ -1278,6 +1296,16 @@ async function fileCommand(
     // ABOUT (M9-07): the About dialog, waited for until it closes.
     await aboutDialog.show();
     return { ok: true };
+  }
+  if (action === 'help') {
+    // HELP (M10-04): the help on the topic of the command 'HELP runs inside (HELP's own, the
+    // first page, at `Command:`).
+    return openHelp(commandLines.get(id).command)
+      ? { ok: true }
+      : {
+          ok: false,
+          message: 'The browser blocked the Help tab: allow pop-ups for Triya to open it.',
+        };
   }
   if (action === 'layerstates') {
     // LAYERSTATE (M5-07 part 2): the Layer States Manager, waited for until it closes.
@@ -2682,6 +2710,7 @@ export function App() {
   const about = useSyncExternalStore(aboutDialog.subscribe, aboutDialog.get);
   const openWindow = useCallback((w: AppWindow) => {
     if (w === 'about') void aboutDialog.show();
+    else if (w === 'help') openHelp();
     else if (w === 'aliases') setAliasEditor(true);
     else setShortcutEditor(true);
   }, []);
@@ -2732,6 +2761,11 @@ export function App() {
   useEffect(
     () =>
       onShortcuts({
+        // F1 (M10-04): the help on the command running, at any prompt, with no drawing open too.
+        help: () => {
+          openHelp(commandShown());
+          return true;
+        },
         'file:new': () => {
           void selectNewDrawing();
           return true;

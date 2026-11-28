@@ -71,9 +71,15 @@ test.describe('start screen', () => {
       await expect(startNav.getByRole('button', { name })).toBeVisible();
     for (const name of ['Coming from AutoCAD', 'Keyboard shortcuts…'])
       await expect(startNav.getByRole('button', { name })).toBeVisible();
-    for (const name of ['Command reference', 'Source code and issues', 'Open Engineering Tools']) {
-      const link = startNav.getByRole('link', { name });
-      await expect(link).toHaveAttribute('href', /^https:\/\//);
+    // The help pages are the app's own (M10-04), so they open offline too.
+    for (const [name, href] of [
+      ['Help', /^\/help\/$/],
+      ['Command reference', /^\/help\/#commands$/],
+      ['Source code and issues', /^https:\/\//],
+      ['Open Engineering Tools', /^https:\/\//],
+    ] as const) {
+      const link = startNav.getByRole('link', { name, exact: true });
+      await expect(link).toHaveAttribute('href', href);
       await expect(link).toHaveAttribute('target', '_blank');
     }
     const samples = s.getByRole('region', { name: 'Samples' });

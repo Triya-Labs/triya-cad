@@ -29,6 +29,8 @@ export function pwa(): Plugin {
           rollupOptions: {
             input: {
               index: path.resolve(root, 'index.html'),
+              // The help pages (M10-04), a page of their own at /help/.
+              help: path.resolve(root, 'help/index.html'),
               sw: path.resolve(root, 'src/sw/sw.ts'),
             },
             output: {

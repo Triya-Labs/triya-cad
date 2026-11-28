@@ -93,6 +93,8 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   { id: 'viewport:next', label: 'Next Viewport', group: 'View', keys: ['Ctrl+R'] },
   { id: 'layout:previous', label: 'Previous Layout', group: 'View', keys: ['Ctrl+PageUp'] },
   { id: 'layout:next', label: 'Next Layout', group: 'View', keys: ['Ctrl+PageDown'] },
+  // M10-04: AutoCAD's F1, the help (on the topic of the command running), as HELP opens it.
+  { id: 'help', label: 'Help', group: 'View', keys: ['F1'] },
   // Triya's command palette; AutoCAD's Ctrl+K (HYPERLINK) has no command in Triya.
   { id: 'palette', label: 'Command palette', group: 'View', keys: ['Ctrl+K'] },
   { id: 'drafting:osnap', label: 'Object Snap on/off', group: 'Drafting', keys: ['F3', 'Ctrl+F'] },

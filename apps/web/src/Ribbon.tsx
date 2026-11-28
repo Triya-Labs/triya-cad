@@ -94,7 +94,7 @@ interface ListState {
 }
 
 /** The app's own windows a ribbon item opens (`app:<name>`): the aliases, the keys, About. */
-export type AppWindow = 'aliases' | 'shortcuts' | 'about';
+export type AppWindow = 'aliases' | 'shortcuts' | 'about' | 'help';
 
 export interface RibbonProps {
   readonly doc: number | undefined;

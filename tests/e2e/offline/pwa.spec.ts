@@ -5,7 +5,7 @@
 // the cache) and keeps a dropped .pat, without a request leaving the page. M2-33 adds the rest
 // of a working session offline: font and CTB drops, an edit, a save and a PDF plot. A new
 // version is offered, never loaded behind the user's back, and the app passes Chromium's
-// installability check.
+// installability check. The help pages (M10-04) open offline too.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,6 +72,20 @@ test('starts, opens drawings and draws a PDF underlay with no connection', async
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId('offline-status')).toHaveText('Working offline');
+
+  // The help pages are the app's own (M10-04): F1 opens them from the cache, on a topic.
+  const opened = page.waitForEvent('popup');
+  await page.keyboard.press('F1');
+  const help = await opened;
+  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD 2D Help');
+  await help.close();
+  const topic = await context.newPage();
+  await topic.goto(new URL('/help/#commands/LINE', app.url).href);
+  await expect(topic.getByRole('article', { name: 'LINE', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await topic.close();
 
   // A sample from the start screen opens from the cache (M7-07).
   await page.getByTestId('start').getByRole('button', { name: 'Hatches' }).click();

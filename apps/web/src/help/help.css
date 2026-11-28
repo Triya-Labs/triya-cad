@@ -1,0 +1,257 @@
+/* The help pages (M10-04): the app's chrome colours (styles.css), light or dark as the system
+   is, and a keyboard card that prints on one or two sheets. */
+:root {
+  --help-bg: #f5f6f8;
+  --help-raised: #ffffff;
+  --help-border: #d9dce1;
+  --help-text: #1f2328;
+  --help-muted: #5b6270;
+  --help-accent: #2563eb;
+  --help-current: #dbe6fd;
+  --help-ok: #1f7a3a;
+  --help-partial: #8a5a00;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --help-bg: #1e2228;
+    --help-raised: #272c34;
+    --help-border: #3a414c;
+    --help-text: #e6e8eb;
+    --help-muted: #a3aab5;
+    --help-accent: #5b9bff;
+    --help-current: #2c4370;
+    --help-ok: #6fd08f;
+    --help-partial: #f0c060;
+  }
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font:
+    15px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+a {
+  color: var(--help-accent);
+}
+:focus-visible {
+  outline: 2px solid var(--help-accent);
+  outline-offset: 2px;
+}
+code,
+kbd {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9em;
+}
+kbd {
+  padding: 0 4px;
+  border: 1px solid var(--help-border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--help-raised);
+  white-space: nowrap;
+}
+.help-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--help-border);
+  background: var(--help-raised);
+}
+.help-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.help-header p {
+  margin: 0;
+  color: var(--help-muted);
+}
+.help-body {
+  display: flex;
+  align-items: flex-start;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.help-nav {
+  position: sticky;
+  top: 0;
+  flex: 0 0 210px;
+  padding: 16px 12px;
+}
+.help-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-nav a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 4px;
+  color: var(--help-text);
+  text-decoration: none;
+}
+.help-nav a:hover {
+  background: var(--help-current);
+}
+.help-nav a[aria-current='page'] {
+  background: var(--help-current);
+  font-weight: 600;
+}
+.help-main {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 24px 32px;
+}
+.help-main h2 {
+  font-size: 24px;
+}
+.help-main h3 {
+  margin-top: 24px;
+  font-size: 18px;
+}
+.help-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  background: var(--help-bg);
+}
+.help-search input {
+  width: min(420px, 100%);
+  padding: 6px 10px;
+  border: 1px solid var(--help-border);
+  border-radius: 4px;
+  background: var(--help-raised);
+  color: var(--help-text);
+  font: inherit;
+}
+.help-search [role='status'] {
+  color: var(--help-muted);
+}
+.help-command {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--help-border);
+  border-radius: 6px;
+  background: var(--help-raised);
+  scroll-margin-top: 56px;
+}
+.help-command[aria-current='true'] {
+  border-color: var(--help-accent);
+  box-shadow: 0 0 0 2px var(--help-accent);
+}
+.help-command h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+.help-command p {
+  margin: 4px 0;
+}
+.help-command dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+}
+.help-command dt {
+  color: var(--help-muted);
+}
+.help-command dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.help-badge,
+.help-status {
+  padding: 0 6px;
+  border: 1px solid var(--help-border);
+  border-radius: 10px;
+  color: var(--help-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.help-status-available {
+  color: var(--help-ok);
+}
+.help-status-partial {
+  color: var(--help-partial);
+}
+.help-card {
+  columns: 2 340px;
+  column-gap: 32px;
+}
+.help-card section {
+  break-inside: avoid;
+}
+.help-card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.help-card td {
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--help-border);
+  vertical-align: top;
+}
+.help-card td:first-child {
+  width: 45%;
+}
+.help-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.help-note,
+.help-footer {
+  color: var(--help-muted);
+}
+.help-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--help-border);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .help-body {
+    flex-direction: column;
+  }
+  .help-nav {
+    position: static;
+    flex: none;
+    width: 100%;
+  }
+  .help-main {
+    padding: 8px 16px 24px;
+  }
+}
+@media print {
+  :root {
+    --help-bg: #ffffff;
+    --help-raised: #ffffff;
+    --help-text: #000000;
+  }
+  .help-header,
+  .help-nav,
+  .help-footer,
+  .help-no-print {
+    display: none;
+  }
+  .help-main {
+    padding: 0;
+  }
+}
