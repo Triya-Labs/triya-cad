@@ -665,7 +665,7 @@ Every task has: **ID**, **title**, **acceptance** (what the test proves), option
 
 - [ ] **M10-03** Drafter test sessions script (2 h drafting, 30 min markup) and issue triage (needs-human). **Acceptance:** zero blocking findings open.
 
-- [ ] **M10-04** User docs: in-app help, command reference generated from `COMMANDS.md`, keyboard card, "Coming from AutoCAD" guide, privacy page. **Acceptance:** docs build in site.
+- [~] (thread: Ship next M10 roadmap task) **M10-04** User docs: in-app help, command reference generated from `COMMANDS.md`, keyboard card, "Coming from AutoCAD" guide, privacy page. **Acceptance:** docs build in site.
 
 - [ ] **M10-05** Security/privacy review: CSP, no third-party scripts, SRI, offline test, data-clear test; license audit (`ATTRIBUTION.md` complete). **Acceptance:** checklist in PR.
 
