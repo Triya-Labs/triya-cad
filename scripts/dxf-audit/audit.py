@@ -288,22 +288,45 @@ XDICT_ON_DICTIONARY = (
 )
 
 
+# A group whose members were all erased stays defined, as AutoCAD keeps it (M3-08: "removing
+# every member leaves the group defined"); an empty GROUP is valid DXF, and ezdxf's audit removes
+# it only as housekeeping (ezdxf.audit.AuditError.REMOVE_EMPTY_GROUP; DEC-099, M10-02).
+REMOVE_EMPTY_GROUP = 105
+EMPTY_GROUP_NAME = re.compile(r'^Removed empty group "(.*)"\.$')
+EMPTY_GROUP = (
+    "ezdxf housekeeping: its audit removes a group with no members, which AutoCAD keeps defined "
+    "(M3-08, DEC-099); verified empty in the save"
+)
+
+
+def _read(save: Path, docs: dict):
+    import ezdxf
+
+    if save not in docs:
+        docs.clear()  # one save at a time
+        docs[save] = ezdxf.readfile(str(save))
+    return docs[save]
+
+
 def ezdxf_limitation(save: Path, finding: Finding, _docs: dict = {}) -> str | None:  # noqa: B006
     """Why ``finding`` is ezdxf's limitation rather than a fault of the save, or None.
 
     Checked in the save itself, loaded without audit: the XRECORD must be owned, as written, by a
-    DICTIONARY that is the extension dictionary of the DICTIONARY that owns it.
+    DICTIONARY that is the extension dictionary of the DICTIONARY that owns it; the group ezdxf
+    removed as empty must be in the save's ACAD_GROUP dictionary with no members.
     """
+    if finding.code == REMOVE_EMPTY_GROUP and (empty := EMPTY_GROUP_NAME.match(finding.message)):
+        groups = _read(save, _docs).rootdict.get("ACAD_GROUP")
+        group = groups.get(empty.group(1)) if groups is not None else None
+        if group is not None and group.dxftype() == "GROUP" and len(group) == 0:
+            return EMPTY_GROUP
+        return None
     match = XDICT_OWNER.match(finding.message)
     if finding.code != INVALID_OWNER_HANDLE or match is None:
         return None
-    import ezdxf
     from ezdxf.entities import Dictionary
 
-    if save not in _docs:
-        _docs.clear()  # one save at a time
-        _docs[save] = ezdxf.readfile(str(save))
-    db = _docs[save].entitydb
+    db = _read(save, _docs).entitydb
     xrecord, xdict = db.get(match.group(1)), db.get(match.group(2))
     if xrecord is None or xdict is None or xrecord.dxf.get("owner") != xdict.dxf.handle:
         return None

@@ -36,6 +36,7 @@
     "test:io": "playwright test --project=io",
     "test:browsers": "playwright test --project=firefox --project=webkit",
     "test:private": "node --experimental-strip-types scripts/test-private.ts",
+    "test:dxf-sweep": "rm -rf test-reports/dxf-sweep && TRIYA_DXF_SWEEP_DIR=test-reports/dxf-sweep vitest run packages/testkit && python3 scripts/dxf-audit/sweep.py test-reports/dxf-sweep --markdown test-reports/dxf-sweep.md",
     "corpus:list": "node --experimental-strip-types packages/testkit/src/corpus/cli.ts list",
     "corpus:validate": "node --experimental-strip-types packages/testkit/src/corpus/cli.ts validate",
     "changelog": "node --experimental-strip-types scripts/changelog.ts",
