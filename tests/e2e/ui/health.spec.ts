@@ -4,6 +4,7 @@
 // Triya keeps without drawing (3D solids, meshes, table internals).
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mainThreadWork } from '../app/main-thread';
 import { DWG, DXF, expectShown, openWithPicker } from '../app/page';
 import { startApp } from '../app/server';
 
@@ -77,14 +78,7 @@ test('lists the version, units, missing fonts, references and unknown objects', 
   await expect(page.getByRole('complementary', { name: 'References' })).toBeVisible();
 });
 
-test('follows the drawing on screen and is keyboard operable', async ({ page }) => {
-  await page.addInitScript(() => {
-    const w = window as { longTasks?: number[] };
-    w.longTasks = [];
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) w.longTasks!.push(Math.round(e.duration));
-    }).observe({ type: 'longtask' });
-  });
+test('follows the drawing on screen and is keyboard operable', async ({ page, browser }) => {
   await open(page, DWG);
   await openWithPicker(page, DXF);
   await expectShown(page, path.basename(DXF));
@@ -96,16 +90,24 @@ test('follows the drawing on screen and is keyboard operable', async ({ page }) 
   );
   // M2-63: the switch updates the palette without freezing the page. It took one 7–8 s task
   // when the chrome's props held the file's bytes (React's dev prop logging walked each byte).
-  await page.evaluate(() => void ((window as { longTasks?: number[] }).longTasks = []));
-  await page.getByRole('tab', { name: path.basename(DWG) }).click();
-  await expect(palette.getByRole('group', { name: 'Drawing' })).toContainText('AC1018');
-  const longTasks = await page.evaluate(
-    () =>
-      new Promise<number[]>((done) =>
-        setTimeout(() => done((window as { longTasks?: number[] }).longTasks!), 500),
-      ),
+  // M10-11: in thread time against a calibration task timed in the same page (main-thread.ts),
+  // so a loaded runner does not fail it (a 204 ms long task on CI once, 51–65 ms locally).
+  // Locally the switch's longest task is 1.5–2.9 calibrations (44–73 ms against 23–27 ms), so 8
+  // is M2-63's 200 ms on that machine; with the bytes enumerable again it is about 1,000 (22 s).
+  const work = await mainThreadWork(
+    browser,
+    page,
+    test.info().outputPath('switch.json'),
+    async () => {
+      await page.getByRole('tab', { name: path.basename(DWG) }).click();
+      await expect(palette.getByRole('group', { name: 'Drawing' })).toContainText('AC1018');
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+    },
   );
-  expect(Math.max(0, ...longTasks)).toBeLessThan(200);
+  const record = `longest task ${work.longest.toFixed(1)} ms thread time (${work.longestWall.toFixed(1)} ms wall), calibration ${work.calibrations.map((c) => c.toFixed(1)).join(', ')} ms`;
+  test.info().annotations.push({ type: 'tab switch', description: record });
+  console.log(`M10-11 Health tab switch: ${record}`);
+  expect(work.longest / work.calibration).toBeLessThan(8);
 
   // Each section folds from the keyboard.
   const summary = palette.getByRole('group', { name: /^Unknown objects/ }).locator('summary');
