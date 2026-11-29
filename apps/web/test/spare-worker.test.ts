@@ -31,11 +31,26 @@ describe('SpareWorker', () => {
     expect(warm.mock.calls.map(([w]) => (w as { n: number }).n)).toEqual([1]);
     expect(spare.take().n).toBe(1);
     // The open's own start: its job takes it at once.
-    spare.start(false);
+    spare.startCold();
     expect(spare.take().n).toBe(2);
     // None waiting: a new one, for the job, not warmed.
     expect(spare.take().n).toBe(3);
     expect(warm).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the warm-up of a spare what it was started with (M10-01 part 4c)', () => {
+    let made = 0;
+    const warm = vi.fn();
+    const spare = new SpareWorker<ReturnType<typeof worker>, string>(() => worker(++made), warm);
+    spare.start('render port');
+    // One waits: nothing starts, and nothing is warmed with the second.
+    spare.start('another');
+    spare.take();
+    spare.start();
+    expect(warm.mock.calls.map(([w, with_]) => [(w as { n: number }).n, with_])).toEqual([
+      [1, 'render port'],
+      [2, undefined],
+    ]);
   });
 
   it('ends a spare nobody took', () => {

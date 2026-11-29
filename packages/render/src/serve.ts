@@ -17,6 +17,7 @@ import type {
   Endpoint,
   HostMessage,
   PreloadMessage,
+  WarmMessage,
   WorkerMessage,
 } from './protocol';
 import {
@@ -26,6 +27,13 @@ import {
   type PreparingDocument,
 } from './session';
 import type { BitmapFactory } from './thumbnail';
+import { fitView } from './types';
+
+/**
+ * The size of the canvas a warm-up drawing is drawn on (M10-01 part 4c), CSS pixels at one
+ * device pixel each: a drawing area's, about.
+ */
+const WARM_CANVAS = { width: 1280, height: 720 } as const;
 
 export interface ServeOptions {
   /** The surface for the transferred canvas. */
@@ -51,6 +59,8 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
   let preloading = false;
   /** What the host sent from an `init` that came before the preloaded document, in order. */
   let held: HostMessage[] | undefined;
+  /** The warm-up under way (`warm`): its port, and the rounds drawn so far. */
+  let warming: { port: { close?(): void }; rounds: number } | undefined;
 
   const fail = (e: unknown, id?: number): void => {
     const message = e instanceof Error ? e.message : String(e);
@@ -68,6 +78,79 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
     } catch (e) {
       fail(e);
     }
+  };
+
+  /** Ends the warm-up, if one is under way, and says how far it got (`error`: why it stopped). */
+  const endWarm = (error?: unknown): void => {
+    if (!warming) return;
+    const { port: p, rounds } = warming;
+    warming = undefined;
+    p.close?.();
+    port.postMessage({
+      type: 'warmed',
+      rounds,
+      ...(error !== undefined && { error: error instanceof Error ? error.message : String(error) }),
+    });
+  };
+
+  /**
+   * The warm-up port's messages (M10-01 part 4c, DEC-106): each warm-up drawing made as an open
+   * makes its drawing (`preload`'s parts), then drawn once on a canvas of its own, as the open's
+   * first frame is. Each message is one step: a `preload` that comes meanwhile is taken next.
+   */
+  const warm = (warmPort: unknown, fonts: FontSources | undefined): void => {
+    const p = warmPort as Endpoint<WarmMessage, never> & { start?(): void; close?(): void };
+    const w = { port: p, rounds: 0 };
+    endWarm();
+    warming = w;
+    let preparing: PreparingDocument | undefined;
+    p.addEventListener('message', ({ data }) => {
+      if (warming !== w) return;
+      try {
+        if ('warmed' in data) {
+          endWarm();
+          return;
+        }
+        if ('head' in data) {
+          preparing = RenderSession.preparing(data.head, fonts);
+          return;
+        }
+        if (!preparing) throw new Error('render worker got a part of a document before its head');
+        if ('entities' in data) {
+          preparing.add(data.entities);
+          return;
+        }
+        const { init, prepared } = preparing.finish(data.rest);
+        preparing = undefined;
+        drawWarm(init, prepared);
+        w.rounds++;
+      } catch (e) {
+        endWarm(e);
+      }
+    });
+    p.start?.();
+  };
+
+  /** A warm-up drawing's model space drawn as an open's first frame draws it, then let go. */
+  const drawWarm = (init: DocumentInit, prepared: PreparedDocument): void => {
+    const block = init.blocks?.find((b) => b.name.toUpperCase() === '*MODEL_SPACE')?.handle;
+    if (!block) return;
+    const warmed = new RenderSession({
+      document: { init, block },
+      prepared,
+      surface: o.createLayer(),
+      createLayer: o.createLayer,
+      ...(o.now && { now: o.now }),
+      // Nothing is left for idle time: the session is let go after its frame.
+      requestIdle: () => undefined,
+    });
+    const { width, height } = WARM_CANVAS;
+    warmed.renderer.resize(width, height, 1);
+    const box = warmed.extents();
+    warmed.renderer.setView(
+      box ? fitView(box, width, height) : { center: { x: 0, y: 0 }, scale: 1 },
+    );
+    warmed.frame();
   };
 
   /**
@@ -110,7 +193,13 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
       held.push(m);
       return;
     }
+    if (m.type === 'warm') {
+      warm(m.port, m.fonts);
+      return;
+    }
     if (m.type === 'preload') {
+      // The drawing it waited for: no more warm-up drawings.
+      endWarm();
       preload(m.port, m.fonts);
       return;
     }

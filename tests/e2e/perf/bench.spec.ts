@@ -178,7 +178,7 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
     },
     { url, name: fileName(spec) },
   );
-  await ioWarmed(page);
+  await sparesWarmed(page);
   await page.evaluate(() => (window as unknown as BenchWindow).__bench.opens++);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expectShown(page, fileName(spec));
@@ -192,16 +192,19 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
 }
 
 /**
- * Waits until each spare I/O worker the app has started has ended its warm-up (DEC-105): the one
- * started once the page settled and one after each open's first frame. A pick then meets a warmed
- * worker, and memory is measured with no warm-up drawing in a worker's heap (#711's first CI run
- * measured T7's last cycle while that cycle's spare was reading one: 5.8 % growth).
+ * Waits until each spare I/O worker the app has started, and the render worker started with it,
+ * has ended its warm-up (DEC-105, DEC-106): the ones started once the page settled and the ones
+ * after each open's first frame. A pick then meets warmed workers, and memory is measured with no
+ * warm-up drawing in a worker's heap (#711's first CI run measured T7's last cycle while that
+ * cycle's spare was reading one: 5.8 % growth).
  */
-async function ioWarmed(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      performance.getEntriesByName('triya:io-worker-warmed').length >
-      (window as unknown as BenchWindow).__bench.opens,
+async function sparesWarmed(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    ['triya:io-worker-warmed', 'triya:render-worker-warmed'].every(
+      (mark) =>
+        performance.getEntriesByName(mark).length >
+        (window as unknown as BenchWindow).__bench.opens,
+    ),
   );
 }
 
@@ -489,7 +492,7 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
     await instrument(page);
     const cdp = await page.context().newCDPSession(page);
     await openBench(page, BENCH_100K);
-    await ioWarmed(page);
+    await sparesWarmed(page);
     const open = await memory(cdp);
     test.info().annotations.push({
       type: 'bench-100k open, memory (MB)',
@@ -511,7 +514,7 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
       console.log(`bench perf, cycle ${i + 1} of ${CYCLES} opened and closed`);
       if (i === 0 || i === CYCLES - 1) {
         // Closing a drawing ends its workers; they may take a moment to go.
-        await ioWarmed(page);
+        await sparesWarmed(page);
         const m = await memory(cdp);
         console.log(`bench perf, after cycle ${i + 1}: ${mb(m.total)} MB`, m.parts);
         last = m.total;

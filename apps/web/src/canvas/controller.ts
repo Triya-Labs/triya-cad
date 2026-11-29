@@ -111,6 +111,7 @@ import {
   fitView,
   gripHalfSize,
   preloadRenderWorker,
+  warmRenderWorker,
   modelViewOf,
   screenToWorld,
   tessellate,
@@ -272,21 +273,35 @@ const QUICK_CLEAR_PX = 8;
  */
 export type CanvasMode = 'none' | 'pan' | 'zoom' | 'window';
 
+/** The performance mark made each time the waiting render worker has warmed (the perf bench waits for it). */
+export const RENDER_WARMED = 'triya:render-worker-warmed';
+
 /**
  * Each opening drawing's first render worker (M10-01 part 2b, DEC-100), where a canvas can
  * draw in a worker: the I/O worker posts the drawing's document on its port, and the drawing's
- * first canvas takes it.
+ * first canvas takes it. One started ahead of the open warms up on the waiting I/O worker's
+ * warm-up drawing (part 4c, DEC-106).
  */
-export const preloadedRenderers = new PreloadedRenderers((fonts: FontSources) => {
-  if (
+export const preloadedRenderers = new PreloadedRenderers({
+  create: () =>
     typeof OffscreenCanvas === 'undefined' ||
     !('transferControlToOffscreen' in HTMLCanvasElement.prototype)
-  )
-    return undefined;
-  const worker = new RenderWorker();
-  // Its text is bounded in the fonts of now: the canvas sends fonts only if they changed since.
-  const port = preloadRenderWorker(worker, fonts);
-  return { worker: { worker, fonts, terminate: () => worker.terminate() }, port };
+      ? undefined
+      : new RenderWorker(),
+  preload: (worker: Worker, fonts: FontSources) => {
+    // Its text is bounded in the fonts of now: the canvas sends fonts only if they changed since.
+    const port = preloadRenderWorker(worker, fonts);
+    return { worker: { worker, fonts, terminate: () => worker.terminate() }, port };
+  },
+  warm: (worker: Worker, fonts: FontSources) => {
+    const warmed = (e: MessageEvent<{ type?: string }>) => {
+      if (e.data?.type !== 'warmed') return;
+      worker.removeEventListener('message', warmed);
+      performance.mark(RENDER_WARMED);
+    };
+    worker.addEventListener('message', warmed);
+    return warmRenderWorker(worker, fonts);
+  },
 });
 
 /** SNAPMODE and GRIDMODE of the viewport a canvas works in, and where they are kept. */

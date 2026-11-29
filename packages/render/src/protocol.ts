@@ -62,7 +62,26 @@ export interface PreloadedDocument {
  */
 export type PreloadMessage = DocumentPart;
 
+/**
+ * What comes on a waiting render worker's warm-up port (M10-01 part 4c, DEC-106): the I/O
+ * worker's warm-up drawing in parts, once for each round it reads and maps it, then the rounds it
+ * did when its warm-up ends.
+ */
+export type WarmMessage = DocumentPart | { readonly warmed: number };
+
 export type HostMessage =
+  | {
+      /**
+       * The end of a MessageChannel (transferred) on which the next drawing's I/O worker posts
+       * its warm-up drawing (`WarmMessage`, M10-01 part 4c): the worker, waiting for a drawing to
+       * open, draws each as an open draws its drawing, so the JavaScript engine has optimised
+       * that code when the drawing comes. A `preload` ends the warm-up.
+       */
+      readonly type: 'warm';
+      readonly port: unknown;
+      /** The fonts its text is laid out in, as a `preload`'s. */
+      readonly fonts?: FontSources;
+    }
   | {
       /**
        * The end of a MessageChannel (transferred) on which the document the worker's canvas
@@ -276,6 +295,16 @@ export type HostMessage =
     };
 
 export type WorkerMessage =
+  /**
+   * The warm-up ended (M10-01 part 4c): the rounds drawn, and why it stopped early if a
+   * warm-up drawing failed. Sent once, before any canvas, so no host reads it.
+   */
+  | {
+      readonly type: 'warmed';
+      readonly id?: undefined;
+      readonly rounds: number;
+      readonly error?: string;
+    }
   | { readonly type: 'reply'; readonly id: number; readonly ids?: readonly EntityId[] }
   | { readonly type: 'entities'; readonly id: number; readonly entities: readonly DrawnEntity[] }
   /** What lies under the cursor on the constraint bars, or null (M9-05 part 4). */

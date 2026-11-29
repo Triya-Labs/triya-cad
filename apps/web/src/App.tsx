@@ -439,9 +439,19 @@ if (SERVICE_WORKER) {
 // part 4): its code, the DXF and DWG readers, took 0.1 s to load once a file was picked, ahead
 // of reading it, and it reads and maps a small drawing of its own while it waits, so the open
 // meets an optimised reader (part 4b, DEC-105); each open starts the next one once it settles.
-// The production build only: the dev server would serve the worker's hundreds of modules on
-// every page load, a drawing opened or not.
-if (import.meta.env.PROD) whenSettled(window, () => nextIoWorker.start());
+// The next open's render worker starts with it and draws the same warm-up drawing (part 4c,
+// DEC-106). The production build only: the dev server would serve the worker's hundreds of
+// modules on every page load, a drawing opened or not.
+if (import.meta.env.PROD) whenSettled(window, startWarmSpares);
+
+/**
+ * Starts the next drawing's I/O worker ahead of its open, warming up (DEC-105), and with it the
+ * open's render worker, which draws the I/O worker's warm-up drawing as it is mapped (M10-01
+ * part 4c, DEC-106). A worker of either kind already waiting is kept as it is.
+ */
+function startWarmSpares(): void {
+  nextIoWorker.start(() => preloadedRenderers.warm(fonts.sources()));
+}
 pwa.setOnline(navigator.onLine);
 addEventListener('online', () => pwa.setOnline(true));
 addEventListener('offline', () => pwa.setOnline(false));
@@ -2303,7 +2313,7 @@ async function open(
   // first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b), and the
   // I/O worker (part 2c).
   nextEngineWorker.start();
-  nextIoWorker.start(false);
+  nextIoWorker.startCold();
   const render = preloadedRenderers.start(fonts.sources());
   let bytes: Uint8Array | undefined;
   try {
@@ -2337,11 +2347,10 @@ async function open(
     // The next drawing's I/O worker waits warmed, as the first one did (M10-01 part 4b): started
     // once a canvas has drawn and the page is idle, its warm-up takes no core from this open.
     if (import.meta.env.PROD)
-      document.addEventListener(
-        'framedrawn',
-        () => whenSettled(window, () => nextIoWorker.start()),
-        { capture: true, once: true },
-      );
+      document.addEventListener('framedrawn', () => whenSettled(window, startWarmSpares), {
+        capture: true,
+        once: true,
+      });
     return id;
   } catch (e) {
     nextEngineWorker.discard();
