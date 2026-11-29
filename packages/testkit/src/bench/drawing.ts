@@ -146,6 +146,9 @@ export function benchDocument(spec: BenchSpec, version = ACadVersion.AC1032): Ca
   const rnd = random(spec.seed);
   const doc = new CadDocument(version);
   doc.updateCollections(true, true);
+  // Colour-dependent plot styles (CTB), as AutoCAD's own template makes them: PRD §12 T6 plots
+  // an A1 sheet through a CTB (M10-01 part 3). acad-ts's default is named plot styles.
+  doc.header!.plotStyleMode = 1;
 
   const layers: Layer[] = [];
   for (let i = 0; i < spec.layers; i++) {

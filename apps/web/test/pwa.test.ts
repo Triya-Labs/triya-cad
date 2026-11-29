@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   Pwa,
+  whenSettled,
   type ContainerLike,
+  type SettleSignals,
   type InstallPromptLike,
   type RegistrationLike,
   type WorkerLike,
@@ -231,5 +233,67 @@ describe('Pwa', () => {
     pwa.offerInstall({ ...prompt, userChoice: Promise.resolve({ outcome: 'accepted' }) });
     pwa.installed();
     expect(pwa.getSnapshot().install).toBe(false);
+  });
+});
+
+// M10-01 part 3 (PRD §12 T1): the first visit registers the worker only once the page has loaded
+// and the main thread is idle. Registered at once, it cached the app's files while the page was
+// still fetching the same ones, so the first visit downloaded the app twice before it was usable.
+describe('whenSettled', () => {
+  class FakeWindow implements SettleSignals {
+    document = { readyState: 'loading' as DocumentReadyState };
+    loads: (() => void)[] = [];
+    idles: { cb: () => void; timeout: number }[] = [];
+    timers: (() => void)[] = [];
+    requestIdleCallback: SettleSignals['requestIdleCallback'] = (cb, o) => {
+      this.idles.push({ cb, timeout: o.timeout });
+      return 0;
+    };
+    addEventListener(_type: 'load', l: () => void) {
+      this.loads.push(l);
+    }
+    setTimeout(cb: () => void) {
+      this.timers.push(cb);
+      return 0;
+    }
+    load() {
+      this.document.readyState = 'complete';
+      for (const l of this.loads.splice(0)) l();
+    }
+  }
+
+  it('waits for the load event, then for the browser to be idle', () => {
+    const w = new FakeWindow();
+    let ran = 0;
+    whenSettled(w, () => ran++);
+    expect(w.idles).toHaveLength(0);
+    w.load();
+    expect(ran).toBe(0);
+    expect(w.idles).toHaveLength(1);
+    // An idle callback that waits longer than its timeout runs anyway.
+    expect(w.idles[0]!.timeout).toBeGreaterThan(0);
+    w.idles[0]!.cb();
+    expect(ran).toBe(1);
+  });
+
+  it('runs on the next idle moment when the page has already loaded', () => {
+    const w = new FakeWindow();
+    w.load();
+    let ran = 0;
+    whenSettled(w, () => ran++);
+    expect(w.loads).toHaveLength(0);
+    w.idles[0]!.cb();
+    expect(ran).toBe(1);
+  });
+
+  it('falls back to a timer where there is no idle callback (Safari)', () => {
+    const w = new FakeWindow();
+    w.requestIdleCallback = undefined;
+    let ran = 0;
+    whenSettled(w, () => ran++);
+    w.load();
+    expect(ran).toBe(0);
+    w.timers[0]!();
+    expect(ran).toBe(1);
   });
 });

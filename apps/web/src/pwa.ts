@@ -47,6 +47,34 @@ export interface PwaState {
   readonly install: boolean;
 }
 
+/** What `whenSettled` waits on: the page's `window`. */
+export interface SettleSignals {
+  readonly document: { readonly readyState: DocumentReadyState };
+  addEventListener(type: 'load', l: () => void, o: { once: true }): void;
+  /** Absent in Safari. */
+  readonly requestIdleCallback?: ((cb: () => void, o: { timeout: number }) => number) | undefined;
+  setTimeout(cb: () => void, ms: number): unknown;
+}
+
+/** How long the idle wait lasts at most once the page has loaded. */
+const SETTLE_TIMEOUT_MS = 2000;
+
+/**
+ * Runs `f` once the page has loaded (its scripts, styles and pictures) and the browser is next
+ * idle, or `SETTLE_TIMEOUT_MS` after the load if it never is (M10-01 part 3, PRD §12 T1). The app
+ * registers its service worker so: registered at once, the worker fetched every file of the app
+ * while the page was still fetching the same ones, so the first visit downloaded the app twice
+ * before it was usable; once the page has its files, the worker takes them from the HTTP cache.
+ */
+export function whenSettled(w: SettleSignals, f: () => void): void {
+  const idle = () => {
+    if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: SETTLE_TIMEOUT_MS });
+    else w.setTimeout(f, 0);
+  };
+  if (w.document.readyState === 'complete') idle();
+  else w.addEventListener('load', idle, { once: true });
+}
+
 export class Pwa {
   #state: PwaState = { offline: undefined, online: true, update: false, install: false };
   #listeners = new Set<() => void>();
