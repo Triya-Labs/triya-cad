@@ -2,18 +2,21 @@
 // version and legal notices. Triya's names its version and licence, lists the third-party software
 // it ships (ATTRIBUTION.md) and shows the PlaneGCS solver module's notice (its LGPL-2.1+ and
 // Eigen's MPL-2.0 terms, with the way to their source), whose licences ask for it wherever the
-// module is distributed. The full licence texts open on request, loaded then.
+// module is distributed. Each component's full licence text opens on request (M10-09), loaded
+// then.
 // Tools > About opens it, and ABOUT at the command line; Esc or Close closes it.
 import { useState } from 'react';
 import { Modal } from './AttributeDialogs';
 import {
   ABOUT_COMPONENTS,
-  LICENCE_TEXTS,
   LICENSE_URL,
   MPL_URL,
   SOLVER_NOTICE,
   SOURCE_URL,
   inlineMarkdown,
+  licenceTextOf,
+  loadLicences,
+  shortName,
   type Inline,
 } from './about';
 
@@ -34,35 +37,32 @@ function Runs({ text, inlines }: { text?: string; inlines?: readonly Inline[] })
 }
 
 /**
- * A full licence text, read from the build when first shown. A button rather than <details>: the
- * dialog takes Enter as OK everywhere but on buttons, and a summary would close it.
+ * A component's full licence text, read from the build when first shown. A button rather than
+ * <details>: the dialog takes Enter as OK everywhere but on buttons, and a summary would close it.
  */
-function LicenceText({
-  id,
-  label,
-  load,
-}: {
-  id: string;
-  label: string;
-  load: () => Promise<string>;
-}) {
+function LicenceText({ id, component }: { id: string; component: string }) {
   const [shown, setShown] = useState(false);
   const [text, setText] = useState<string | undefined>();
+  const name = shortName(component);
   return (
     <div className="about-licence">
       <button
         type="button"
         aria-expanded={shown}
         aria-controls={`about-licence-${id}`}
+        aria-label={`${name} licence text`}
         onClick={() => {
           setShown(!shown);
-          if (text === undefined) void load().then(setText);
+          if (text === undefined)
+            void loadLicences().then((all) =>
+              setText(licenceTextOf(all, component) ?? 'No licence text.'),
+            );
         }}
       >
-        {shown ? 'Hide' : 'Show'} {label}
+        {shown ? 'Hide' : 'Show'} licence text
       </button>
       {shown && (
-        <pre id={`about-licence-${id}`} tabIndex={0} aria-label={label}>
+        <pre id={`about-licence-${id}`} tabIndex={0} aria-label={`Licence text of ${name}`}>
           {text ?? 'Loading…'}
         </pre>
       )}
@@ -119,7 +119,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <section aria-label="Third-party software">
           <h3>Third-party software</h3>
           <ul className="about-components">
-            {ABOUT_COMPONENTS.map((c) => (
+            {ABOUT_COMPONENTS.map((c, i) => (
               <li key={c.component}>
                 <p>
                   <strong>
@@ -130,15 +130,10 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
                 <p className="about-use">
                   <Runs text={c.use} />
                 </p>
+                <LicenceText id={String(i)} component={c.component} />
               </li>
             ))}
           </ul>
-        </section>
-        <section aria-label="Licence texts">
-          <h3>Licence texts</h3>
-          {LICENCE_TEXTS.map((l) => (
-            <LicenceText key={l.id} id={l.id} label={l.label} load={l.load} />
-          ))}
         </section>
       </div>
       <div className="cad-dialog-buttons">

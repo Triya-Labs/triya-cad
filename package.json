@@ -42,6 +42,7 @@
     "changelog": "node --experimental-strip-types scripts/changelog.ts",
     "changelog:check": "node --experimental-strip-types scripts/changelog.ts --check",
     "fonts:build": "node --experimental-strip-types scripts/build-fonts.ts",
+    "licences:build": "node --experimental-strip-types scripts/licence-texts.ts",
     "fixtures:underlay": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/underlay",
     "fixtures:xref": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/xref",
     "fixtures:raster": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/raster",
