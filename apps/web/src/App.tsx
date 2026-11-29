@@ -433,6 +433,12 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   whenSettled(window, () => void pwa.register(navigator.serviceWorker as unknown as ContainerLike));
   setInterval(() => void pwa.checkForUpdate(), UPDATE_CHECK_MS);
 }
+// The I/O worker of the first drawing opened waits from the moment the page settles (M10-01
+// part 4): its code, the DXF and DWG readers, took 0.1 s to load once a file was picked, ahead
+// of reading it. A drawing opened later starts the next one with its open (`nextIoWorker`).
+// The production build only: the dev server would serve the worker's hundreds of modules on
+// every page load, a drawing opened or not.
+if (import.meta.env.PROD) whenSettled(window, () => nextIoWorker.start());
 pwa.setOnline(navigator.onLine);
 addEventListener('online', () => pwa.setOnline(true));
 addEventListener('offline', () => pwa.setOnline(false));

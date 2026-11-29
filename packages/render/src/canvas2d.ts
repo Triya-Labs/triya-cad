@@ -96,6 +96,7 @@ import {
   expandInsert,
   expands,
   insertClips,
+  type BlockPartMemo,
   type BlockSource,
   type HeldBlock,
   type InsertClip,
@@ -761,6 +762,8 @@ export class Canvas2DRenderer implements Renderer {
   /** The reference edited in place (M5-02 part 5): its working set and its block as it was. */
   #refEdit: { readonly held: HeldBlock; readonly working: ReadonlySet<EntityId> } | undefined;
   #sceneDirty = true;
+  /** The scene cache pass's block parts (`BlockSource.parts`), while one runs. */
+  #parts: BlockPartMemo | undefined;
   /**
    * Something other than the view changed since the scene was drawn (content, style, size,
    * fonts, patterns or a bitmap): moving the old bitmap would show the wrong drawing.
@@ -827,6 +830,7 @@ export class Canvas2DRenderer implements Renderer {
       tessellate: this.#tessellate,
       clip: (insert) => (this.#clips ??= insertClips(this.#model))(insert),
       held: () => this.#refEdit?.held,
+      parts: () => this.#parts,
     };
     this.#now = o.now ?? (() => performance.now());
     this.#requestIdle = o.requestIdle ?? ((cb) => setTimeout(cb, 50));
@@ -1951,9 +1955,16 @@ export class Canvas2DRenderer implements Renderer {
     // A block made since the drawing opened (the Block Editor's, M5-02) comes with the changes
     // the canvas is handed next: its entities are cached as they are applied.
     if (!this.#model.hasBlock(this.#block)) return;
-    for (const id of this.#model.blockEntities(this.#block)) this.#cacheEntity(id);
-    if (this.#modelBlock)
-      for (const id of this.#model.blockEntities(this.#modelBlock)) this.#cacheEntity(id);
+    // Every reference to a block paints its parts as the others in the same context do: the
+    // pass keeps them (`BlockSource.parts`), for as long as it runs on one model.
+    this.#parts = new WeakMap();
+    try {
+      for (const id of this.#model.blockEntities(this.#block)) this.#cacheEntity(id);
+      if (this.#modelBlock)
+        for (const id of this.#model.blockEntities(this.#modelBlock)) this.#cacheEntity(id);
+    } finally {
+      this.#parts = undefined;
+    }
   }
 
   #cacheEntity(id: EntityId): void {

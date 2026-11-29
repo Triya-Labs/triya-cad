@@ -84,8 +84,11 @@ interface Bench {
   readonly drawn: { t: number; canvas: EventTarget | null }[];
   /** When a PDF's file was last made for its download (page clock). */
   pdf: number;
-  /** The file the open picker hands out next, and where the page fetches it. */
-  next?: { name: string; url: string };
+  /**
+   * The file the open picker hands out next: where the page fetches it, and its bytes fetched
+   * already, which the picked handle's first `getFile` gives as a file on disk would.
+   */
+  next?: { name: string; url: string; file: File };
   /** When the open picker last handed a file over. */
   picked: number;
   /** When Ctrl+S was last pressed. */
@@ -112,14 +115,21 @@ async function instrument(page: Page): Promise<void> {
       },
       true,
     );
-    // Chromium's pickers cannot be driven by Playwright (save.spec.ts): a handle that reads
-    // the file when asked, as a real one does (so the recent list, which keeps the handle, keeps
-    // no bytes), is the same entry as another of its name, and notes when what is written to
-    // it is closed.
-    const handle = (name: string, url: string) => ({
+    // Chromium's pickers cannot be driven by Playwright (save.spec.ts): a handle that gives the
+    // file when asked, as a real one does, is the same entry as another of its name, and notes
+    // when what is written to it is closed. Its first `getFile` is the file fetched before the
+    // pick (M10-01 part 4): a picked file is on the user's disk, and fetching it from the test
+    // route then (the body sent through the DevTools protocol) took 0.24 s of bench-ga's T2 and
+    // 0.7 s of bench-100k's. Later ones fetch it again, so the recent list, which keeps the
+    // handle, keeps no bytes.
+    const handle = (name: string, url: string, picked?: File) => ({
       kind: 'file',
       name,
-      getFile: async () => new File([await (await fetch(url)).arrayBuffer()], name),
+      getFile: async () => {
+        const file = picked;
+        picked = undefined;
+        return file ?? new File([await (await fetch(url)).arrayBuffer()], name);
+      },
       isSameEntry: (other: { name: string }) => Promise.resolve(other.name === name),
       queryPermission: () => Promise.resolve('granted'),
       requestPermission: () => Promise.resolve('granted'),
@@ -143,7 +153,7 @@ async function instrument(page: Page): Promise<void> {
         const n = b.next!;
         delete b.next;
         b.picked = performance.now();
-        return Promise.resolve([handle(n.name, n.url)]);
+        return Promise.resolve([handle(n.name, n.url, n.file)]);
       },
     });
   });
@@ -160,8 +170,9 @@ const fileName = (spec: BenchSpec): string => `${spec.name}.dxf`;
 async function openBench(page: Page, spec: BenchSpec): Promise<number> {
   const url = await serve(page, files.get(spec)!);
   await page.evaluate(
-    (next) => {
-      (window as unknown as BenchWindow).__bench.next = next;
+    async ({ url, name }) => {
+      const file = new File([await (await fetch(url)).blob()], name);
+      (window as unknown as BenchWindow).__bench.next = { url, name, file };
     },
     { url, name: fileName(spec) },
   );

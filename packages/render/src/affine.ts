@@ -85,23 +85,39 @@ function ellipseThrough(
 
 /** Packed path commands through a transform; arcs stay arcs under similarity, else ellipses. */
 export function transformPath(path: readonly number[], m: Affine): number[] {
-  const out: number[] = [];
-  const det = m.a * m.d - m.b * m.c;
-  // Rotation and uniform scale (a = d, b = −c) or the same with a mirror (a = −d, b = c).
-  const tol = 1e-12 * (Math.abs(m.a) + Math.abs(m.b) + Math.abs(m.c) + Math.abs(m.d));
-  const similar =
-    det > 0
-      ? Math.abs(m.a - m.d) <= tol && Math.abs(m.b + m.c) <= tol
-      : Math.abs(m.a + m.d) <= tol && Math.abs(m.b - m.c) <= tol;
-  const s = Math.sqrt(Math.abs(det));
-  const phi = Math.atan2(m.b, m.a);
+  return transformPathInto([], path, m);
+}
+
+/**
+ * `transformPath`, appended to `out` (M10-01 part 4): a text's glyphs and a block's parts are
+ * carried into the paths they join without an array or a point made for each. Gives `out`.
+ */
+export function transformPathInto(out: number[], path: readonly number[], m: Affine): number[] {
+  // Whether the map is a similarity, and its scale and turn, only once an arc needs them.
+  let det = 0;
+  let similar: boolean | undefined;
+  let s = 0;
+  let phi = 0;
+  const arcs = () => {
+    det = m.a * m.d - m.b * m.c;
+    // Rotation and uniform scale (a = d, b = −c) or the same with a mirror (a = −d, b = c).
+    const tol = 1e-12 * (Math.abs(m.a) + Math.abs(m.b) + Math.abs(m.c) + Math.abs(m.d));
+    similar =
+      det > 0
+        ? Math.abs(m.a - m.d) <= tol && Math.abs(m.b + m.c) <= tol
+        : Math.abs(m.a + m.d) <= tol && Math.abs(m.b - m.c) <= tol;
+    s = Math.sqrt(Math.abs(det));
+    phi = Math.atan2(m.b, m.a);
+  };
   for (let i = 0; i < path.length;) {
     const op = path[i]!;
     switch (op) {
       case PATH_M:
       case PATH_L: {
-        const p = applyAffine(m, { x: path[i + 1]!, y: path[i + 2]! });
-        out.push(op, p.x, p.y);
+        // As applyAffine, term for term.
+        const x = path[i + 1]!;
+        const y = path[i + 2]!;
+        out.push(op, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
         i += 3;
         break;
       }
@@ -114,6 +130,7 @@ export function transformPath(path: readonly number[], m: Affine): number[] {
           path[i + 5]!,
           path[i + 6]!,
         ];
+        if (similar === undefined) arcs();
         if (similar) {
           const c = applyAffine(m, { x: cx, y: cy });
           // A turn adds φ to every angle; a mirror (reflection, then turn by φ) maps t to φ − t
@@ -148,8 +165,9 @@ export function transformPath(path: readonly number[], m: Affine): number[] {
         const n = op === PATH_Q ? 2 : 3;
         out.push(op);
         for (let k = 0; k < n; k++) {
-          const p = applyAffine(m, { x: path[i + 1 + 2 * k]!, y: path[i + 2 + 2 * k]! });
-          out.push(p.x, p.y);
+          const x = path[i + 1 + 2 * k]!;
+          const y = path[i + 2 + 2 * k]!;
+          out.push(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
         }
         i += 1 + 2 * n;
         break;
