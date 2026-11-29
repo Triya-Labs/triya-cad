@@ -69,6 +69,14 @@ describe('generated benchmark drawings (M1-42, DEC-045)', () => {
     console.log(`${spec.name}: ${(bytes.length / 1e6).toFixed(1)} MB`);
   };
 
+  // M10-01 part 3: PRD §12 T6 plots an A1 sheet through a CTB, so the bench drawings use
+  // colour-dependent plot styles, as a drawing from AutoCAD's own template does (PSTYLEMODE 1;
+  // acad-ts makes named plot styles, 0, which only STB tables serve).
+  it('uses colour-dependent plot styles (CTB tables)', () => {
+    const doc = readCadDocument(benchDwg(BENCH_GA));
+    expect(doc.header?.plotStyleMode).toBe(1);
+  });
+
   it('bench-ga: 25k entities, 30 blocks, 2 layouts', check(BENCH_GA));
   it('bench-100k: 100k entities, 50 blocks, 5 layouts', check(BENCH_100K), 120_000);
   it('bench-layers: 200 layers for the Layer Properties Manager (M5-05)', () => {

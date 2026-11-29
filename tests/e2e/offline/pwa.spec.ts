@@ -360,13 +360,24 @@ test('Clear all local data unregisters the service worker and deletes its caches
   app.override('/sw.js', "throw new Error('no worker this time');");
   const settings = await openOptions(page, 'System');
   await settings.getByRole('button', { name: 'Clear all local data…' }).click();
+  const cleared = app.served.length;
   await Promise.all([
     page.waitForEvent('load'),
     settings.getByRole('button', { name: 'Clear and restart' }).click(),
   ]);
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
+  // The restarted app registers its worker once the page has loaded and gone idle (DEC-103), so
+  // the registration may still be trying the failing script: wait until the browser fetched it
+  // after the clear and then dropped the registration it could not install.
+  await expect
+    .poll(() => app.served.slice(cleared).includes('/sw.js'), {
+      message: 'the restarted app never asked for its worker',
+    })
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length)),
+    )
+    .toBe(0);
   expect(await page.evaluate(() => caches.keys())).toEqual([]);
-  expect(
-    await page.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length)),
-  ).toBe(0);
 });

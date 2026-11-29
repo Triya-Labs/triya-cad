@@ -13,15 +13,38 @@ export type LineCap = 0 | 1 | 2;
 /** PDF line join (Table 55): miter, round, bevel. */
 export type LineJoin = 0 | 1 | 2;
 
+/** The fraction digits of n / 10 000 for n below 10 000, trailing zeros dropped ('' for 0). */
+const FRACTIONS = Array.from({ length: 10000 }, (_, f) =>
+  f === 0 ? '' : `.${String(f).padStart(4, '0').replace(/0+$/, '')}`,
+);
+
 /**
  * A number as a PDF real: at most 4 decimals (1/10 000 pt is far below any device's
  * resolution), no exponent, no trailing zeros and no negative zero.
  */
 export function pdfNumber(v: number): string {
   // No plot comes near 1e15 points; past it toFixed would write an exponent.
-  if (!(Math.abs(v) < 1e15)) throw new RangeError(`not a PDF number: ${v}`);
+  const abs = Math.abs(v);
+  if (!(abs < 1e15)) throw new RangeError(`not a PDF number: ${v}`);
+  // A plot writes millions of these (M10-01 part 3: bench-ga's A1 sheet has 15 MB of content),
+  // and toFixed is most of their cost: below 1e7 points the value scaled to 1/10 000 is within
+  // 1e-5 of the exact decimal toFixed rounds, so its nearest integer is toFixed's digits unless
+  // it lies within 1e-4 of a rounding boundary, which toFixed then decides.
+  if (abs < 1e7) {
+    const scaled = abs * 10000;
+    const r = Math.round(scaled);
+    if (Math.abs(scaled - r) < 0.4999) {
+      if (r === 0) return '0';
+      const whole = Math.floor(r / 10000);
+      const s = `${whole}${FRACTIONS[r - whole * 10000]}`;
+      return v < 0 ? `-${s}` : s;
+    }
+  }
   const s = v.toFixed(4);
-  const t = s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  let end = s.length;
+  while (s.charCodeAt(end - 1) === 48) end--; // '0'
+  if (s.charCodeAt(end - 1) === 46) end--; // '.'
+  const t = s.slice(0, end);
   return t === '-0' ? '0' : t;
 }
 

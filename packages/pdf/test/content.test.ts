@@ -12,6 +12,51 @@ describe('pdfNumber', () => {
     expect(() => pdfNumber(2.5e21)).toThrow(RangeError);
     expect(() => pdfNumber(NaN)).toThrow(RangeError);
   });
+
+  // M10-01 part 3: plots write millions of numbers (bench-ga's A1 sheet, 15 MB of content), so
+  // pdfNumber formats from the value scaled to 1/10 000, falling back to toFixed near a rounding
+  // boundary; its text must stay toFixed(4)'s, trailing zeros dropped, for every value.
+  it('writes what toFixed(4) writes, trailing zeros dropped, for every value', () => {
+    const reference = (v: number) => {
+      const t = v.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+      return t === '-0' ? '0' : t;
+    };
+    const edges = [
+      0,
+      -0,
+      1,
+      -1,
+      0.5,
+      1.03125,
+      -1.03125,
+      0.00005,
+      -0.00005,
+      0.000049999,
+      0.00015,
+      2.00005,
+      0.1 + 0.2,
+      1 - 1e-12,
+      9999.99995,
+      123456.78905,
+      1e7 + 0.00005,
+      9e10 + 0.12345,
+      1e14 + 0.5,
+      -1e14 + 0.25,
+      5e-324,
+      Number.EPSILON,
+      2383.937,
+      59.3295,
+    ];
+    let seed = 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const values = [...edges];
+    for (let i = 0; i < 20000; i++) {
+      // Ties and near-ties at the fourth decimal, plain coordinates and large ones.
+      const k = Math.floor(rnd() * 1e8);
+      values.push((k + 0.5) / 1e4, -(k + 0.5) / 1e4, (rnd() - 0.5) * 5000, (rnd() - 0.5) * 1e12);
+    }
+    for (const v of values) expect(pdfNumber(v), String(v)).toBe(reference(v));
+  });
 });
 
 describe('ContentStream', () => {

@@ -214,7 +214,7 @@ import { writeBlockFile } from './block-file-io';
 import { drawingFileModel, openDrawingModel } from './dimstyle-import';
 import { EXPORT_MEDIA } from './export';
 import { PatternStore, indexedDbPatterns, isPatFile } from './patterns';
-import { Pwa, type ContainerLike, type InstallPromptLike } from './pwa';
+import { Pwa, whenSettled, type ContainerLike, type InstallPromptLike } from './pwa';
 import { InstallButton, OfflineStatus, UpdateBanner } from './PwaChrome';
 import { BrowserNotice } from './BrowserNotice';
 import { browserFeatures, browserLimits, showBrowserNotice } from './browser-support';
@@ -428,7 +428,9 @@ const pwa = new Pwa({ reload: () => location.reload() });
 const BROWSER_LIMITS = browserLimits(browserFeatures(window as unknown as Record<string, unknown>));
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void pwa.register(navigator.serviceWorker as unknown as ContainerLike);
+  // Once the page has its own files (whenSettled): the worker then caches them from the HTTP
+  // cache instead of downloading them a second time on the first visit (PRD §12 T1).
+  whenSettled(window, () => void pwa.register(navigator.serviceWorker as unknown as ContainerLike));
   setInterval(() => void pwa.checkForUpdate(), UPDATE_CHECK_MS);
 }
 pwa.setOnline(navigator.onLine);

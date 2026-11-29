@@ -299,7 +299,10 @@ export class PdfDocument {
         throw new Error('a page ends with unbalanced marked content');
       const text = page.content.toString();
       const raw = latin1(text);
-      const data = compress ? zlibSync(raw, { level: 6 }) : raw;
+      // Fastest deflate for a page's own content: on bench-ga's A1 sheet (15.8 MB of operators)
+      // level 6 took 1.05 s in Chromium and level 1 0.4 s for a file 4 % larger (M10-01 part 3,
+      // PRD §12 T6). The content is digits and operators, which every level packs about alike.
+      const data = compress ? zlibSync(raw, { level: 1 }) : raw;
       const contents = add({
         dict: `<< /Length ${data.length}${compress ? ' /Filter /FlateDecode' : ''} >>`,
         data,
