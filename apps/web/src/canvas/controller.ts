@@ -2884,7 +2884,8 @@ export class CanvasController {
           // been cleared by a resize, or not drawn at all yet, and will show the drawing at its
           // next frame. The UI specs wait for it before they measure the canvas.
           if (canvas.dataset['drawn'] !== size) canvas.dataset['drawn'] = size;
-          // Nothing in the app listens; the T3 spec counts the frames that were drawn.
+          // The perf specs count the frames that were drawn; the app starts the next drawing's
+          // warmed I/O worker after an open's first (M10-01 part 4b).
           canvas.dispatchEvent(new Event('framedrawn'));
           if (this.#again) {
             this.#again = false;

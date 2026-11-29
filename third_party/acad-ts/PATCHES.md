@@ -3525,3 +3525,54 @@ A shape file's STYLE record has an empty name, and the table keeps each under a 
 `DxfTextReader` turns every line into a string through `decodeCadString`, which also resolves the encoding label on each call, and then parses group codes, integers and handles with `parseInt` and doubles with `parseFloat`. Most lines of a DXF are numbers, so a large file spends much of its read making strings and collecting them. This reads integer lines straight from the bytes with `parseInt`'s rules (falling back to the string for non-ASCII leading characters or more digits than a double holds exactly), reads short decimals without an exponent with Clinger's exact fast path (falling back to `parseFloat` otherwise), decodes `valueRaw` lazily, caches the decoder label per encoding, tabulates `GroupCodeValue.transformValue` for codes 0–1071 and skips the caret regex when a value has no caret. Values read are unchanged; on a 27 MB ASCII DXF of 100,000 entities the read is about 14 % faster in Node.
 
 </details>
+
+### 0194 — a DXF text read makes no string of a decimal of 16 to 19 digits, nor again of a short line
+
+- **File:** `third_party/acad-ts-patches/0194-dxf-text-reader-reads-long-decimals-from-bytes.patch`
+- **Touches:** `src/IO/DXF/DxfStreamReader/DxfTextReader.ts`
+- **Symptom:** 0193 read a decimal from its bytes only when it had at most 15 digits. A double written with all the digits it needs to read back exactly has 16 or 17, which is how acad-ts, ezdxf and AutoCAD write most coordinates: 118,677 of the generated `bench-ga` DXF's lines (M10-01 part 4b) were still decoded to a string for `parseFloat`. Every other string line, including the subclass markers, entity types and layer names each entity repeats, was a new `subarray` view of the file and a new string. Reading that 6.7 MB file allocated 212 MB.
+- **Fix:** a decimal of 16 to 19 significant digits and at most 22 decimals, without an exponent, is read from its bytes and correctly rounded: a first guess `(hi × 10^extra + lo) / 10^f` is within a few units in the last place; its error is the remainder `M − c × 10^f`, which Dekker's exact products (Veltkamp's split) give to well under 10⁻⁶, and `c` steps to its neighbour until the remainder is below half the gap on its side. A remainder within 10⁻⁶ of halfway, more digits, more decimals or an exponent still go to `parseFloat`. Leading zeros no longer count as digits. A short ASCII line (up to 48 bytes) is looked up by a hash of its bytes among the last 1024 such lines read and, when its text is there, that string is returned; otherwise it is made as `decodeCadStringAs` makes it. Values read are unchanged.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0194 a DXF read makes no string of a decimal of 16 to 19 digits, nor again of a short line" (counts `parseFloat` and `String.fromCharCode` calls while reading 200 lines of 16 and 17 digit coordinates; 12,000 decimals of 16 to 19 digits, halfway cases between neighbouring doubles and their neighbours, leading zeros, `-0`, 2^53 + 1, more than 22 decimals and more than 19 digits against `parseFloat`, with `valueRaw` as written; short lines read again, ASCII and code page).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Read 16 to 19 digit DXF decimals from the line's bytes, and reuse repeated short strings
+
+The text reader parses a decimal from its bytes only when it has at most 15 digits, but a round-trip double has 16 or 17, so most coordinates still go through a decoded string and `parseFloat`. This adds an exact path for up to 19 significant digits and 22 decimals: a first estimate is corrected with an exact remainder computed with Dekker's two-product, falling back to `parseFloat` when the value is too close to halfway to decide. It also keeps the last 1024 short ASCII lines by a hash of their bytes, so subclass markers, entity types and layer names are not decoded again for every entity. Values read are unchanged (checked against `parseFloat` on random and halfway inputs); a 6.7 MB, 25,000-entity DXF allocates about half as much while it is read.
+
+</details>
+
+### 0195 — a DXF read makes no copy of the header variables, and no maps for an entity it does not fill
+
+- **File:** `third_party/acad-ts-patches/0195-dxf-read-copies-and-collections-only-when-used.patch`
+- **Touches:** `src/Header/CadHeader.ts`, `src/IO/Templates/CadTemplate.ts`, `src/DxfMap.ts`, `src/IO/DXF/DxfStreamReader/DxfSectionReaderBase.ts`, `src/DxfPropertyBase.ts`
+- **Symptom:** reading the generated `bench-ga` DXF (M10-01 part 4b) allocated 212 MB for a 6.7 MB file. `CadHeader.setValue`, `getValue` and `getValues` looked a variable up in `getHeaderMap()`, a new copy of all ~300 variables, so the header read copied the map once per variable (15 MB). Every entity read got its own copy of its type's `DxfMap` (two maps), and every template two maps and a set for extended data and reactors most objects never have. `DxfPropertyBase.setValue` went through its `instanceof` checks for every number and set a vector's coordinate through `XYZ`'s `[0]`, `[1]` and `[2]` accessors, which an engine reaches as slow numbered properties.
+- **Fix:** the header looks variables up in the map it builds once (`getHeaderMap` still gives callers a copy). `readEntityCodes` uses `DxfMap.shared(type)`, the cached map itself, except for a dimension, whose reader adds its kind's subclasses to the map and still gets a copy from `create`. `CadTemplate.eDataTemplate`, `eDataTemplateByAppName` and `reactorsHandles` are made when first asked for, and `_build` does not ask for them to walk them. `setValue` sets a number with no special kind first (what its checks came to for it), and a vector's x, y or z by name (any other index as before).
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0195 a DXF read makes no copy of the header variables, and no maps for an entity it does not fill" (counts `getHeaderMap` and `DxfMap.create` calls during a read, checks a new template holds no map or set, and that the header, the lines and their extended data read as before and a copy is still a copy) and "0195 a vector a DXF read fills is set by x, y and z, not its index accessors" (counts `XYZ`'s index setter while reading a line and a circle).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Cut per-object allocations in the DXF reader
+
+`CadHeader.setValue` (and `getValue`, `getValues`) call `getHeaderMap()`, which returns a fresh copy of the whole variable map, so reading the HEADER section copies it once per variable. `readEntityCodes` clones the type's `DxfMap` for every entity, though only the dimension reader adds to it, and every `CadTemplate` allocates two maps and a set up front. This looks header variables up in the cached map, shares the cached `DxfMap` with every entity reader but the dimension's, makes the template collections lazily, and has `DxfPropertyBase.setValue` handle plain numbers first and set vector components by name rather than through the numeric index accessors. Behaviour is unchanged; with 0194 a 25,000-entity DXF allocates about half as much while it is read and the read is about 25 % faster in Node.
+
+</details>
+
+### 0196 — an entity a document takes with no layer or linetype makes neither
+
+- **File:** `third_party/acad-ts-patches/0196-entity-takes-the-documents-default-layer-and-linetype.patch`
+- **Touches:** `src/Entities/Entity.ts`
+- **Symptom:** `Entity.assignDocument` gave an entity with no layer or linetype yet the document's "0" and ByLayer through the `layer` and `lineType` getters, which made a new `Layer` and `LineType` for each entity, for the table to find its own entry by name. A DXF read adds most entities to their block before their template sets the layer, so it made two table entries for every entity read (8 MB of the generated `bench-ga` DXF's read, M10-01 part 4b).
+- **Fix:** the entity takes the document's own entry when the table has it; a document without one still gets the getter's new entry, which the table adds, as before.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0196 an entity the document takes with no layer or linetype makes neither" (spies on `Layer.default` and `LineType.byLayer` while a document takes a new line, checks its layer, linetype and reference, and that a document without "0" still gets one).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Don't construct a default Layer and LineType for every entity a document takes
+
+`Entity.assignDocument` reads `this.layer` and `this.lineType`, whose getters construct `Layer.default` and `LineType.byLayer` when the entity has none, only for `Table.updateReference` to return the document's existing entry by name. During a read most entities are added before their layer is set, so this allocates two table entries per entity. This looks the default entry up in the document's table first and falls back to the getters when the table lacks it. Behaviour is unchanged.
+
+</details>

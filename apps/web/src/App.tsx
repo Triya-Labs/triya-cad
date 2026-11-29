@@ -2334,8 +2334,14 @@ async function open(
     if (handle) void recent.add(handle as RecentHandle);
     void deviceFonts.need(trueTypeFontsOf(opened.init));
     void resolveKept();
-    // The next drawing's I/O worker waits warmed, as the first one did (M10-01 part 4b).
-    if (import.meta.env.PROD) whenSettled(window, () => nextIoWorker.start());
+    // The next drawing's I/O worker waits warmed, as the first one did (M10-01 part 4b): started
+    // once a canvas has drawn and the page is idle, its warm-up takes no core from this open.
+    if (import.meta.env.PROD)
+      document.addEventListener(
+        'framedrawn',
+        () => whenSettled(window, () => nextIoWorker.start()),
+        { capture: true, once: true },
+      );
     return id;
   } catch (e) {
     nextEngineWorker.discard();
