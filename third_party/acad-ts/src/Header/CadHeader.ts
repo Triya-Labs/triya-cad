@@ -721,12 +721,12 @@ export class CadHeader {
 	dimensionMzf: number = 0;
 
 	public getValue(systemvar: string): unknown {
-		return CadHeader.getHeaderMap().get(systemvar)?.getValue(this);
+		return CadHeader._variables().get(systemvar)?.getValue(this);
 	}
 
 	public getValues(systemvar: string): Map<number, unknown> {
 		const values = new Map<number, unknown>();
-		const metadata = CadHeader.getHeaderMap().get(systemvar);
+		const metadata = CadHeader._variables().get(systemvar);
 		if (!metadata) {
 			return values;
 		}
@@ -742,6 +742,14 @@ export class CadHeader {
 	}
 
 	static getHeaderMap(): Map<string, CadSystemVariable> {
+		return new Map(CadHeader._variables());
+	}
+
+	/**
+	 * The variables by name, made once. getHeaderMap gives callers a copy; looking one variable up
+	 * needs none (a DXF read set each header variable through a copy of all of them).
+	 */
+	private static _variables(): Map<string, CadSystemVariable> {
 		if (!CadHeader._headerMapCache) {
 			CadHeader._headerMapCache = new Map<string, CadSystemVariable>();
 			for (const metadata of getSystemVariableMetadataMap(CadHeader).values()) {
@@ -749,11 +757,11 @@ export class CadHeader {
 			}
 		}
 
-		return new Map(CadHeader._headerMapCache);
+		return CadHeader._headerMapCache;
 	}
 
 	setValue(variable: string | number, parameters: unknown[] | unknown): void {
-		const property = CadHeader.getHeaderMap().get(String(variable));
+		const property = CadHeader._variables().get(String(variable));
 		if (!property) {
 			return;
 		}

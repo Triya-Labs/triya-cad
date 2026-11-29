@@ -458,7 +458,10 @@ export abstract class DxfSectionReaderBase {
   protected readEntityCodes(template: CadEntityTemplate, readEntity: ReadEntityDelegate, entityType: Function): CadEntityTemplate {
     this._reader.readNext();
 
-    const map = DxfMap.create(typeof entityType === 'string' ? entityType : entityType.name);
+    // A dimension's reader adds the subclasses of its kind to the map, so it gets a copy; every
+    // other reader only looks codes up, and a copy for each entity was two maps (M10-01 part 4b).
+    const typeName = typeof entityType === 'string' ? entityType : entityType.name;
+    const map = template instanceof CadDimensionTemplate ? DxfMap.create(typeName) : DxfMap.shared(typeName);
 
     while (this._reader.dxfCode !== DxfCode.Start) {
       if (!readEntity(template, map)) {

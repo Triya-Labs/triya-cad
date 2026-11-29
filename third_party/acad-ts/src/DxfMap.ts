@@ -61,6 +61,12 @@ export class DxfMap extends DxfMapBase {
 		return DxfMap._clone(map, name);
 	}
 
+	/** The map of a type, made once and shared: callers must not change it (create gives a copy). */
+	public static shared(type: Function | string): DxfMap {
+		const typeName = typeof type === 'string' ? type : type.name;
+		return DxfMap._cache.get(typeName) ?? (DxfMap.create(typeName), DxfMap._cache.get(typeName)!);
+	}
+
 	public static clearCache(): void {
 		DxfMap._cache.clear();
 	}

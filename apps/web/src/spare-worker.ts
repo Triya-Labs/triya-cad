@@ -6,15 +6,26 @@
 
 export class SpareWorker<W extends { terminate(): void }> {
   readonly #create: () => W;
+  readonly #warm: ((w: W) => void) | undefined;
   #spare: W | undefined;
 
-  constructor(create: () => W) {
+  /**
+   * `warm` is given each spare `start` starts, to run its job's code before the job comes
+   * (M10-01 part 4b); a worker `take` has to start runs only its job.
+   */
+  constructor(create: () => W, warm?: (w: W) => void) {
     this.#create = create;
+    this.#warm = warm;
   }
 
-  /** Starts a spare worker, unless one is already waiting. */
-  start(): void {
-    this.#spare ??= this.#create();
+  /**
+   * Starts a spare worker, unless one is already waiting. `warm` false: its job is about to
+   * take it, so it waits for the job instead of running ahead of it.
+   */
+  start(warm = true): void {
+    if (this.#spare) return;
+    this.#spare = this.#create();
+    if (warm) this.#warm?.(this.#spare);
   }
 
   /** The spare worker, or a new one when none is waiting; the job owns it from now on. */

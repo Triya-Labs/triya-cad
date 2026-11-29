@@ -166,6 +166,24 @@ export function writeBlockInWorker(
   return runJob(new Uint8Array(0), options, (remote) => remote.writeBlock(content, header, layout));
 }
 
+/**
+ * The remote each warming worker was warmed through, kept while the worker is: a Comlink proxy
+ * that is collected releases its worker's endpoint once no other proxy holds it, which would end
+ * the worker's API before the job it was started for wraps it.
+ */
+const warming = new WeakMap<object, Comlink.Remote<IoApi>>();
+
+/**
+ * Starts warming `worker`, a fresh I/O worker waiting for the next drawing to open, on a small
+ * drawing of its own (`IoApi.warm`, M10-01 part 4b, DEC-105). The first job given to the worker
+ * ends the warm-up. Resolves with the rounds done.
+ */
+export function warmInWorker(worker: IoWorker): Promise<number> {
+  const remote = Comlink.wrap<IoApi>(worker);
+  warming.set(worker, remote);
+  return remote.warm();
+}
+
 async function runJob<T>(
   bytes: Uint8Array,
   options: ReadInWorkerOptions,
