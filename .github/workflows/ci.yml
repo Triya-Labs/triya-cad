@@ -466,6 +466,9 @@ jobs:
           key: pw-apt-firefox-webkit-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
       - if: ${{ !cancelled() }}
         run: pnpm test:browsers
+      # TEMPORARY (M10-10 acceptance, reverted before merge): 50 repeats on Firefox.
+      - if: ${{ !cancelled() }}
+        run: pnpm exec playwright test --project=firefox tests/e2e/browsers/degraded.spec.ts --repeat-each 50
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
