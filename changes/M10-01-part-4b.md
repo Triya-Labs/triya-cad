@@ -1,0 +1,1 @@
+- M10-01 part 4b (#711): drawings read faster. The DXF reader reads long decimals straight from the file's bytes and makes far less garbage (acad-ts 0194–0196), and the I/O worker waiting for the next drawing warms up on a small drawing of its own, so the drawing you open meets a reader that is already optimised (DEC-105).
