@@ -16,6 +16,7 @@ import {
   openWithPicker,
 } from '../app/page';
 import { serveBuild, type StaticApp } from '../app/static';
+import { expectTitleBarSteady } from '../app/title-bar';
 
 let app: StaticApp;
 test.beforeAll(async () => {
@@ -112,6 +113,13 @@ test('the first-run notice names what this browser does differently, until it is
   await page.reload();
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   await expect(n).toHaveCount(0);
+});
+
+// M10-10: a click on Open that ended on a disabled Save, slid under the pointer by the offline
+// status's label changing width, opened no picker in Firefox.
+test("the title bar's buttons stay put while the offline status changes", async ({ page }) => {
+  await page.goto(app.url);
+  await expectTitleBarSteady(page);
 });
 
 test('opens a drawing, edits it and saves it as a download', async ({ page, browserName }) => {

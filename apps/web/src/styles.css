@@ -228,6 +228,23 @@ button {
   white-space: nowrap;
 }
 
+/* M10-10: the offline status's slot is as wide as its longest label ("Saving for offline… 99%",
+   digits of one width), so the buttons after it never move as the label changes. That label is
+   18-19.3 "0"s wide in the common sans-serif fonts (Inter, DejaVu Sans, Liberation Sans, Noto
+   Sans, Carlito); 21ch leaves room, plus the badge's padding and border. */
+.offline-slot {
+  flex: none;
+  display: flex;
+  width: calc(21ch + 14px);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.offline-slot .badge {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* M2-19: the offline status beside the version; green once the app works offline. */
 .offline-status.ready {
   color: var(--ok-text);
