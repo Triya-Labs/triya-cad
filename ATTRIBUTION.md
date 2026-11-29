@@ -1,6 +1,6 @@
 # Attribution and third-party licenses
 
-Every runtime or asset dependency is listed here. Adding a dependency without a line here fails review (see `CLAUDE.md`). The app's About dialog (Tools > About, ABOUT; M9-07) shows every row whose Use does not say "not shipped", "dev only" or "CI only", with the PlaneGCS module's `NOTICE.md`. Allowed licenses: MIT, BSD, Apache-2.0, ISC, and LGPL only as a separately loaded module (and, inside that PlaneGCS module only, Eigen's MPL-2.0, DEC-080). GPL/AGPL are not allowed.
+Every runtime or asset dependency is listed here. Adding a dependency without a line here fails review (see `CLAUDE.md`). The app's About dialog (Tools > About, ABOUT; M9-07) shows every row whose Use does not say "not shipped", "dev only" or "CI only", with the PlaneGCS module's `NOTICE.md`. Each of those rows also needs its full licence text there (M10-09): add its source to `scripts/licence-texts.ts` (a repository file, its npm package, or a copy in `third_party/licenses`) and run `pnpm licences:build`; `apps/web/test/about.test.ts` and `tests/ci/licence-texts.test.ts` fail until it is done. Allowed licenses: MIT, BSD, Apache-2.0, ISC, and LGPL only as a separately loaded module (and, inside that PlaneGCS module only, Eigen's MPL-2.0, DEC-080). GPL/AGPL are not allowed.
 
 | Component | Use | License | Source |
 |---|---|---|---|

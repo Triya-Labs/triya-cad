@@ -2,7 +2,9 @@
 // the PlaneGCS solver module. Both are read from the repository's own files at build time, so the
 // dialog says what ATTRIBUTION.md and packages/constraints/wasm/NOTICE.md say and cannot drift
 // from them: PlaneGCS's LGPL-2.1+ and Eigen's MPL-2.0 ask for the notice and the way to the
-// source wherever the module is distributed, and the app is where it is distributed.
+// source wherever the module is distributed, and the app is where it is distributed. Every
+// shipped component's full licence text (M10-09: MIT, BSD and Apache-2.0 ask for its copyright
+// and permission notice with every copy) comes from a generated file, loaded when first shown.
 //
 // Pure: the parsing is tested in Node (apps/web/test/about.test.ts).
 import attribution from '../../../ATTRIBUTION.md?raw';
@@ -122,19 +124,40 @@ export const LICENSE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
 /** The MPL-2.0's text (Eigen's licence; the module ships no copy of its own). */
 export const MPL_URL = 'https://mozilla.org/MPL/2.0/';
 
-/** The full licence texts the dialog can show, loaded when first opened. */
-export const LICENCE_TEXTS = [
-  {
-    id: 'lgpl',
-    label: 'GNU Lesser General Public License 2.1 (PlaneGCS)',
-    load: () => import('../../../third_party/planegcs/LICENSE?raw').then((m) => m.default),
-  },
-  {
-    id: 'dictionary',
-    label: 'Hunspell en_US dictionary licence (SCOWL, UKACD and others)',
-    load: () => import('../../../assets/dictionaries/en-US/LICENSE?raw').then((m) => m.default),
-  },
-] as const;
+/** A shipped component's licence texts (`third-party-licences.json`, M10-09). */
+export interface ComponentLicence {
+  /** Its ATTRIBUTION.md cell, as written. */
+  readonly component: string;
+  /** Each file: its path, or its npm package and version with the file's name. */
+  readonly texts: readonly { readonly name: string; readonly text: string }[];
+}
+
+/**
+ * Every shipped component's full licence texts, generated from ATTRIBUTION.md, the vendored
+ * sources and the installed packages by scripts/licence-texts.ts (`pnpm licences:build`). The
+ * dialog loads them when one is first shown: they are about 120 KB.
+ */
+export const loadLicences = (): Promise<readonly ComponentLicence[]> =>
+  import('./third-party-licences.json').then((m) => m.default);
+
+/** A component's name as ATTRIBUTION.md's first cell gives it, the notes after it left out. */
+export function shortName(cell: string): string {
+  const name = inlineMarkdown(cell)
+    .map((r) => r.text)
+    .join('');
+  return name.split(/ \(|;/)[0]!.trim();
+}
+
+const RULE = '-'.repeat(72);
+
+/** The text the dialog shows for `component` (its cell): each file under its name. */
+export function licenceTextOf(
+  licences: readonly ComponentLicence[],
+  component: string,
+): string | undefined {
+  const entry = licences.find((l) => l.component === component);
+  return entry?.texts.map((t) => `${t.name}\n\n${t.text}`).join(`\n${RULE}\n\n`);
+}
 
 /**
  * Whether the About dialog is open, and what ABOUT waits for (it to close). Tools > About and
