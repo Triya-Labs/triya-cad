@@ -427,7 +427,9 @@ const pwa = new Pwa({ reload: () => location.reload() });
 /** What this browser does differently from Chromium (M7-09): none in Chrome and Edge. */
 const BROWSER_LIMITS = browserLimits(browserFeatures(window as unknown as Record<string, unknown>));
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+/** Whether a service worker will run, so the title bar keeps room for its status (M10-10). */
+const SERVICE_WORKER = import.meta.env.PROD && 'serviceWorker' in navigator;
+if (SERVICE_WORKER) {
   // Once the page has its own files (whenSettled): the worker then caches them from the HTTP
   // cache instead of downloading them a second time on the first visit (PRD §12 T1).
   whenSettled(window, () => void pwa.register(navigator.serviceWorker as unknown as ContainerLike));
@@ -2960,7 +2962,7 @@ export function App() {
         </a>
         <span className="app-name">Triya CAD 2D</span>
         <span className="badge">v{__APP_VERSION__} beta</span>
-        <OfflineStatus pwa={pwa} />
+        <OfflineStatus pwa={pwa} reserve={SERVICE_WORKER} />
         <button
           type="button"
           className="open-button"
