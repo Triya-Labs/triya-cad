@@ -40,7 +40,13 @@ function contents(file: Uint8Array): string[] {
 describe('the plot sheet PDF (M2-16)', () => {
   it('commits the PDF the plot writes', () => {
     expect(existsSync(SHEET_DIR + SHEET_PDF)).toBe(true);
-    expect(new Uint8Array(readFileSync(SHEET_DIR + SHEET_PDF))).toEqual(bytes);
+    // Compared as one Buffer: a deep-equality diff of two 200 KB arrays ran for over 20 minutes
+    // when they differed (M10-01 part 3), and CI cancelled the shard instead of failing here.
+    const committed = readFileSync(SHEET_DIR + SHEET_PDF);
+    expect(
+      committed.equals(Buffer.from(bytes)),
+      `${SHEET_PDF} differs from the plot (${committed.length} vs ${bytes.length} bytes): TRIYA_UPDATE_FIXTURES=1 rewrites it`,
+    ).toBe(true);
   });
 
   it('commits the SVG pages the plot writes, each drawing layer an Inkscape layer', () => {

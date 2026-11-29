@@ -13,7 +13,7 @@
 //
 // Each number is a test annotation and a `bench perf` log line (DEC-097).
 import { expect, test, type Page } from '@playwright/test';
-import { activeCanvas } from '../app/page';
+import { activeCanvas, enterCommand } from '../app/page';
 import { serveBuild, type StaticApp } from '../app/static';
 
 /** TESTING.md §5: thresholds carry a 20 % margin over PRD §12 for the runner. */
@@ -62,9 +62,7 @@ async function canvasInteractive(page: Page): Promise<number> {
       (canvas) => (window as unknown as StartWindow).__frames.find((f) => f.canvas === canvas)?.t,
     );
   await expect.poll(drawn, { message: 'the new drawing drew no frame' }).toBeDefined();
-  const input = page.getByLabel('Command', { exact: true });
-  await input.fill('LINE');
-  await input.press('Enter');
+  await enterCommand(page, 'LINE');
   await expect(page.getByTestId('command-prompt')).toHaveText('Specify first point:');
   const asked = await page.evaluate(() => performance.now());
   return Math.max((await drawn())!, asked);
