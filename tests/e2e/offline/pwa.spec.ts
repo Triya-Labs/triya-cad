@@ -27,6 +27,7 @@ import {
 } from '../app/page';
 import { CORPUS } from '../app/server';
 import { DIST, serveBuild, type StaticApp } from '../app/static';
+import { expectTitleBarSteady } from '../app/title-bar';
 
 const UNDERLAYS = path.join(import.meta.dirname, '../../../packages/testkit/fixtures/underlay');
 
@@ -297,6 +298,13 @@ test('offers a new version and reloads only when the user takes it', async ({ pa
   await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['triya-offline-nextbuild']);
   expect(first).not.toEqual(['triya-offline-nextbuild']);
   await expect(banner).toHaveCount(0);
+});
+
+test("the title bar's buttons stay put while the offline status changes (M10-10)", async ({
+  page,
+}) => {
+  await page.goto(app.url);
+  await expectTitleBarSteady(page);
 });
 
 test('is installable, and offers Install when the browser would install it', async ({
