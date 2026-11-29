@@ -37,7 +37,7 @@ import type {
   Xdata,
 } from '../model/types';
 import { copyAssocArrays } from './assoc-array';
-import { copyGroups } from './groups';
+import { copyGroups, groupsHolding, keepGroupPlaces } from './groups';
 import { isAssocArray, isCenterMark, isDimBreak, isDimInspect } from '../model/types';
 import { carryDimensionRecords, copyDimensionRecords } from './dimension-records';
 import { copyCenterMarks, redrawCenterMark } from './center-marks';
@@ -932,7 +932,8 @@ export function disassociateDimensions(
  * properties, as AutoCAD makes the second part of a line trimmed in the middle; a circle
  * trimmed to an arc is a new object, and no shapes erase it (TRIM's Quick mode on an object
  * no edge crosses). A hatch or dimension associated with it lets go, as STRETCH's reshaping
- * does. Returns the objects it now is.
+ * does; the groups it was in list what it now is in its place (M10-12). Returns the objects
+ * it now is.
  */
 export function reshapeObject(
   b: ChangeSetBuilder,
@@ -942,6 +943,7 @@ export function reshapeObject(
 ): EntityId[] {
   const e = b.entity(id);
   if (!e) return [];
+  const groups = groupsHolding(b, e.handle);
   const links = new Links(b, model);
   for (const r of e.reactors ?? []) {
     const other = links.entity(r);
@@ -962,6 +964,7 @@ export function reshapeObject(
   } else ids.push(b.addEntity({ owner: e.owner, ...props, geom: first }).id);
   for (const geom of rest) ids.push(b.addEntity({ owner: e.owner, ...props, geom }).id);
   if (!same) eraseObjects(b, model, [id]);
+  keepGroupPlaces(b, model, e.handle, groups, ids);
   return ids;
 }
 

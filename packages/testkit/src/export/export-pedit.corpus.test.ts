@@ -29,6 +29,7 @@ import {
   withEditVertices,
   type EntityGeometry,
   type EntityId,
+  type Group,
   type Vec2,
 } from '@triya/engine';
 import { documentInit, readCadDocument } from '@triya/io';
@@ -93,7 +94,19 @@ function conversionLosses(bytes: Uint8Array): ReadonlySet<string> {
   );
 }
 
-/** The objects of `ids` that do not reopen as they were saved, or at all. */
+/** Each group's members, by the group's handle. */
+function groupMembers(model: DocumentModel): Map<string, readonly string[]> {
+  const out = new Map<string, readonly string[]>();
+  for (const o of model.objects.values()) {
+    if (o.type === 'GROUP') out.set(o.handle, (o as Group).entities);
+  }
+  return out;
+}
+
+/**
+ * The objects of `ids` that do not reopen as they were saved, or at all, and the groups whose
+ * members do not (M10-12).
+ */
 function wrongAfterSave(
   bytes: Uint8Array,
   model: DocumentModel,
@@ -115,6 +128,11 @@ function wrongAfterSave(
       const p = PROPS.find((k) => !near(r[k], e[k]));
       if (p) out.push(`${e.type} ${e.handle} ${p} ${JSON.stringify(r[p])}`);
     }
+  }
+  const reopened = groupMembers(back);
+  for (const [h, members] of groupMembers(model)) {
+    const r = reopened.get(h);
+    if (!r || r.join() !== members.join()) out.push(`GROUP ${h} ${JSON.stringify(r)}`);
   }
   return out;
 }
@@ -160,6 +178,7 @@ describe('PEDIT and MATCHPROP on the public corpus', () => {
   let heights = 0;
   let matched = 0;
   let matchedViewports = 0;
+  let grouped = 0;
 
   it.each(readable.map((f) => [f.path, f] as const))(
     '%s saves its polylines fit, splined, decurved and widened, and matched properties',
@@ -169,6 +188,7 @@ describe('PEDIT and MATCHPROP on the public corpus', () => {
         const first = open(bytes);
         if (!first) return;
         const { model, ids, tol } = first;
+        const groups = groupMembers(model);
         const b = new ChangeSetBuilder(model);
         const made: EntityId[] = [];
         ids.forEach((id, i) => {
@@ -199,6 +219,16 @@ describe('PEDIT and MATCHPROP on the public corpus', () => {
         if (made.length > 0) {
           model.apply(b.build());
           edited += made.length;
+          // Each conversion is one object for one: a group keeps as many members (M10-12).
+          const after = groupMembers(model);
+          const shrunk = [...groups].filter(([h, m]) => after.get(h)?.length !== m.length);
+          expect(
+            shrunk.map(([h]) => h),
+            `${f.path} groups`,
+          ).toEqual([]);
+          for (const m of after.values()) {
+            grouped += made.filter((id) => m.includes(model.entity(id)!.handle)).length;
+          }
           expect(wrongAfterSave(bytes, model, made).slice(0, 10), f.path).toEqual([]);
         }
 
@@ -234,5 +264,6 @@ describe('PEDIT and MATCHPROP on the public corpus', () => {
     expect(heights).toBeGreaterThan(5);
     expect(matched).toBeGreaterThan(1000);
     expect(matchedViewports).toBeGreaterThan(10);
+    expect(grouped).toBeGreaterThan(0);
   });
 });
