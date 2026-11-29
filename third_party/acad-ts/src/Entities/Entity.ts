@@ -181,8 +181,13 @@ export abstract class Entity extends CadObject implements IEntity {
 	assignDocument(doc: CadDocument): void {
 		super.assignDocument(doc);
 
-		this._layer = this.updateTableEntry(this.layer, layer => this._layer = layer, doc.layers);
-		this._lineType = this.updateTableEntry(this.lineType, lineType => this._lineType = lineType, doc.lineTypes);
+		// An entity with no layer or linetype yet takes the document's "0" and ByLayer. Asking the
+		// getters made a new Layer and LineType for each, which the tables then found by name
+		// (M10-01 part 4b); a document without the entry still gets the getter's new one.
+		const layer = this._layer ?? doc.layers?.tryGetValue(Layer.defaultName) ?? this.layer;
+		this._layer = this.updateTableEntry(layer, layer => this._layer = layer, doc.layers);
+		const lineType = this._lineType ?? doc.lineTypes?.tryGetValue(LineType.byLayerName) ?? this.lineType;
+		this._lineType = this.updateTableEntry(lineType, lineType => this._lineType = lineType, doc.lineTypes);
 		this._bookColor = this.updateCollectionEntry(this._bookColor, color => this._bookColor = color, doc.colors);
 		this._material = this.updateCollectionEntry(this._material, material => this._material = material, doc.materials);
 	}

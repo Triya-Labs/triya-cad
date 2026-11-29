@@ -22,9 +22,25 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
 
 	dxfClass: DxfClass | null = null;
 
-	eDataTemplate: Map<number, ExtendedDataRecord[]> = new Map();
+	// The extended data and reactors are made when a reader first adds to them: most objects have
+	// none, and each template made two maps and a set (M10-01 part 4b).
+	get eDataTemplate(): Map<number, ExtendedDataRecord[]> {
+		return this._eDataTemplate ??= new Map();
+	}
+	set eDataTemplate(value: Map<number, ExtendedDataRecord[]>) {
+		this._eDataTemplate = value;
+	}
 
-	eDataTemplateByAppName: Map<string, ExtendedDataRecord[]> = new Map();
+	private _eDataTemplate: Map<number, ExtendedDataRecord[]> | null = null;
+
+	get eDataTemplateByAppName(): Map<string, ExtendedDataRecord[]> {
+		return this._eDataTemplateByAppName ??= new Map();
+	}
+	set eDataTemplateByAppName(value: Map<string, ExtendedDataRecord[]>) {
+		this._eDataTemplateByAppName = value;
+	}
+
+	private _eDataTemplateByAppName: Map<string, ExtendedDataRecord[]> | null = null;
 
 	hasBeenBuilt: boolean = false;
 
@@ -32,7 +48,14 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
 
 	ownerHandle: number | null = null;
 
-	reactorsHandles: Set<number> = new Set();
+	get reactorsHandles(): Set<number> {
+		return this._reactorsHandles ??= new Set();
+	}
+	set reactorsHandles(value: Set<number>) {
+		this._reactorsHandles = value;
+	}
+
+	private _reactorsHandles: Set<number> | null = null;
 
 	xDictHandle: number | null = null;
 
@@ -72,7 +95,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
 			this.cadObject.xDictionary = cadDictionary;
 		}
 
-		for (const handle of this.reactorsHandles) {
+		if (this._reactorsHandles) for (const handle of this._reactorsHandles) {
 			const reactor = builder.tryGetCadObject<CadObject>(handle);
 			if (reactor) {
 				this.cadObject.addReactor(reactor);
@@ -81,7 +104,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
 			}
 		}
 
-		for (const [key, value] of this.eDataTemplate) {
+		if (this._eDataTemplate) for (const [key, value] of this._eDataTemplate) {
 			const app = builder.tryGetCadObject<AppId>(key);
 			if (app) {
 				this.cadObject.extendedData.set(app, new ExtendedData(value));
@@ -90,7 +113,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
 			}
 		}
 
-		for (const [key, value] of this.eDataTemplateByAppName) {
+		if (this._eDataTemplateByAppName) for (const [key, value] of this._eDataTemplateByAppName) {
 			const app = builder.tryGetTableEntry<AppId>(key);
 			if (app) {
 				this.cadObject.extendedData.set(app, new ExtendedData(value));

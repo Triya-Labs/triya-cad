@@ -176,6 +176,9 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
     },
     { url, name: fileName(spec) },
   );
+  await page.waitForFunction(
+    () => performance.getEntriesByName('triya:io-worker-warmed').length > 0,
+  );
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expectShown(page, fileName(spec));
   const first = () =>
