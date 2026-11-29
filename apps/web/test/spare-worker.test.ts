@@ -22,6 +22,22 @@ describe('SpareWorker', () => {
     expect(create).toHaveBeenCalledTimes(3);
   });
 
+  it('warms a spare it starts ahead, not one started for the job about to take it (M10-01 part 4b)', () => {
+    let made = 0;
+    const warm = vi.fn();
+    const spare = new SpareWorker(() => worker(++made), warm);
+    spare.start();
+    spare.start();
+    expect(warm.mock.calls.map(([w]) => (w as { n: number }).n)).toEqual([1]);
+    expect(spare.take().n).toBe(1);
+    // The open's own start: its job takes it at once.
+    spare.start(false);
+    expect(spare.take().n).toBe(2);
+    // None waiting: a new one, for the job, not warmed.
+    expect(spare.take().n).toBe(3);
+    expect(warm).toHaveBeenCalledTimes(1);
+  });
+
   it('ends a spare nobody took', () => {
     const w = worker(1);
     const spare = new SpareWorker(() => w);

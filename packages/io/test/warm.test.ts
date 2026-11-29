@@ -1,0 +1,81 @@
+// M10-01 part 4b (DEC-105): the I/O worker waiting for the next drawing reads and maps a small
+// drawing of its own, so the drawing it is started for meets a reader the engine has optimised.
+// Here a MessageChannel stands in for the Worker, as in worker-rpc.test.ts.
+import * as Comlink from 'comlink';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createIoApi,
+  KeptDrawing,
+  readCadDocument,
+  summarizeDocument,
+  type IoWorker,
+} from '../src/index';
+import { openKeptInWorker, warmInWorker } from '../src/worker/client';
+import { WARM_ROUNDS, warmUp, warmUpDrawing } from '../src/worker/warm';
+
+// io compiles without DOM or Node types; Node provides MessageChannel at runtime.
+interface Port extends Comlink.Endpoint {
+  close(): void;
+}
+declare const MessageChannel: new () => { port1: Port; port2: Port };
+
+function fakeWorker(api: object): IoWorker & { terminate: ReturnType<typeof vi.fn> } {
+  const { port1, port2 } = new MessageChannel();
+  Comlink.expose(api, port1);
+  const terminate = vi.fn(() => {
+    port1.close();
+    port2.close();
+  });
+  return Object.assign(port2, { terminate });
+}
+
+describe('the I/O worker warm-up', () => {
+  it('reads and maps a drawing of the kinds of entity drafted drawings are made of', () => {
+    const bytes = warmUpDrawing();
+    const doc = readCadDocument(bytes, 'dxf');
+    const kinds = summarizeDocument(doc, 'dxf').modelSpaceEntities;
+    expect(Object.keys(kinds).sort()).toEqual(
+      [
+        'ARC',
+        'CIRCLE',
+        'DIMENSION',
+        'ELLIPSE',
+        'HATCH',
+        'INSERT',
+        'LINE',
+        'LWPOLYLINE',
+        'MTEXT',
+        'POINT',
+        'TEXT',
+      ].sort(),
+    );
+    expect(Object.values(kinds).reduce((a, b) => a + b, 0)).toBe(1200);
+    // As an open maps it: the parts for the render worker, then the extents.
+    const kept = new KeptDrawing(bytes, 'dxf');
+    const parts: unknown[] = [];
+    const mapped = kept.mapFirst(kept.read(), (p) => parts.push(p));
+    expect(mapped.modelSpace).toBeDefined();
+    expect(parts.length).toBeGreaterThan(1);
+    expect(kept.measure()[mapped.modelSpace!]).toBeDefined();
+  });
+
+  it('runs its rounds a step at a time, and stops at the first step after it is told to', async () => {
+    expect(await warmUp(() => false)).toBe(WARM_ROUNDS);
+    expect(await warmUp(() => true)).toBe(0);
+    let steps = 0;
+    // Asked before the drawing is made, then before each read and each mapping.
+    expect(await warmUp(() => ++steps > 4)).toBe(1);
+  });
+
+  it('ends when the worker is given its job, which it then does', async () => {
+    const w = fakeWorker(createIoApi());
+    const warming = warmInWorker(w);
+    const bytes = warmUpDrawing();
+    const { opened, drawing } = await openKeptInWorker(bytes, { createWorker: () => w });
+    expect(await warming).toBeLessThan(WARM_ROUNDS);
+    expect(opened.summary.modelSpaceEntities['LINE']).toBe(400);
+    // A worker already given a job does not warm up again.
+    expect(await warmInWorker(w)).toBe(0);
+    drawing.close();
+  });
+});

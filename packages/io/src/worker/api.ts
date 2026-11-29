@@ -11,6 +11,7 @@ import * as Comlink from 'comlink';
 import { KeptDrawing } from '../export/kept';
 import { saveSession } from '../export/save';
 import { writeBlockDrawing } from '../export/write-block';
+import { warmUp } from './warm';
 import type { OpenedDocument } from '../map/document';
 import {
   detectFormat,
@@ -58,13 +59,28 @@ export function createIoApi() {
   let kept: KeptDrawing | undefined;
   /** The read of the next save's base, waiting for the worker to be idle. */
   let preparing: unknown;
+  /** Whether the worker has been given a job, which ends its warm-up (`warm`). */
+  let working = false;
+  const work = () => {
+    working = true;
+  };
   return {
+    /**
+     * Runs an open's code on a small drawing made here, a step at a time, so the drawing the
+     * worker is started for meets an optimised reader (M10-01 part 4b, DEC-105). Ends at the
+     * first step after any other call; resolves with the rounds done (`warmUp`).
+     */
+    warm(): Promise<number> {
+      return working ? Promise.resolve(0) : warmUp(() => working);
+    },
+
     /** Parses a DWG or DXF and summarises it. Throws the reader's error on an unreadable file. */
     async read(
       bytes: Uint8Array,
       format?: CadFormat,
       onProgress?: ProgressCallback,
     ): Promise<ReadSummary> {
+      work();
       // Progress goes back over the port; awaiting it keeps the stages in order.
       await onProgress?.({ stage: 'parse', fraction: 0 });
       const f = format ?? detectFormat(bytes);
@@ -87,6 +103,7 @@ export function createIoApi() {
       /** Answer without the extents, which `openedExtents` gives next (M10-01 part 2c). */
       measureLater = false,
     ): Promise<OpenResult> {
+      work();
       await onProgress?.({ stage: 'parse', fraction: 0 });
       // What it read stays for the drawing's first save, if the app keeps this worker.
       kept = new KeptDrawing(bytes, format);
@@ -110,6 +127,7 @@ export function createIoApi() {
      * measured on the model its first save writes onto.
      */
     openedExtents(): OpenResult['extents'] {
+      work();
       if (!kept) throw new Error('This worker has opened no drawing.');
       return kept.measure();
     },
@@ -123,6 +141,7 @@ export function createIoApi() {
       changes: readonly ChangeSet[],
       onProgress?: ProgressCallback,
     ): Promise<Uint8Array> {
+      work();
       if (!kept) throw new Error('This worker has opened no drawing.');
       await onProgress?.({ stage: 'write', fraction: 0 });
       clearTimeout(preparing);
@@ -148,6 +167,7 @@ export function createIoApi() {
       format?: CadFormat,
       onProgress?: ProgressCallback,
     ): Promise<Uint8Array> {
+      work();
       await onProgress?.({ stage: 'write', fraction: 0 });
       const out = saveSession(bytes, changes, format);
       await onProgress?.({ stage: 'done', fraction: 1 });
@@ -163,6 +183,7 @@ export function createIoApi() {
       header: Readonly<Record<string, HeaderValue>>,
       layout?: LayoutTemplate,
     ): Promise<Uint8Array> {
+      work();
       const out = writeBlockDrawing(content, header, layout);
       return Comlink.transfer(out, [out.buffer]);
     },

@@ -1,7 +1,12 @@
 // Opening a drawing (M1-22): the bytes go to a fresh I/O worker, which parses and maps them;
 // only the client is imported here, so acad-ts never loads on the main thread.
 import IoWorker from '@triya/io/worker?worker';
-import { openInWorker, openKeptInWorker, type OpenedInWorker } from '@triya/io/client';
+import {
+  openInWorker,
+  openKeptInWorker,
+  warmInWorker,
+  type OpenedInWorker,
+} from '@triya/io/client';
 import type { OpenResult, RenderPort } from '@triya/io';
 import { SpareWorker } from './spare-worker';
 
@@ -17,11 +22,20 @@ export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> 
  */
 const openedInWorkers = new WeakMap<Uint8Array, OpenedInWorker>();
 
+/** The performance mark made each time the waiting I/O worker has warmed (the perf bench waits for it). */
+export const IO_WARMED = 'triya:io-worker-warmed';
+
 /**
  * The I/O worker of the next drawing to open (M10-01 part 2c): started with the open, it loads
  * its code (the DXF and DWG readers) while the file is read, as the engine and render workers do.
+ * Started ahead of the open (once the page has settled, and again after each open), it reads and
+ * maps a small drawing of its own while it waits, so the open meets a reader the JavaScript
+ * engine has already optimised (M10-01 part 4b, DEC-105).
  */
-export const nextIoWorker = new SpareWorker(() => new IoWorker());
+export const nextIoWorker = new SpareWorker(
+  () => new IoWorker(),
+  (w) => void warmInWorker(w).then(() => performance.mark(IO_WARMED)),
+);
 
 /**
  * Opens the drawing `bytes` hold as `openDrawing` does, keeping its I/O worker for saves of the

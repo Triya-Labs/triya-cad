@@ -14,8 +14,12 @@ import {
   BlockVisibilityState,
   BlockReferenceObjectContextData,
   BookColor,
+  AppId,
   CadDictionary,
   CadDocument,
+  CadEntityTemplate,
+  Circle,
+  CadHeader,
   CellContent,
   CadValueType,
   Field,
@@ -45,6 +49,8 @@ import {
   DimensionStyle,
   DxfClass,
   DxfClassCollection,
+  DxfMap,
+  ExtendedData,
   ExtendedDataDisplacement,
   ExtendedDataHandle,
   ExtendedDataInteger16,
@@ -3161,5 +3167,211 @@ describe('acad-ts local patches', () => {
       numbers.readNext();
       expect(Object.is(numbers.value, parseFloat(d)), d).toBe(true);
     }
+  });
+  it('0194 a DXF read makes no string of a decimal of 16 to 19 digits, nor again of a short line', () => {
+    // A double written with all the digits it needs (16 or 17, as acad-ts, ezdxf and AutoCAD
+    // write most coordinates) was decoded to a string for parseFloat: 118,677 of bench-ga's
+    // lines. And every short line, the subclass markers and layer names each entity repeats,
+    // was a new view of the file and a new string (M10-01 part 4b).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    for (let i = 0; i < 200; i++) {
+      doc.entities!.add(new Line(new XYZ(i / 7, i / 13, 0), new XYZ(i / 3, 1 / (i + 3), 0)));
+    }
+    const bytes = writeCadDocument(doc, { format: 'dxf' });
+    const parsed = vi.spyOn(globalThis, 'parseFloat');
+    const made = vi.spyOn(String, 'fromCharCode');
+    let strings = 0;
+    try {
+      const all = new DxfTextReader(bytes);
+      do {
+        all.readNext();
+        if (typeof all.value === 'string') strings++;
+      } while (all.valueAsString !== 'EOF');
+      expect(parsed.mock.calls.length).toBeLessThan(10);
+      // Each entity's LINE, AcDbEntity, AcDbLine and layer 0 among them, once each.
+      expect(made.mock.calls.length).toBeLessThan(strings / 2);
+    } finally {
+      parsed.mockRestore();
+      made.mockRestore();
+    }
+    const lines = [...readCadDocument(bytes, 'dxf').entities!].filter((e) => e instanceof Line);
+    expect(lines.map((l) => [l.startPoint.x, l.startPoint.y, l.endPoint.x, l.endPoint.y])).toEqual(
+      Array.from({ length: 200 }, (_, i) => [i / 7, i / 13, i / 3, 1 / (i + 3)]),
+    );
+
+    // Each reads as parseFloat reads it: 16 to 19 significant digits, leading zeros, signs,
+    // -0, up to 22 decimals and past them, halfway cases and their neighbours, 2^53 and more.
+    let seed = 11;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const digits = (n: number) =>
+      Array.from({ length: n }, () => Math.floor(random() * 10)).join('');
+    const neighbour = (x: number, up: boolean) => {
+      const f = new Float64Array([x]);
+      const u = new BigUint64Array(f.buffer);
+      u[0] = up ? u[0]! + 1n : u[0]! - 1n;
+      return f[0]!;
+    };
+    const decimals = [
+      '9007199254740993',
+      '9007199254740992.5',
+      '-0.0000000000000000',
+      '0.30000000000000004',
+      '0.1000000000000000055511151231257827',
+      '1.00000000000000011102230246251565404236316680908203125',
+      '123456789012345678901',
+      '0.00000000000000000000012345678901234567',
+      '2.2250738585072014',
+      '4.9406564584124654',
+      ...Array.from({ length: 4000 }, () => {
+        const d = digits(16 + Math.floor(random() * 4));
+        const p = Math.floor(random() * (d.length + 1));
+        return `${random() < 0.5 ? '-' : ''}${d.slice(0, p)}.${d.slice(p)}`;
+      }),
+      ...Array.from({ length: 4000 }, () => {
+        const x = random() * 10 ** Math.floor(random() * 10 - 3);
+        return ((x + neighbour(x, random() < 0.5)) / 2).toPrecision(16 + Math.floor(random() * 4));
+      }),
+      ...Array.from(
+        { length: 2000 },
+        () => `0.${'0'.repeat(Math.floor(random() * 8))}${digits(16)}`,
+      ),
+      ...Array.from({ length: 2000 }, () =>
+        String((random() - 0.5) * 10 ** Math.floor(random() * 15)),
+      ),
+    ];
+    const numbers = new DxfTextReader(
+      new TextEncoder().encode(decimals.map((d) => ` 10\r\n${d}\r\n`).join('')),
+    );
+    for (const d of decimals) {
+      numbers.readNext();
+      expect(Object.is(numbers.value, parseFloat(d)), d).toBe(true);
+      expect(numbers.valueRaw, d).toBe(d);
+    }
+    // A short line read again is the same text, ASCII or in the code page (ANSI_1252 here).
+    const text = [
+      'AcDbEntity',
+      'AcDbLine',
+      'AcDbEntity',
+      'Caf\u00e9',
+      'Caf\u00e9',
+      'x'.repeat(60),
+      'AcDbLine',
+    ];
+    const words = new DxfTextReader(
+      Uint8Array.from(text.map((t) => `  1\n${t}\n`).join(''), (c) => c.charCodeAt(0)),
+    );
+    for (const t of text) {
+      words.readNext();
+      expect(words.value).toBe(t);
+    }
+  });
+
+  it('0195 a DXF read makes no copy of the header variables, and no maps for an entity it does not fill', () => {
+    // Each header variable a DXF read set looked itself up in a new copy of all of them (about
+    // 300); each entity read got its own copy of its type's DXF map, and each template two maps
+    // and a set for extended data and reactors it rarely has (M10-01 part 4b).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    for (let i = 0; i < 50; i++) doc.entities!.add(new Line(new XYZ(i, 0, 0), new XYZ(i, 1, 0)));
+    const xdata = new Line();
+    doc.entities!.add(xdata);
+    const app = new AppId('TRIYA_TEST');
+    doc.appIds!.add(app);
+    xdata.extendedData.add(app, new ExtendedData([new ExtendedDataString('kept')]));
+    const bytes = writeCadDocument(doc, { format: 'dxf' });
+
+    const copies = vi.spyOn(CadHeader, 'getHeaderMap');
+    const maps = vi.spyOn(DxfMap, 'create');
+    let read: CadDocument;
+    try {
+      read = readCadDocument(bytes, 'dxf');
+      expect(copies.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(maps.mock.calls.filter(([t]) => t === Line || t === 'Line')).toHaveLength(0);
+    } finally {
+      copies.mockRestore();
+      maps.mockRestore();
+    }
+    const template = new CadEntityTemplate(new Line());
+    expect(Object.values(template).filter((v) => v instanceof Map || v instanceof Set)).toEqual([]);
+    expect(template.eDataTemplate.size).toBe(0);
+    expect(template.reactorsHandles.size).toBe(0);
+
+    // What it read is as before: the header, the lines, the extended data.
+    expect(read.header!.handleSeed).toBe(doc.header!.handleSeed);
+    const lines = [...read.entities!].filter((e) => e instanceof Line);
+    expect(lines.map((l) => l.startPoint.x)).toEqual([
+      ...Array.from({ length: 50 }, (_, i) => i),
+      0,
+    ]);
+    const kept = lines.at(-1)!;
+    const records = [...kept.extendedData.entries()].map(([a, e]) => [a.name, e.records.length]);
+    expect(records).toEqual([['TRIYA_TEST', 1]]);
+    // A copy is still a copy: changing it leaves the next one as it was.
+    CadHeader.getHeaderMap().clear();
+    expect(CadHeader.getHeaderMap().size).toBeGreaterThan(200);
+    expect(DxfMap.shared(Line)).toBe(DxfMap.shared('Line'));
+    expect(DxfMap.create(Line)).not.toBe(DxfMap.shared(Line));
+  });
+
+  it('0195 a vector a DXF read fills is set by x, y and z, not its index accessors', () => {
+    // vector[index] = value went through XYZ's [0], [1] and [2] accessors, which an engine
+    // reaches as slow numbered properties, three times for each point (M10-01 part 4b).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    doc.entities!.add(new Line(new XYZ(1, 2, 3), new XYZ(4, 5, 6)));
+    doc.entities!.add(new Circle(new XYZ(7, 8, 9), 2));
+    const bytes = writeCadDocument(doc, { format: 'dxf' });
+    const proto = XYZ.prototype as unknown as Record<number, number>;
+    const accessors = [0, 1, 2].map((i) => Object.getOwnPropertyDescriptor(XYZ.prototype, i)!);
+    let indexed = 0;
+    for (const [i, a] of accessors.entries()) {
+      Object.defineProperty(XYZ.prototype, i, {
+        ...a,
+        set(this: XYZ, v: number) {
+          indexed++;
+          a.set!.call(this, v);
+        },
+      });
+    }
+    let read: CadDocument;
+    try {
+      read = readCadDocument(bytes, 'dxf');
+    } finally {
+      for (const [i, a] of accessors.entries()) Object.defineProperty(XYZ.prototype, i, a);
+    }
+    expect(indexed).toBe(0);
+    expect(proto[0]).toBeUndefined();
+    const [line, circle] = [...read.entities!] as [Line, Circle];
+    expect([line.startPoint, line.endPoint, circle.center]).toEqual([
+      new XYZ(1, 2, 3),
+      new XYZ(4, 5, 6),
+      new XYZ(7, 8, 9),
+    ]);
+  });
+
+  it('0196 an entity the document takes with no layer or linetype makes neither', () => {
+    // The document gave such an entity "0" and ByLayer through the getters, which made a new
+    // Layer and LineType each, for the table to find its own by name: a DXF read adds most
+    // entities to their block before their layer is set (M10-01 part 4b).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    const layers = vi.spyOn(Layer, 'default', 'get');
+    const lineTypes = vi.spyOn(LineType, 'byLayer', 'get');
+    const line = new Line();
+    try {
+      doc.entities!.add(line);
+      expect(layers).not.toHaveBeenCalled();
+      expect(lineTypes).not.toHaveBeenCalled();
+    } finally {
+      layers.mockRestore();
+      lineTypes.mockRestore();
+    }
+    expect(line.layer).toBe(doc.layers!.tryGetValue('0'));
+    expect(line.lineType).toBe(doc.lineTypes!.tryGetValue('ByLayer'));
+    expect([...doc.layers!.getReferences('0')]).toContain(line);
+    // A document without them still gets them, from the getters, as before.
+    const bare = new CadDocument(ACadVersion.AC1032);
+    bare.layers!.remove('0');
+    const other = new Line();
+    bare.entities!.add(other);
+    expect(other.layer.name).toBe('0');
+    expect(bare.layers!.tryGetValue('0')).toBe(other.layer);
   });
 });

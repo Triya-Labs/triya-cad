@@ -77,13 +77,29 @@ export abstract class DxfPropertyBase {
 
 		const currentValue = this.getPropertyValue(obj);
 
+		// A number with no special kind: what the checks below come to for it, first, as most of
+		// a file's values are (M10-01 part 4b).
+		if (typeof currentValue === 'number' && this._valueKind === undefined) {
+			this.setPropertyValue(obj, toNumber(value));
+			return;
+		}
+
 		if (isVector(currentValue)) {
 			const index = Math.max(0, Math.floor(code / 10) % 10 - 1);
 			// A copy: a default vector may be shared (every Block starts with XYZ_Zero).
 			const vector = currentValue instanceof XYZ
 				? new XYZ(currentValue.x, currentValue.y, currentValue.z)
 				: new XY(currentValue.x, currentValue.y);
-			vector[index] = toNumber(value);
+			// x, y and z by name: the [0], [1] and [2] accessors are slow to reach by index.
+			if (index === 0) {
+				vector.x = toNumber(value);
+			} else if (index === 1) {
+				vector.y = toNumber(value);
+			} else if (index === 2 && vector instanceof XYZ) {
+				vector.z = toNumber(value);
+			} else {
+				vector[index] = toNumber(value);
+			}
 			this.setPropertyValue(obj, vector);
 			return;
 		}

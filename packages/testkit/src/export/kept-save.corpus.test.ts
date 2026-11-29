@@ -53,6 +53,21 @@ async function edits(init: DocumentInit): Promise<ChangeSet[]> {
   return log;
 }
 
+/**
+ * Where two saves first differ, with the text around it there in each, or undefined when they are
+ * the same. `toEqual` compares a byte array a byte at a time through its generic equality: 8 s
+ * for the 2.5 MB save of each acadsharp sample DXF locally, over the 30 s timeout on a slow CI
+ * runner (#711).
+ */
+function firstDifference(a: Uint8Array, b: Uint8Array): string | undefined {
+  if (Buffer.compare(a, b) === 0) return undefined;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const near = (x: Uint8Array) =>
+    JSON.stringify(new TextDecoder('latin1').decode(x.subarray(Math.max(0, i - 80), i + 80)));
+  return `byte ${i} of ${a.length} and ${b.length}: ${near(a)} and ${near(b)}`;
+}
+
 /** The document the parts posted to a render worker make. */
 function joinParts(parts: readonly DocumentPart[]): DocumentInit {
   let init = {} as DocumentInit;
@@ -92,10 +107,14 @@ describe('Save onto the document the open read (M10-01 part 2, DEC-098)', () => 
       const log = await edits(opened.init);
       // A save after the first writes onto a read made ahead (`prepare`), which is the read
       // `saveSession` makes; save.test.ts saves twice in a kept worker.
+      const saved = withPinnedClock(() => kept.save(log));
       expect(
-        withPinnedClock(() => kept.save(log)),
+        firstDifference(
+          saved,
+          withPinnedClock(() => saveSession(bytes, log)),
+        ),
         f.path,
-      ).toEqual(withPinnedClock(() => saveSession(bytes, log)));
+      ).toBe(undefined);
       compared++;
     },
     () => expect(compared).toBe(readable.length),

@@ -1,0 +1,191 @@
+diff --git a/src/DxfMap.ts b/src/DxfMap.ts
+index 1fc5b6e..1000471 100644
+--- a/src/DxfMap.ts
++++ b/src/DxfMap.ts
+@@ -61,6 +61,12 @@ export class DxfMap extends DxfMapBase {
+ 		return DxfMap._clone(map, name);
+ 	}
+ 
++	/** The map of a type, made once and shared: callers must not change it (create gives a copy). */
++	public static shared(type: Function | string): DxfMap {
++		const typeName = typeof type === 'string' ? type : type.name;
++		return DxfMap._cache.get(typeName) ?? (DxfMap.create(typeName), DxfMap._cache.get(typeName)!);
++	}
++
+ 	public static clearCache(): void {
+ 		DxfMap._cache.clear();
+ 	}
+diff --git a/src/DxfPropertyBase.ts b/src/DxfPropertyBase.ts
+index 8f512b2..d8d076f 100644
+--- a/src/DxfPropertyBase.ts
++++ b/src/DxfPropertyBase.ts
+@@ -77,13 +77,29 @@ export abstract class DxfPropertyBase {
+ 
+ 		const currentValue = this.getPropertyValue(obj);
+ 
++		// A number with no special kind: what the checks below come to for it, first, as most of
++		// a file's values are (M10-01 part 4b).
++		if (typeof currentValue === 'number' && this._valueKind === undefined) {
++			this.setPropertyValue(obj, toNumber(value));
++			return;
++		}
++
+ 		if (isVector(currentValue)) {
+ 			const index = Math.max(0, Math.floor(code / 10) % 10 - 1);
+ 			// A copy: a default vector may be shared (every Block starts with XYZ_Zero).
+ 			const vector = currentValue instanceof XYZ
+ 				? new XYZ(currentValue.x, currentValue.y, currentValue.z)
+ 				: new XY(currentValue.x, currentValue.y);
+-			vector[index] = toNumber(value);
++			// x, y and z by name: the [0], [1] and [2] accessors are slow to reach by index.
++			if (index === 0) {
++				vector.x = toNumber(value);
++			} else if (index === 1) {
++				vector.y = toNumber(value);
++			} else if (index === 2 && vector instanceof XYZ) {
++				vector.z = toNumber(value);
++			} else {
++				vector[index] = toNumber(value);
++			}
+ 			this.setPropertyValue(obj, vector);
+ 			return;
+ 		}
+diff --git a/src/Header/CadHeader.ts b/src/Header/CadHeader.ts
+index 1a8ca4f..487d9d9 100644
+--- a/src/Header/CadHeader.ts
++++ b/src/Header/CadHeader.ts
+@@ -721,12 +721,12 @@ export class CadHeader {
+ 	dimensionMzf: number = 0;
+ 
+ 	public getValue(systemvar: string): unknown {
+-		return CadHeader.getHeaderMap().get(systemvar)?.getValue(this);
++		return CadHeader._variables().get(systemvar)?.getValue(this);
+ 	}
+ 
+ 	public getValues(systemvar: string): Map<number, unknown> {
+ 		const values = new Map<number, unknown>();
+-		const metadata = CadHeader.getHeaderMap().get(systemvar);
++		const metadata = CadHeader._variables().get(systemvar);
+ 		if (!metadata) {
+ 			return values;
+ 		}
+@@ -742,6 +742,14 @@ export class CadHeader {
+ 	}
+ 
+ 	static getHeaderMap(): Map<string, CadSystemVariable> {
++		return new Map(CadHeader._variables());
++	}
++
++	/**
++	 * The variables by name, made once. getHeaderMap gives callers a copy; looking one variable up
++	 * needs none (a DXF read set each header variable through a copy of all of them).
++	 */
++	private static _variables(): Map<string, CadSystemVariable> {
+ 		if (!CadHeader._headerMapCache) {
+ 			CadHeader._headerMapCache = new Map<string, CadSystemVariable>();
+ 			for (const metadata of getSystemVariableMetadataMap(CadHeader).values()) {
+@@ -749,11 +757,11 @@ export class CadHeader {
+ 			}
+ 		}
+ 
+-		return new Map(CadHeader._headerMapCache);
++		return CadHeader._headerMapCache;
+ 	}
+ 
+ 	setValue(variable: string | number, parameters: unknown[] | unknown): void {
+-		const property = CadHeader.getHeaderMap().get(String(variable));
++		const property = CadHeader._variables().get(String(variable));
+ 		if (!property) {
+ 			return;
+ 		}
+diff --git a/src/IO/DXF/DxfStreamReader/DxfSectionReaderBase.ts b/src/IO/DXF/DxfStreamReader/DxfSectionReaderBase.ts
+index 8d6a3b2..b57c4bd 100644
+--- a/src/IO/DXF/DxfStreamReader/DxfSectionReaderBase.ts
++++ b/src/IO/DXF/DxfStreamReader/DxfSectionReaderBase.ts
+@@ -458,7 +458,10 @@ export abstract class DxfSectionReaderBase {
+   protected readEntityCodes(template: CadEntityTemplate, readEntity: ReadEntityDelegate, entityType: Function): CadEntityTemplate {
+     this._reader.readNext();
+ 
+-    const map = DxfMap.create(typeof entityType === 'string' ? entityType : entityType.name);
++    // A dimension's reader adds the subclasses of its kind to the map, so it gets a copy; every
++    // other reader only looks codes up, and a copy for each entity was two maps (M10-01 part 4b).
++    const typeName = typeof entityType === 'string' ? entityType : entityType.name;
++    const map = template instanceof CadDimensionTemplate ? DxfMap.create(typeName) : DxfMap.shared(typeName);
+ 
+     while (this._reader.dxfCode !== DxfCode.Start) {
+       if (!readEntity(template, map)) {
+diff --git a/src/IO/Templates/CadTemplate.ts b/src/IO/Templates/CadTemplate.ts
+index d7e4a0f..269faee 100644
+--- a/src/IO/Templates/CadTemplate.ts
++++ b/src/IO/Templates/CadTemplate.ts
+@@ -22,9 +22,25 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
+ 
+ 	dxfClass: DxfClass | null = null;
+ 
+-	eDataTemplate: Map<number, ExtendedDataRecord[]> = new Map();
++	// The extended data and reactors are made when a reader first adds to them: most objects have
++	// none, and each template made two maps and a set (M10-01 part 4b).
++	get eDataTemplate(): Map<number, ExtendedDataRecord[]> {
++		return this._eDataTemplate ??= new Map();
++	}
++	set eDataTemplate(value: Map<number, ExtendedDataRecord[]>) {
++		this._eDataTemplate = value;
++	}
++
++	private _eDataTemplate: Map<number, ExtendedDataRecord[]> | null = null;
+ 
+-	eDataTemplateByAppName: Map<string, ExtendedDataRecord[]> = new Map();
++	get eDataTemplateByAppName(): Map<string, ExtendedDataRecord[]> {
++		return this._eDataTemplateByAppName ??= new Map();
++	}
++	set eDataTemplateByAppName(value: Map<string, ExtendedDataRecord[]>) {
++		this._eDataTemplateByAppName = value;
++	}
++
++	private _eDataTemplateByAppName: Map<string, ExtendedDataRecord[]> | null = null;
+ 
+ 	hasBeenBuilt: boolean = false;
+ 
+@@ -32,7 +48,14 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
+ 
+ 	ownerHandle: number | null = null;
+ 
+-	reactorsHandles: Set<number> = new Set();
++	get reactorsHandles(): Set<number> {
++		return this._reactorsHandles ??= new Set();
++	}
++	set reactorsHandles(value: Set<number>) {
++		this._reactorsHandles = value;
++	}
++
++	private _reactorsHandles: Set<number> | null = null;
+ 
+ 	xDictHandle: number | null = null;
+ 
+@@ -72,7 +95,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
+ 			this.cadObject.xDictionary = cadDictionary;
+ 		}
+ 
+-		for (const handle of this.reactorsHandles) {
++		if (this._reactorsHandles) for (const handle of this._reactorsHandles) {
+ 			const reactor = builder.tryGetCadObject<CadObject>(handle);
+ 			if (reactor) {
+ 				this.cadObject.addReactor(reactor);
+@@ -81,7 +104,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
+ 			}
+ 		}
+ 
+-		for (const [key, value] of this.eDataTemplate) {
++		if (this._eDataTemplate) for (const [key, value] of this._eDataTemplate) {
+ 			const app = builder.tryGetCadObject<AppId>(key);
+ 			if (app) {
+ 				this.cadObject.extendedData.set(app, new ExtendedData(value));
+@@ -90,7 +113,7 @@ export abstract class CadTemplate<T extends CadObject = CadObject> implements IC
+ 			}
+ 		}
+ 
+-		for (const [key, value] of this.eDataTemplateByAppName) {
++		if (this._eDataTemplateByAppName) for (const [key, value] of this._eDataTemplateByAppName) {
+ 			const app = builder.tryGetTableEntry<AppId>(key);
+ 			if (app) {
+ 				this.cadObject.extendedData.set(app, new ExtendedData(value));

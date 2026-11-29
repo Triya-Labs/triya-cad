@@ -437,7 +437,8 @@ if (SERVICE_WORKER) {
 }
 // The I/O worker of the first drawing opened waits from the moment the page settles (M10-01
 // part 4): its code, the DXF and DWG readers, took 0.1 s to load once a file was picked, ahead
-// of reading it. A drawing opened later starts the next one with its open (`nextIoWorker`).
+// of reading it, and it reads and maps a small drawing of its own while it waits, so the open
+// meets an optimised reader (part 4b, DEC-105); each open starts the next one once it settles.
 // The production build only: the dev server would serve the worker's hundreds of modules on
 // every page load, a drawing opened or not.
 if (import.meta.env.PROD) whenSettled(window, () => nextIoWorker.start());
@@ -2302,7 +2303,7 @@ async function open(
   // first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b), and the
   // I/O worker (part 2c).
   nextEngineWorker.start();
-  nextIoWorker.start();
+  nextIoWorker.start(false);
   const render = preloadedRenderers.start(fonts.sources());
   let bytes: Uint8Array | undefined;
   try {
@@ -2333,6 +2334,14 @@ async function open(
     if (handle) void recent.add(handle as RecentHandle);
     void deviceFonts.need(trueTypeFontsOf(opened.init));
     void resolveKept();
+    // The next drawing's I/O worker waits warmed, as the first one did (M10-01 part 4b): started
+    // once a canvas has drawn and the page is idle, its warm-up takes no core from this open.
+    if (import.meta.env.PROD)
+      document.addEventListener(
+        'framedrawn',
+        () => whenSettled(window, () => nextIoWorker.start()),
+        { capture: true, once: true },
+      );
     return id;
   } catch (e) {
     nextEngineWorker.discard();

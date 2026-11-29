@@ -1,8 +1,96 @@
 import { DxfStreamReaderBase } from './DxfStreamReaderBase.js';
 import { DxfCode } from '../../../DxfCode.js';
 
-/** 10^0 to 10^15, each an exact double. */
-const POWERS_OF_TEN = [1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+/** 10^0 to 10^22, each an exact double. */
+const POWERS_OF_TEN = [
+  1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+  1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+];
+
+/** Veltkamp's splitter for binary64: 2^27 + 1. */
+const SPLITTER = 134217729;
+
+/** The bits of one double, to step to its neighbours. */
+const STEP_F64 = new Float64Array(1);
+const STEP_U32 = new Uint32Array(STEP_F64.buffer);
+/** Which of STEP_U32's words holds the low half of the double (0 on little-endian machines). */
+const STEP_LOW = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1 ? 0 : 1;
+
+/** The next double after a positive finite x, towards +Infinity (`up`) or zero. */
+function neighbour(x: number, up: boolean): number {
+  STEP_F64[0] = x;
+  const lo = STEP_LOW;
+  const hi = 1 - lo;
+  if (up) {
+    if (STEP_U32[lo] === 0xFFFFFFFF) {
+      STEP_U32[lo] = 0;
+      STEP_U32[hi]++;
+    } else {
+      STEP_U32[lo]++;
+    }
+  } else if (STEP_U32[lo] === 0) {
+    STEP_U32[lo] = 0xFFFFFFFF;
+    STEP_U32[hi]--;
+  } else {
+    STEP_U32[lo]--;
+  }
+  return STEP_F64[0];
+}
+
+/**
+ * The double nearest to (hi × 10^extra + lo) / 10^fraction, for hi below 10^15, extra 1 to 4
+ * digits lo, and fraction up to 22, or NaN when it is too close to halfway between two doubles to
+ * tell without exact arithmetic (the caller then asks parseFloat).
+ *
+ * A first guess from one division is within a few units in the last place. Its error is the
+ * remainder R = M − c × 10^f, which Dekker's exact products make exact enough: c × 10^f and
+ * hi × 10^extra are each held as two doubles that add up to the product, the large halves
+ * nearly cancel (Sterbenz: their difference is exact) and what is left is small. c is the
+ * answer once |R| is below half the gap to its neighbour on R's side, scaled by 10^f (a power of
+ * two times 10^f, exact).
+ */
+function nearestDecimal(hi: number, extra: number, lo: number, fraction: number): number {
+  const scale = POWERS_OF_TEN[extra];
+  const tens = POWERS_OF_TEN[fraction];
+  // M = hi × 10^extra + lo = mh + ml + lo, exactly.
+  const mh = hi * scale;
+  let t = SPLITTER * hi;
+  const hiH = t - (t - hi);
+  const hiL = hi - hiH;
+  t = SPLITTER * scale;
+  const scaleH = t - (t - scale);
+  const scaleL = scale - scaleH;
+  const ml = ((hiH * scaleH - mh) + hiH * scaleL + hiL * scaleH) + hiL * scaleL;
+  const small = ml + lo;
+  t = SPLITTER * tens;
+  const tensH = t - (t - tens);
+  const tensL = tens - tensH;
+
+  let c = (mh + small) / tens;
+  for (let step = 0; step < 4; step++) {
+    // c × 10^f = ph + pl, exactly.
+    const ph = c * tens;
+    t = SPLITTER * c;
+    const cH = t - (t - c);
+    const cL = c - cH;
+    const pl = ((cH * tensH - ph) + cH * tensL + cL * tensH) + cL * tensL;
+    const remainder = (mh - ph) + (small - pl);
+    const up = remainder > 0;
+    const next = neighbour(c, up);
+    const half = (up ? next - c : c - next) * 0.5 * tens;
+    const distance = Math.abs(remainder);
+    // The remainder is exact to well under 1e-6 (a few units in the last place of numbers below
+    // 2^16); half the gap is at least 1e-2 for 16 or more significant digits.
+    if (distance < half - 1e-6) {
+      return c;
+    }
+    if (distance <= half + 1e-6) {
+      return NaN;
+    }
+    c = next;
+  }
+  return NaN;
+}
 
 export class DxfTextReader extends DxfStreamReaderBase {
   protected get baseStream(): Uint8Array {
@@ -60,9 +148,57 @@ export class DxfTextReader extends DxfStreamReaderBase {
   protected override rawLine(): string {
     if (this._rawPending) {
       this._rawPending = false;
-      this._valueRaw = this.decodeString(this._data.subarray(this._lineStart, this._lineEnd));
+      this._valueRaw = this.lineString();
     }
     return this._valueRaw;
+  }
+
+  /**
+   * Short ASCII lines read lately, by a hash of their bytes: a file repeats its subclass markers,
+   * entity types and layer names on every entity, and each was a new view and string (M10-01
+   * part 4b).
+   */
+  private readonly _recent: (string | undefined)[] = new Array<string | undefined>(1024);
+
+  /** The last line read as decodeString decodes it. */
+  private lineString(): string {
+    const data = this._data;
+    const start = this._lineStart;
+    const end = this._lineEnd;
+    const length = end - start;
+    // Every code page but UTF-16 decodes ASCII as itself (decodeCadStringAs).
+    if (length > 0 && length <= 48 && this.decoderLabel() !== 'utf-16le') {
+      let hash = length;
+      let ascii = true;
+      for (let i = start; i < end; i++) {
+        const b = data[i];
+        if (b >= 0x80) {
+          ascii = false;
+          break;
+        }
+        hash = (Math.imul(hash, 31) + b) | 0;
+      }
+      if (ascii) {
+        const slot = hash & 1023;
+        const recent = this._recent[slot];
+        if (recent !== undefined && recent.length === length) {
+          let same = true;
+          for (let i = 0; i < length; i++) {
+            if (recent.charCodeAt(i) !== data[start + i]) {
+              same = false;
+              break;
+            }
+          }
+          if (same) {
+            return recent;
+          }
+        }
+        const line = String.fromCharCode.apply(null, data.subarray(start, end) as unknown as number[]);
+        this._recent[slot] = line;
+        return line;
+      }
+    }
+    return this.decodeString(data.subarray(start, end));
   }
 
   protected readStringLine(): string {
@@ -173,17 +309,31 @@ export class DxfTextReader extends DxfStreamReaderBase {
       sign = data[i] === 0x2D ? -1 : 1;
       i++;
     }
+    // The significant digits (from the first that is not 0): up to 15 in `mantissa`, exact, and
+    // the 16th to 19th in `rest` (`extra` of them).
     let mantissa = 0;
+    let rest = 0;
+    let extra = 0;
+    let significant = 0;
     let digits = 0;
     let fraction = 0;
     let point = false;
     for (; i < end; i++) {
       const b = data[i];
       if (b >= 0x30 && b <= 0x39) {
-        mantissa = mantissa * 10 + (b - 0x30);
         digits++;
         if (point) {
           fraction++;
+        }
+        if (significant === 0 && b === 0x30) {
+          continue;
+        }
+        significant++;
+        if (significant <= 15) {
+          mantissa = mantissa * 10 + (b - 0x30);
+        } else {
+          rest = rest * 10 + (b - 0x30);
+          extra++;
         }
       } else if (b === 0x2E && !point) {
         point = true;
@@ -191,15 +341,22 @@ export class DxfTextReader extends DxfStreamReaderBase {
         break;
       }
     }
-    // An exponent, Infinity, a no-break space or too many digits: as parseFloat reads it.
+    // An exponent, Infinity, a no-break space, more than 19 significant digits or 22 decimals:
+    // as parseFloat reads it.
     if (
       digits === 0 ||
-      digits > 15 ||
+      significant > 19 ||
+      fraction > 22 ||
       (i < end && (data[i] === 0x45 || data[i] === 0x65 || data[i] >= 0x80))
     ) {
       return parseFloat(this.rawLine());
     }
-    return (sign * mantissa) / POWERS_OF_TEN[fraction];
+    if (extra === 0) {
+      return (sign * mantissa) / POWERS_OF_TEN[fraction];
+    }
+    // 16 to 19 digits, as AutoCAD and acad-ts write a double that needs them (M10-01 part 4b).
+    const value = nearestDecimal(mantissa, extra, rest, fraction);
+    return Number.isNaN(value) ? parseFloat(this.rawLine()) : sign * value;
   }
 
   protected lineAsShort(): number {
