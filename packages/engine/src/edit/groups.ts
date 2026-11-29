@@ -154,6 +154,48 @@ function unlink(b: ChangeSetBuilder, model: DocumentModel, member: Handle, group
   b.updateEntity(e.id, { reactors: reactors.length > 0 ? reactors : undefined });
 }
 
+/** The groups listing `member`, as the builder has them now. */
+export function groupsHolding(b: ChangeSetBuilder, member: Handle): Group[] {
+  const out: Group[] = [];
+  for (const o of b.objects()) if (isGroup(o) && o.entities.includes(member)) out.push(o);
+  return out;
+}
+
+/**
+ * The objects `made` take the place of `old` in each of `before`, the groups that listed it
+ * before an edit replaced it (M10-12: PEDIT turning a line into a polyline, BREAK, TRIM,
+ * EXPLODE and the others `reshapeObject` serves). AutoCAD's help says nothing about group
+ * membership there; the common drafter expectation, which this encodes, is that a group keeps
+ * the objects it was made of: the replacement (or every piece of it) is listed where the
+ * original was, and lists the group in its reactors as GROUP links them. `old` stays first if
+ * the edit kept it (the first piece kept its handle). Call it after the edit, which may have
+ * erased `old` and so taken it out of the groups.
+ */
+export function keepGroupPlaces(
+  b: ChangeSetBuilder,
+  model: DocumentModel,
+  old: Handle,
+  before: readonly Group[],
+  made: readonly EntityId[],
+): void {
+  if (before.length === 0) return;
+  const handles = handlesOf(b, made);
+  // An object the edit left alone (EXPLODE refused it) keeps its place.
+  const id = model.ids.idOf(old);
+  if (id !== undefined && b.entity(id) && !handles.includes(old)) handles.unshift(old);
+  for (const g of before) {
+    const now = b.object(g.handle) as Group | undefined;
+    if (!now) continue;
+    const kept = new Set(now.entities);
+    const entities = g.entities.flatMap((h) => (h === old ? handles : kept.has(h) ? [h] : []));
+    // Members the edit added meanwhile, which `before` cannot place: after the rest.
+    for (const h of now.entities) if (!entities.includes(h)) entities.push(h);
+    if (entities.length !== now.entities.length || entities.some((h, i) => h !== now.entities[i]))
+      b.updateObject(g.handle, { entities } as Partial<Group>);
+    for (const h of handles) link(b, model, h, g.handle);
+  }
+}
+
 export interface NewGroup {
   /** Its name, or undefined for an unnamed group (`*A` and a number). */
   readonly name?: string;

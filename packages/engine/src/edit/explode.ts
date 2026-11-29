@@ -86,6 +86,7 @@ import { multiLeaderParts, type AnnotationPart } from '../annotation/multileader
 import type { TextMeasure } from '../annotation/tolerance';
 import { tableAxes } from '../spatial/entity-bounds';
 import { assocArrayOf } from './assoc-array';
+import { groupsHolding, keepGroupPlaces } from './groups';
 import {
   AnonymousNames,
   copiedProps,
@@ -172,178 +173,186 @@ export function explodeObjects(
   for (const id of ids) {
     const e = b.entity(id);
     if (!e) continue;
-    const g = e.geom;
-    switch (g.kind) {
-      case 'LWPOLYLINE':
-      case 'POLYLINE': {
-        const pieces = polylinePieces(g);
-        if (pieces.length === 0) {
-          count(refused, 'the polyline has no segments');
-          continue;
-        }
-        if (hasWidth(g)) lostWidth = true;
-        made.push(...reshapeObject(b, model, id, pieces));
-        exploded++;
-        continue;
-      }
-      case 'INSERT': {
-        const problem = insertProblem(b, g);
-        if (typeof problem === 'string') {
-          count(refused, problem);
-          continue;
-        }
-        if ('affine' in problem) {
-          const r = explodeNonuniform(b, model, e, g, problem.affine, names);
-          if (typeof r === 'string') {
-            count(refused, r);
+    // What it is exploded into takes its place in its groups (M10-12), whichever way below
+    // made it: `finally` runs on every `continue`.
+    const groups = groupsHolding(b, e.handle);
+    const from = made.length;
+    try {
+      const g = e.geom;
+      switch (g.kind) {
+        case 'LWPOLYLINE':
+        case 'POLYLINE': {
+          const pieces = polylinePieces(g);
+          if (pieces.length === 0) {
+            count(refused, 'the polyline has no segments');
             continue;
           }
-          made.push(...r);
+          if (hasWidth(g)) lostWidth = true;
+          made.push(...reshapeObject(b, model, id, pieces));
+          exploded++;
+          continue;
+        }
+        case 'INSERT': {
+          const problem = insertProblem(b, g);
+          if (typeof problem === 'string') {
+            count(refused, problem);
+            continue;
+          }
+          if ('affine' in problem) {
+            const r = explodeNonuniform(b, model, e, g, problem.affine, names);
+            if (typeof r === 'string') {
+              count(refused, r);
+              continue;
+            }
+            made.push(...r);
+            eraseObjects(b, model, [id]);
+            exploded++;
+            continue;
+          }
+          const contents = b.blockEntities(g.block);
+          const stuck = contents.map((c) => b.entity(c)!).find((c) => copyProblem(c, problem));
+          if (stuck) {
+            count(refused, `the block holds ${article(stuck.type)} that cannot be exploded`);
+            continue;
+          }
+          const r = copyObjects(
+            b,
+            model,
+            contents,
+            problem,
+            { mirrorText: true, mirrorHatch: true },
+            e.owner,
+            names,
+          );
+          eraseObjects(b, model, [id]);
+          exploded++;
+          if (assocArrayOf(model.objects.values(), e)) {
+            // The array's items, INSERTs of its source block, go too: copies of the source.
+            const items = r.ids.filter((c) => b.entity(c)?.geom.kind === 'INSERT');
+            const inner = explodeObjects(b, model, items, services);
+            made.push(...r.ids.filter((c) => !items.includes(c)), ...inner.made);
+            for (const [why, n] of inner.refused) refused.set(why, (refused.get(why) ?? 0) + n);
+          } else {
+            made.push(...r.ids);
+          }
+          continue;
+        }
+        case 'DIMENSION':
+        case 'ARC_DIMENSION':
+        case 'LARGE_RADIAL_DIMENSION': {
+          if (g.block === undefined || !b.block(g.block)) {
+            count(refused, 'the dimension has no block to explode');
+            continue;
+          }
+          const contents = b.blockEntities(g.block);
+          const identity = similarity(translation(0, 0));
+          const r = copyObjects(b, model, contents, identity, {}, e.owner, names);
+          for (const c of r.ids) asDrawnBy(b, model, c, e);
+          made.push(...r.ids);
           eraseObjects(b, model, [id]);
           exploded++;
           continue;
         }
-        const contents = b.blockEntities(g.block);
-        const stuck = contents.map((c) => b.entity(c)!).find((c) => copyProblem(c, problem));
-        if (stuck) {
-          count(refused, `the block holds ${article(stuck.type)} that cannot be exploded`);
-          continue;
-        }
-        const r = copyObjects(
-          b,
-          model,
-          contents,
-          problem,
-          { mirrorText: true, mirrorHatch: true },
-          e.owner,
-          names,
-        );
-        eraseObjects(b, model, [id]);
-        exploded++;
-        if (assocArrayOf(model.objects.values(), e)) {
-          // The array's items, INSERTs of its source block, go too: copies of the source.
-          const items = r.ids.filter((c) => b.entity(c)?.geom.kind === 'INSERT');
-          const inner = explodeObjects(b, model, items, services);
-          made.push(...r.ids.filter((c) => !items.includes(c)), ...inner.made);
-          for (const [why, n] of inner.refused) refused.set(why, (refused.get(why) ?? 0) + n);
-        } else {
+        case 'ACAD_TABLE': {
+          if (g.block === undefined || !b.block(g.block)) {
+            count(refused, 'the table has no block to explode');
+            continue;
+          }
+          // The `*T` block draws in the table's frame (M1-17): its origin at the insertion point.
+          const { x: ax, y: ay } = tableAxes(g);
+          const { x: bx, y: by } = b.block(g.block)!.basePoint;
+          const frame = similarity({
+            a: ax.x,
+            b: ax.y,
+            c: ay.x,
+            d: ay.y,
+            e: g.position.x - bx * ax.x - by * ay.x,
+            f: g.position.y - bx * ax.y - by * ay.y,
+          });
+          const contents = b.blockEntities(g.block);
+          const r = copyObjects(
+            b,
+            model,
+            contents,
+            frame,
+            { mirrorText: true, mirrorHatch: true },
+            e.owner,
+            names,
+          );
+          for (const c of r.ids) asDrawnBy(b, model, c, e);
           made.push(...r.ids);
+          eraseObjects(b, model, [id]);
+          exploded++;
+          continue;
         }
-        continue;
+        case 'LEADER': {
+          const parts = leaderParts(g, e.xdata, model).flatMap(asExploded);
+          if (parts.length === 0) {
+            count(refused, 'the leader draws nothing');
+            continue;
+          }
+          replace(e, parts);
+          continue;
+        }
+        case 'MULTILEADER': {
+          const parts = multiLeaderParts(g, model, services.measure).flatMap(asExploded);
+          if (parts.length === 0) {
+            count(refused, 'the multileader draws nothing');
+            continue;
+          }
+          replace(e, parts);
+          continue;
+        }
+        case 'REGION': {
+          const parts = regionPieces(g);
+          if (parts.length === 0) {
+            count(refused, 'the region has no edges');
+            continue;
+          }
+          replace(e, parts);
+          continue;
+        }
+        case 'MLINE': {
+          // What the canvas draws (M3-14) less the fill, which AutoCAD's EXPLODE drops.
+          const problem = mlineProblem(g, model);
+          if (problem !== undefined) {
+            count(refused, problem);
+            continue;
+          }
+          replace(e, mlineParts(g, model, { fill: false }));
+          continue;
+        }
+        case 'MTEXT': {
+          const pieces = services.textPieces?.(g);
+          if (!pieces) {
+            count(refused, 'the MTEXT cannot be laid out (its font is not loaded)');
+            continue;
+          }
+          if (pieces.length === 0) {
+            count(refused, 'the MTEXT is empty');
+            continue;
+          }
+          replace(e, mtextParts(g, pieces, styles));
+          continue;
+        }
+        case 'HATCH': {
+          if (g.solid || g.gradient) {
+            count(refused, 'a solid or gradient fill cannot be exploded');
+            continue;
+          }
+          const lines = services.hatchLines?.(g);
+          if (!lines || (lines.segments.length === 0 && lines.dots.length === 0)) {
+            count(refused, 'the hatch has no pattern lines to explode');
+            continue;
+          }
+          replace(e, hatchPieces(g, lines));
+          continue;
+        }
+        default:
+          count(refused, `${article(g.kind)} cannot be exploded`);
       }
-      case 'DIMENSION':
-      case 'ARC_DIMENSION':
-      case 'LARGE_RADIAL_DIMENSION': {
-        if (g.block === undefined || !b.block(g.block)) {
-          count(refused, 'the dimension has no block to explode');
-          continue;
-        }
-        const contents = b.blockEntities(g.block);
-        const identity = similarity(translation(0, 0));
-        const r = copyObjects(b, model, contents, identity, {}, e.owner, names);
-        for (const c of r.ids) asDrawnBy(b, model, c, e);
-        made.push(...r.ids);
-        eraseObjects(b, model, [id]);
-        exploded++;
-        continue;
-      }
-      case 'ACAD_TABLE': {
-        if (g.block === undefined || !b.block(g.block)) {
-          count(refused, 'the table has no block to explode');
-          continue;
-        }
-        // The `*T` block draws in the table's frame (M1-17): its origin at the insertion point.
-        const { x: ax, y: ay } = tableAxes(g);
-        const { x: bx, y: by } = b.block(g.block)!.basePoint;
-        const frame = similarity({
-          a: ax.x,
-          b: ax.y,
-          c: ay.x,
-          d: ay.y,
-          e: g.position.x - bx * ax.x - by * ay.x,
-          f: g.position.y - bx * ax.y - by * ay.y,
-        });
-        const contents = b.blockEntities(g.block);
-        const r = copyObjects(
-          b,
-          model,
-          contents,
-          frame,
-          { mirrorText: true, mirrorHatch: true },
-          e.owner,
-          names,
-        );
-        for (const c of r.ids) asDrawnBy(b, model, c, e);
-        made.push(...r.ids);
-        eraseObjects(b, model, [id]);
-        exploded++;
-        continue;
-      }
-      case 'LEADER': {
-        const parts = leaderParts(g, e.xdata, model).flatMap(asExploded);
-        if (parts.length === 0) {
-          count(refused, 'the leader draws nothing');
-          continue;
-        }
-        replace(e, parts);
-        continue;
-      }
-      case 'MULTILEADER': {
-        const parts = multiLeaderParts(g, model, services.measure).flatMap(asExploded);
-        if (parts.length === 0) {
-          count(refused, 'the multileader draws nothing');
-          continue;
-        }
-        replace(e, parts);
-        continue;
-      }
-      case 'REGION': {
-        const parts = regionPieces(g);
-        if (parts.length === 0) {
-          count(refused, 'the region has no edges');
-          continue;
-        }
-        replace(e, parts);
-        continue;
-      }
-      case 'MLINE': {
-        // What the canvas draws (M3-14) less the fill, which AutoCAD's EXPLODE drops.
-        const problem = mlineProblem(g, model);
-        if (problem !== undefined) {
-          count(refused, problem);
-          continue;
-        }
-        replace(e, mlineParts(g, model, { fill: false }));
-        continue;
-      }
-      case 'MTEXT': {
-        const pieces = services.textPieces?.(g);
-        if (!pieces) {
-          count(refused, 'the MTEXT cannot be laid out (its font is not loaded)');
-          continue;
-        }
-        if (pieces.length === 0) {
-          count(refused, 'the MTEXT is empty');
-          continue;
-        }
-        replace(e, mtextParts(g, pieces, styles));
-        continue;
-      }
-      case 'HATCH': {
-        if (g.solid || g.gradient) {
-          count(refused, 'a solid or gradient fill cannot be exploded');
-          continue;
-        }
-        const lines = services.hatchLines?.(g);
-        if (!lines || (lines.segments.length === 0 && lines.dots.length === 0)) {
-          count(refused, 'the hatch has no pattern lines to explode');
-          continue;
-        }
-        replace(e, hatchPieces(g, lines));
-        continue;
-      }
-      default:
-        count(refused, `${article(g.kind)} cannot be exploded`);
+    } finally {
+      keepGroupPlaces(b, model, e.handle, groups, made.slice(from));
     }
   }
   return { made, exploded, refused, lostWidth };
