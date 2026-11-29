@@ -21,6 +21,9 @@ import {
   type DimStylePreview,
   type StylePreview,
   type DocumentInit,
+  type DocumentInitHead,
+  type DocumentInitRest,
+  type EntityInit,
   type EnclosedSpace,
   type Entity,
   type EntityId,
@@ -49,7 +52,14 @@ import {
 import { dimensionParts, drawingDimensionHealth, type DrawingDimensionHealth } from '@triya/dims';
 import { Canvas2DRenderer, type Surface } from './canvas2d';
 import type { Paint } from './tessellate';
-import { columnCounter, mtextFrameSize, textMeasure, textPieces, type TextContext } from './text';
+import {
+  boundedTextPrimitives,
+  columnCounter,
+  mtextFrameSize,
+  textMeasure,
+  textPieces,
+  type TextContext,
+} from './text';
 import { textBounds, textOutline } from './text-bounds';
 import { thumbnailOf, type BitmapFactory, type ThumbnailSize } from './thumbnail';
 import { dimStylePreviewImage, stylePreviewImage, type PreviewSize } from './dim-style-preview';
@@ -191,6 +201,14 @@ export interface PreparedDocument {
   underlayPage: (definition: Handle) => UnderlayRaster['page'] | undefined;
 }
 
+/** A document coming in parts (`RenderSession.preparing`). */
+export interface PreparingDocument {
+  /** The next part's entities. */
+  add(entities: readonly EntityInit[]): void;
+  /** The rest: the whole document, and its model and spatial index. */
+  finish(rest: DocumentInitRest): { init: DocumentInit; prepared: PreparedDocument };
+}
+
 export class RenderSession {
   /**
    * The model and spatial index a session on `init` draws from, with text bounded in `fonts`
@@ -202,10 +220,12 @@ export class RenderSession {
     fonts?: FontSources,
     tol: Tolerance = documentTolerance(init),
     model: DocumentModel = DocumentModel.create(init),
+    /** `fonts` loaded already, with the files that did not parse (`preparing`). */
+    book?: { readonly fonts: FontBook; readonly failed: readonly string[] },
   ): PreparedDocument {
-    const failed: string[] = [];
+    const failed: string[] = [...(book?.failed ?? [])];
     const text = {
-      fonts: fontBookOf(fonts ?? {}, failed),
+      fonts: book?.fonts ?? fontBookOf(fonts ?? {}, failed),
       style: (h: Handle) => model.tables.textStyles.get(h),
     };
     // The session takes over the page sizes once it starts; none is known before.
@@ -237,6 +257,40 @@ export class RenderSession {
       },
     };
     return prepared;
+  }
+
+  /**
+   * `prepare` for a document that comes in parts (M10-01 part 2c, DEC-102): the I/O worker
+   * posts its head, its entities as it maps them, then the rest. Each part's entities are made
+   * as it comes, and their TEXT and MTEXT laid out in `fonts` for the spatial index, while the
+   * I/O worker maps and sends the next; `finish` makes the model and its index of them.
+   */
+  static preparing(head: DocumentInitHead, fonts?: FontSources): PreparingDocument {
+    const builder = DocumentModel.builder(head);
+    const failed: string[] = [];
+    const book = fontBookOf(fonts ?? {}, failed);
+    // As `prepare`'s: the builder's records are the model's.
+    const text = { fonts: book, style: (h: Handle) => builder.tables.textStyles.get(h) };
+    const parts: (readonly EntityInit[])[] = [];
+    return {
+      add(entities) {
+        parts.push(entities);
+        for (const e of builder.add(entities)) {
+          const g = e.geom;
+          // Laid out as the spatial index lays it out, which takes the glyphs (`textBounds`).
+          if (fonts && (g.kind === 'TEXT' || g.kind === 'MTEXT')) boundedTextPrimitives(g, text);
+        }
+      },
+      finish(rest) {
+        const model = builder.finish(rest);
+        const init: DocumentInit = { ...head, ...rest, entities: parts.flat() };
+        const tol = documentTolerance(init);
+        return {
+          init,
+          prepared: RenderSession.prepare(init, fonts, tol, model, { fonts: book, failed }),
+        };
+      },
+    };
   }
 
   readonly model: DocumentModel;

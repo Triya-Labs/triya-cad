@@ -114,9 +114,10 @@ interface Pending {
 
 /**
  * Starts `worker` waiting for the document its canvas will draw (M10-01 part 2b): returns the
- * end of a MessageChannel on which whoever has the document posts it, once, as a
- * `PreloadMessage` ({ init }); the drawing's I/O worker, as it maps the drawing, so the main
- * thread neither copies it to the render worker nor waits while the worker takes its copy.
+ * end of a MessageChannel on which whoever has the document posts it, in parts as
+ * `PreloadMessage`s (its head, its entities, the rest: `DocumentPart`, part 2c); the drawing's
+ * I/O worker, as it maps the drawing, so the main thread neither copies it to the render worker
+ * nor waits while the worker takes its copy, and the worker makes each part as it comes.
  * Hand the worker to the canvas's `RendererHost` as `preloaded`.
  */
 export function preloadRenderWorker(worker: RenderWorker, fonts?: FontSources): MessagePort {

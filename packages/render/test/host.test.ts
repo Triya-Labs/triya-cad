@@ -24,6 +24,7 @@ import {
 } from '../src/index';
 import {
   change,
+  documentParts,
   drawing,
   drawingInit,
   entity,
@@ -282,7 +283,8 @@ describe('RendererHost', () => {
         post(m);
       };
       const port = preloadRenderWorker(worker);
-      if (early) port.postMessage({ init });
+      const send = () => documentParts(init).forEach((m) => port.postMessage(m));
+      if (early) send();
       const host = new RendererHost({
         canvas: canvas(visible, true),
         document,
@@ -292,7 +294,7 @@ describe('RendererHost', () => {
         },
         style: STYLE,
       });
-      if (!early) setTimeout(() => port.postMessage({ init }), 5);
+      if (!early) setTimeout(send, 5);
       expect(await draw(host), String(early)).toEqual(sentExtents);
       expect(log(surfaces), String(early)).toEqual(log(sent));
       // The canvas brought the space to draw, not the document.

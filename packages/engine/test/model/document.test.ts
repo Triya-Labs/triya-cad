@@ -7,6 +7,8 @@ import {
   updateEntity,
   updateRecord,
   type ChangeSet,
+  type DocumentInit,
+  type DocumentInitRest,
 } from '../../src/model/index';
 import {
   blockRecord,
@@ -18,6 +20,7 @@ import {
   lineGeom,
   MODEL_SPACE,
   PAPER_SPACE,
+  sampleInit,
   sampleModel,
   snapshot,
 } from './fixtures';
@@ -82,6 +85,54 @@ describe('DocumentModel.create', () => {
       entities: [entityInit('20', lineGeom(0, 0, 1, 1))],
     };
     expect(() => DocumentModel.create({ ...base, ...extra })).toThrow(error);
+  });
+});
+
+describe('DocumentModel.builder (M10-01 part 2c)', () => {
+  /** `init` as the I/O worker sends it to a render worker: the head, entities in parts, the rest. */
+  function parts(init: DocumentInit) {
+    const { entities = [], objects, passthrough, passthroughLayers, purgePinned, ...head } = init;
+    const rest: DocumentInitRest = {
+      ...(objects && { objects }),
+      ...(passthrough && { passthrough }),
+      ...(passthroughLayers && { passthroughLayers }),
+      ...(purgePinned && { purgePinned }),
+    };
+    return { head, entities, rest };
+  }
+
+  it('makes the model `create` makes, from the entities in parts as they come', () => {
+    const init = sampleInit();
+    const { head, entities, rest } = parts(init);
+    const b = DocumentModel.builder(head);
+    const made = [...b.add(entities.slice(0, 1)), ...b.add(entities.slice(1, 3))];
+    made.push(...b.add([]), ...b.add(entities.slice(3)));
+    const m = b.finish(rest);
+    const whole = DocumentModel.create(init);
+    expect(snapshot(m)).toEqual(snapshot(whole));
+    expect(made.map((e) => [e.id, e.handle])).toEqual(
+      [...whole.entities()].map((e) => [e.id, e.handle]),
+    );
+    // The entities and records made as the parts came are the model's own, frozen.
+    expect(made.every((e, i) => m.entity(e.id) === e && Object.isFrozen(made[i]))).toBe(true);
+    expect(b.tables.layers.get(LAYER_WALLS)).toBe(m.tables.layers.get(LAYER_WALLS));
+    expect(m.handSeed).toBe(whole.handSeed);
+    expect([...m.passthrough]).toEqual([...whole.passthrough]);
+    expect(m.ids.idOf('24')).toBe(whole.ids.idOf('24'));
+    expect(() => b.add(entities)).toThrow(/finished/);
+  });
+
+  it('rejects what `create` rejects', () => {
+    const { head, entities, rest } = parts(sampleInit());
+    const orphan = DocumentModel.builder(head);
+    expect(() => orphan.add([entityInit('50', lineGeom(0, 0, 1, 1), { owner: '77' })])).toThrow(
+      /owner block 77/,
+    );
+    const twice = DocumentModel.builder(head);
+    twice.add(entities);
+    expect(() =>
+      twice.finish({ ...rest, objects: [{ handle: '20', type: 'XRECORD', owner: 'C' }] }),
+    ).toThrow(/handle 20 is used twice/);
   });
 });
 

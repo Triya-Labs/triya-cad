@@ -9,6 +9,7 @@ import {
   type DimStyleRecord,
   type MLineStyleRecord,
   type DocumentInit,
+  type DocumentPart,
   type EntityGeometry,
   type EntityInit,
   type HeaderValue,
@@ -175,6 +176,35 @@ export function drawingInit(entities: EntityInit[], extra: DrawingExtra = {}): D
     ...(extra.objects ? { objects: extra.objects } : {}),
     entities,
   };
+}
+
+/**
+ * `init` in the parts the I/O worker posts a preloaded render worker (M10-01 part 2c): its head,
+ * its entities `size` at a time, the rest.
+ */
+export function documentParts(init: DocumentInit, size = 1): DocumentPart[] {
+  const {
+    entities = [],
+    objects,
+    passthrough,
+    passthroughLayers,
+    passthroughLinetypes,
+    purgePinned,
+    ...head
+  } = init;
+  const parts: DocumentPart[] = [{ head }];
+  for (let i = 0; i < entities.length; i += size)
+    parts.push({ entities: entities.slice(i, i + size) });
+  parts.push({
+    rest: {
+      ...(objects && { objects }),
+      ...(passthrough && { passthrough }),
+      ...(passthroughLayers && { passthroughLayers }),
+      ...(passthroughLinetypes && { passthroughLinetypes }),
+      ...(purgePinned && { purgePinned }),
+    },
+  });
+  return parts;
 }
 
 export function drawing(

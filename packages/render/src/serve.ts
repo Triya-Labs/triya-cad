@@ -19,7 +19,12 @@ import type {
   PreloadMessage,
   WorkerMessage,
 } from './protocol';
-import { RenderSession, type FontSources, type PreparedDocument } from './session';
+import {
+  RenderSession,
+  type FontSources,
+  type PreparedDocument,
+  type PreparingDocument,
+} from './session';
 import type { BitmapFactory } from './thumbnail';
 
 export interface ServeOptions {
@@ -65,19 +70,31 @@ export function serveRenderer(port: Endpoint<HostMessage, WorkerMessage>, o: Ser
     }
   };
 
-  /** The preload port's one message: the document, whose model is made at once. */
+  /**
+   * The preload port's messages: the document in parts (M10-01 part 2c), whose entities are made
+   * as each comes, and its model and spatial index once the rest comes.
+   */
   const preload = (port: unknown, fonts: FontSources | undefined): void => {
     const p = port as Endpoint<PreloadMessage, never> & { start?(): void; close?(): void };
     preloading = true;
+    let preparing: PreparingDocument | undefined;
     p.addEventListener('message', ({ data }) => {
-      p.close?.();
       try {
-        preloaded = {
-          init: data.init,
-          prepared: RenderSession.prepare(data.init, fonts),
-          fonts,
-        };
+        if ('head' in data) {
+          preparing = RenderSession.preparing(data.head, fonts);
+          return;
+        }
+        if (!preparing) throw new Error('render worker got a part of a document before its head');
+        if ('entities' in data) {
+          preparing.add(data.entities);
+          return;
+        }
+        p.close?.();
+        const { init, prepared } = preparing.finish(data.rest);
+        preparing = undefined;
+        preloaded = { init, prepared, fonts };
       } catch (e) {
+        p.close?.();
         fail(e);
         return;
       }

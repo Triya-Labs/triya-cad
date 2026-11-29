@@ -1,6 +1,12 @@
 // What the I/O worker exposes over Comlink (ARCHITECTURE.md §3). Pure functions of their
 // arguments, so the same object runs behind a real Worker or, in tests, a MessageChannel.
-import type { ChangeSet, Clipboard, HeaderValue, LayoutTemplate } from '@triya/engine';
+import type {
+  ChangeSet,
+  Clipboard,
+  DocumentPart,
+  HeaderValue,
+  LayoutTemplate,
+} from '@triya/engine';
 import * as Comlink from 'comlink';
 import { KeptDrawing } from '../export/kept';
 import { saveSession } from '../export/save';
@@ -32,10 +38,11 @@ export type ProgressCallback = (p: IoProgress) => void | Promise<void>;
 
 /**
  * The end of a MessageChannel whose other end a render worker listens on (M10-01 part 2b,
- * `preloadRenderWorker`): the mapped document is posted there as `{ init }`.
+ * `preloadRenderWorker`): the document is posted there in parts as it is mapped (`DocumentPart`,
+ * part 2c).
  */
 export interface RenderPort {
-  postMessage(message: { readonly init: OpenResult['init'] }): void;
+  postMessage(message: DocumentPart): void;
 }
 
 // io compiles without DOM or Node types; workers and Node both have timers.
@@ -77,18 +84,34 @@ export function createIoApi() {
       format?: CadFormat,
       onProgress?: ProgressCallback,
       render?: RenderPort,
+      /** Answer without the extents, which `openedExtents` gives next (M10-01 part 2c). */
+      measureLater = false,
     ): Promise<OpenResult> {
       await onProgress?.({ stage: 'parse', fraction: 0 });
       // What it read stays for the drawing's first save, if the app keeps this worker.
       kept = new KeptDrawing(bytes, format);
       const doc = kept.read();
       await onProgress?.({ stage: 'map', fraction: 0.9 });
-      // The drawing's first render worker gets the document first, straight from here and as
-      // soon as it is mapped: it takes its copy while this worker measures the drawing and the
-      // page takes its own (M10-01 part 2b).
-      const result = kept.map(doc, render && ((init) => render.postMessage({ init })));
+      // The drawing's first render worker gets the document first, straight from here and in
+      // parts as it is mapped: it takes its copy while this worker maps the rest, measures the
+      // drawing and the page takes its own (M10-01 part 2b, 2c).
+      const post = render && ((p: DocumentPart) => render.postMessage(p));
+      // Kept for its saves, the page has its answer before the save's model is made and the
+      // extents measured on it (`openedExtents`, M10-01 part 2c).
+      const result = measureLater
+        ? { ...kept.mapFirst(doc, post), extents: {} }
+        : kept.map(doc, post);
       await onProgress?.({ stage: 'done', fraction: 1 });
       return result;
+    },
+
+    /**
+     * The extents of the drawing `open` opened with `measureLater`, which its answer left empty,
+     * measured on the model its first save writes onto.
+     */
+    openedExtents(): OpenResult['extents'] {
+      if (!kept) throw new Error('This worker has opened no drawing.');
+      return kept.measure();
     },
 
     /**

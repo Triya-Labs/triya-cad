@@ -67,6 +67,11 @@ export interface OpenedInWorker {
     changes: readonly ChangeSet[] | Promise<readonly ChangeSet[]>,
     onProgress?: (p: IoProgress) => void,
   ): Promise<Uint8Array>;
+  /**
+   * Settles once the opened drawing's `extents`, which come empty, hold each space's (M10-01
+   * part 2c): the worker answered before it measured them.
+   */
+  readonly measured: Promise<void>;
   /** Ends the worker, and what it keeps of the drawing with it. */
   close(): void;
 }
@@ -75,7 +80,9 @@ export interface OpenedInWorker {
  * Opens a drawing as `openInWorker` does, but keeps the worker (M10-01 part 2, DEC-098, an
  * exception to ARCHITECTURE.md §3's worker per job): it holds what it read, so the drawing's
  * saves skip reading and mapping the file again. The caller ends it with `close` when the
- * drawing closes. When the open fails or is aborted the worker ends at once.
+ * drawing closes. When the open fails or is aborted the worker ends at once. The answer's
+ * `extents` come empty and are filled a moment later (`OpenedInWorker.measured`, M10-01 part 2c):
+ * the page takes its copy of the drawing while the worker measures it.
  */
 export async function openKeptInWorker(
   bytes: Uint8Array,
@@ -96,14 +103,21 @@ export async function openKeptInWorker(
       remote = r;
       const { render } = options;
       const port = render && Comlink.transfer(render, [render as never]);
-      return r.open(own, options.format, progress, port);
+      return r.open(own, options.format, progress, port, true);
     },
     true,
+  );
+  // The extents fill the answer's record as soon as the worker has measured them: a closed
+  // drawing's never come.
+  const measured = remote!.openedExtents().then(
+    (extents) => void Object.assign(opened.extents, extents),
+    () => undefined,
   );
   let closed = false;
   return {
     opened,
     drawing: {
+      measured,
       save: async (changes, onProgress) => {
         if (closed) throw new Error('The drawing was closed.');
         const progress = onProgress && Comlink.proxy(onProgress);

@@ -72,9 +72,100 @@ function sameHeaderValue(a: HeaderValue | undefined, b: HeaderValue | undefined)
   return a.x === b.x && a.y === b.y && az === bz;
 }
 
+const emptyTables = (): MutableTables =>
+  Object.fromEntries(TABLE_NAMES.map((t) => [t, new Map()])) as MutableTables;
+
+/** The entity's owner block's list of entities; throws when the block does not exist. */
+function ownerOf(lists: ReadonlyMap<Handle, EntityId[]>, e: EntityInit): EntityId[] {
+  const list = lists.get(e.owner);
+  if (!list) throw new Error(`entity ${e.handle}: owner block ${e.owner} does not exist`);
+  return list;
+}
+
+/** What a `DocumentInit` sent in parts holds besides its entities, first (`DocumentModel.builder`). */
+export type DocumentInitHead = Omit<DocumentInit, 'entities' | DocumentInitRestKey>;
+
+type DocumentInitRestKey =
+  'objects' | 'passthrough' | 'passthroughLayers' | 'passthroughLinetypes' | 'purgePinned';
+
+/** And what comes after its entities: the objects, and what the I/O layer keeps or pins. */
+export type DocumentInitRest = Pick<DocumentInit, DocumentInitRestKey>;
+
+/**
+ * A part of a `DocumentInit` sent in parts (M10-01 part 2c): the head, then the entities in
+ * order in any number of parts, then the rest.
+ */
+export type DocumentPart =
+  | { readonly head: DocumentInitHead }
+  | { readonly entities: readonly EntityInit[] }
+  | { readonly rest: DocumentInitRest };
+
+interface MadeParts {
+  readonly ids: EntityIdMap;
+  readonly tables: MutableTables;
+  readonly entities: readonly Entity[];
+}
+
+/**
+ * Makes a `DocumentModel` of a drawing sent in parts (M10-01 part 2c, DEC-102): its head first,
+ * then its entities in any number of parts, then the rest. Each part's entities are made (given
+ * their ids and frozen) as it comes, and the table records with the head, so text can be laid out
+ * in its style before the drawing has all come; `finish` checks everything as `create` does.
+ */
+export class DocumentModelBuilder {
+  readonly #head: DocumentInitHead;
+  readonly #make: (init: DocumentInit, made: MadeParts) => DocumentModel;
+  readonly #ids = new EntityIdMap();
+  readonly #tables = emptyTables();
+  readonly #owners: ReadonlyMap<Handle, EntityId[]>;
+  readonly #entities: Entity[] = [];
+  #finished = false;
+
+  constructor(
+    head: DocumentInitHead,
+    make: (init: DocumentInit, made: MadeParts) => DocumentModel,
+  ) {
+    this.#head = head;
+    this.#make = make;
+    for (const t of TABLE_NAMES) {
+      const table = this.#tables[t] as Map<Handle, ObjectCommon>;
+      for (const r of head.tables?.[t] ?? []) table.set(r.handle, createRecord(r));
+    }
+    this.#owners = new Map((head.blocks ?? []).map((b) => [b.handle, []]));
+  }
+
+  /** The table records the model will hold. */
+  get tables(): Tables {
+    return this.#tables;
+  }
+
+  /** Makes `entities`, the next part, and gives them as the model will hold them. */
+  add(entities: readonly EntityInit[]): readonly Entity[] {
+    if (this.#finished) throw new Error('the model is finished');
+    const out: Entity[] = [];
+    for (const e of entities) {
+      ownerOf(this.#owners, e);
+      const entity = createEntity(this.#ids.assign(e.handle), e);
+      out.push(entity);
+      this.#entities.push(entity);
+    }
+    return out;
+  }
+
+  /** The model, with `rest`; nothing can be added after. */
+  finish(rest: DocumentInitRest): DocumentModel {
+    if (this.#finished) throw new Error('the model is finished');
+    this.#finished = true;
+    return this.#make(
+      { ...this.#head, ...rest },
+      { ids: this.#ids, tables: this.#tables, entities: this.#entities },
+    );
+  }
+}
+
 export class DocumentModel {
   readonly meta: DocumentMeta;
-  readonly ids = new EntityIdMap();
+  readonly ids: EntityIdMap;
   readonly handles: HandleAllocator;
   readonly passthrough: ReadonlySet<Handle>;
   /** The layers of the objects kept without mapping (`DocumentInit.passthroughLayers`). */
@@ -90,7 +181,7 @@ export class DocumentModel {
   readonly openedLayouts: ReadonlySet<Handle>;
 
   readonly #header = new Map<string, HeaderValue>();
-  readonly #tables = Object.fromEntries(TABLE_NAMES.map((t) => [t, new Map()])) as MutableTables;
+  readonly #tables: MutableTables;
   readonly #blocks = new Map<Handle, BlockDefinition>();
   readonly #blockEntities = new Map<Handle, EntityId[]>();
   /** In tab order (`byTabOrder`). */
@@ -101,7 +192,13 @@ export class DocumentModel {
   readonly #used = new Set<Handle>();
   #version = 0;
 
-  private constructor(init: DocumentInit) {
+  /**
+   * `made`: the ids, table records and entities a `DocumentModelBuilder` made of `init`'s parts
+   * as they came, which are taken as they are (`init.entities` is not read).
+   */
+  private constructor(init: DocumentInit, made?: MadeParts) {
+    this.ids = made?.ids ?? new EntityIdMap();
+    this.#tables = made?.tables ?? emptyTables();
     this.meta = deepFreeze({ ...init.meta });
     for (const [name, value] of init.header ?? []) this.#header.set(name, deepFreeze(value));
 
@@ -115,7 +212,7 @@ export class DocumentModel {
       const table = this.#tables[t] as Map<Handle, ObjectCommon>;
       for (const r of init.tables?.[t] ?? []) {
         claim(r.handle, `${t} record handle`);
-        table.set(r.handle, createRecord(r));
+        if (!made) table.set(r.handle, createRecord(r));
       }
     }
     for (const b of init.blocks ?? []) {
@@ -142,19 +239,37 @@ export class DocumentModel {
     this.passthroughLayers = new Set(init.passthroughLayers ?? []);
     this.passthroughLinetypes = new Set(init.passthroughLinetypes ?? []);
     this.purgePinned = new Set(init.purgePinned ?? []);
-    for (const e of init.entities ?? []) {
-      const list = this.#blockEntities.get(e.owner);
-      if (!list) throw new Error(`entity ${e.handle}: owner block ${e.owner} does not exist`);
-      claim(e.handle, 'entity handle');
-      const entity = createEntity(this.ids.assign(e.handle), e);
+    const add = (entity: Entity): void => {
       this.#entities.set(entity.id, entity);
-      list.push(entity.id);
+      this.#blockEntities.get(entity.owner)!.push(entity.id);
+    };
+    if (made) {
+      for (const entity of made.entities) {
+        ownerOf(this.#blockEntities, entity);
+        claim(entity.handle, 'entity handle');
+        add(entity);
+      }
+    } else {
+      for (const e of init.entities ?? []) {
+        ownerOf(this.#blockEntities, e);
+        claim(e.handle, 'entity handle');
+        add(createEntity(this.ids.assign(e.handle), e));
+      }
     }
     this.handles = new HandleAllocator(init.handSeed, this.#used);
   }
 
   static create(init: DocumentInit): DocumentModel {
     return new DocumentModel(init);
+  }
+
+  /**
+   * The model `create` makes of `head` with the entities and the rest `finish` is given, made
+   * as they come (M10-01 part 2c): a render worker sent a drawing in parts makes its entities
+   * while the I/O worker still sends the rest.
+   */
+  static builder(head: DocumentInitHead): DocumentModelBuilder {
+    return new DocumentModelBuilder(head, (init, made) => new DocumentModel(init, made));
   }
 
   // ── Read access ─────────────────────────────────────────────────────────────────────────
