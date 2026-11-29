@@ -93,6 +93,8 @@ interface Bench {
   picked: number;
   /** When Ctrl+S was last pressed. */
   saveKey: number;
+  /** Drawings the bench has opened in this page. */
+  opens: number;
   /** When each handle's writable closed, by name. */
   readonly written: Record<string, number[]>;
 }
@@ -101,7 +103,7 @@ type BenchWindow = Window & { __bench: Bench };
 /** Counts frames and keys from the first page script on, and stands in for the file pickers. */
 async function instrument(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const b: Bench = { drawn: [], pdf: 0, picked: 0, saveKey: 0, written: {} };
+    const b: Bench = { drawn: [], opens: 0, pdf: 0, picked: 0, saveKey: 0, written: {} };
     (window as unknown as BenchWindow).__bench = b;
     document.addEventListener(
       'framedrawn',
@@ -176,9 +178,8 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
     },
     { url, name: fileName(spec) },
   );
-  await page.waitForFunction(
-    () => performance.getEntriesByName('triya:io-worker-warmed').length > 0,
-  );
+  await ioWarmed(page);
+  await page.evaluate(() => (window as unknown as BenchWindow).__bench.opens++);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expectShown(page, fileName(spec));
   const first = () =>
@@ -188,6 +189,20 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
     });
   await expect.poll(first, { timeout: 60_000, message: 'no frame was drawn' }).toBeDefined();
   return (await first())! - (await bench(page)).picked;
+}
+
+/**
+ * Waits until each spare I/O worker the app has started has ended its warm-up (DEC-105): the one
+ * started once the page settled and one after each open's first frame. A pick then meets a warmed
+ * worker, and memory is measured with no warm-up drawing in a worker's heap (#711's first CI run
+ * measured T7's last cycle while that cycle's spare was reading one: 5.8 % growth).
+ */
+async function ioWarmed(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      performance.getEntriesByName('triya:io-worker-warmed').length >
+      (window as unknown as BenchWindow).__bench.opens,
+  );
 }
 
 async function closeBench(page: Page, spec: BenchSpec): Promise<void> {
@@ -474,6 +489,7 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
     await instrument(page);
     const cdp = await page.context().newCDPSession(page);
     await openBench(page, BENCH_100K);
+    await ioWarmed(page);
     const open = await memory(cdp);
     test.info().annotations.push({
       type: 'bench-100k open, memory (MB)',
@@ -495,7 +511,10 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
       console.log(`bench perf, cycle ${i + 1} of ${CYCLES} opened and closed`);
       if (i === 0 || i === CYCLES - 1) {
         // Closing a drawing ends its workers; they may take a moment to go.
-        last = (await memory(cdp)).total;
+        await ioWarmed(page);
+        const m = await memory(cdp);
+        console.log(`bench perf, after cycle ${i + 1}: ${mb(m.total)} MB`, m.parts);
+        last = m.total;
         first ??= last;
       }
     }
