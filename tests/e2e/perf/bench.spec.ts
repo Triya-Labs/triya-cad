@@ -44,13 +44,13 @@ const MARGIN = 1.2;
  * the app is slower, the slowest time CI's runner measured after M10-01's last part, with the
  * margin; DEC-097). CI's runners differ by up to 1.6× between runs of the same commit, every
  * time scaling alike, so one run is not a budget. The five `performance budgets` runs of
- * M10-01 part 2c (#704): bench-ga 1161–2050 ms, bench-100k open 3353–5279 ms, save 1124–1881 ms
- * (T5 met; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
+ * M10-01 part 4 (#709): bench-ga 1120–1640 ms, bench-100k open 3026–4655 ms, save 1253–2056 ms
+ * (T5 met; part 2c's five runs: 1161–2050, 3353–5279 and 1124–1881 ms; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
  * 4831–7896 and 1116–1838 ms; part 1's run: 2499, 8234 and 4944 ms).
  */
 const BUDGETS = {
-  openGa: { target: 500, budget: 2050 * MARGIN },
-  open100k: { target: 3000, budget: 5280 * MARGIN },
+  openGa: { target: 500, budget: 1640 * MARGIN },
+  open100k: { target: 3000, budget: 4655 * MARGIN },
   save100k: { target: 2000, budget: 2000 * MARGIN },
   // Part 3: the 95th percentile of the keys' latencies, and the first A1 plot.
   keys100k: { target: 16, budget: 16 * MARGIN },
@@ -238,10 +238,27 @@ async function memory(cdp: CDPSession): Promise<{ total: number; parts: Record<s
           // A live worker answers in milliseconds; say which did not rather than hang.
           const timer = setTimeout(() => {
             pending.delete(n);
+            clearInterval(gone);
             reject(new Error(`worker ${t.url} did not answer ${method}`));
           }, 15_000);
+          // A worker that ends while it is asked does not always detach its session first
+          // (#709's fifth CI run: a closed drawing's render worker, asked just as it went). Once
+          // its target is no longer listed it has ended and holds nothing.
+          const gone = setInterval(() => {
+            void cdp
+              .send('Target.getTargets')
+              .then(({ targetInfos }) => {
+                if (pending.has(n) && !targetInfos.some((i) => i.targetId === t.targetId)) {
+                  console.log(`bench perf, ${t.url.split('/').pop()} ended while asked`);
+                  pending.delete(n);
+                  done(undefined);
+                }
+              })
+              .catch(() => undefined);
+          }, 500);
           const done = (r: unknown) => {
             clearTimeout(timer);
+            clearInterval(gone);
             resolve(r);
           };
           pending.set(n, { session, resolve: done });
