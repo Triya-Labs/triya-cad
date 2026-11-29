@@ -354,9 +354,6 @@ jobs:
           files="$(node --experimental-strip-types tests/ci/ui-shard.ts ${{ matrix.shard }}/3)"
           pnpm test:ui $files
           node --experimental-strip-types tests/ci/ui-shard.ts --ran ${{ matrix.shard }}/3 "$TRIYA_PW_TIMINGS"
-      # TEMPORARY (M10-13 CI evidence, reverted before merge): the layout-viewport constraint spec 10 times per shard.
-      - if: ${{ !cancelled() }}
-        run: pnpm test:ui tests/e2e/ui/constraint-viewports.spec.ts --repeat-each 10
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
