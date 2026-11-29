@@ -120,6 +120,13 @@ test("constraints show through a layout's viewport: dynamic while it is current,
   await expect(activeCanvas(page)).toHaveAttribute('aria-label', 'Layout MyLayout');
   await expectDrawn(page, { timeout: 15_000 });
 
+  // On paper first. The canvas says so ('' for paper space) before any viewport is made current:
+  // without the attribute, the wait below for it to be other than '' passed at once, and on a
+  // loaded runner the points were measured on paper before the double click's switch came back,
+  // so the lines were drawn off the points clicked later (M10-13).
+  await expect(activeCanvas(page)).toHaveAttribute('data-viewport', '');
+  await expect(activeCanvas(page)).toHaveAttribute('data-maximized', '');
+
   // Into the viewport: model space's coordinates at a point inside its frame, and its unit.
   const canvas = activeCanvas(page);
   const box = (await canvas.boundingBox())!;
