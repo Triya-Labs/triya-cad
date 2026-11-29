@@ -70,7 +70,13 @@ import {
   verticalAdvance,
   verticalFace,
 } from '@triya/text';
-import { applyAffine, composeAffine, transformPath, type Affine } from './affine';
+import {
+  applyAffine,
+  composeAffine,
+  transformPath,
+  transformPathInto,
+  type Affine,
+} from './affine';
 import type { EmbedPlacement } from './style/dash';
 import { colorValue } from './style/resolve';
 import type { Paint } from './tessellate';
@@ -208,8 +214,7 @@ class Collector {
   constructor(readonly paint: Paint) {}
 
   add(shape: GlyphShape, m: Affine, color: PrimitiveColor): void {
-    const path = this.#group(shape.fill, color).path;
-    for (const v of transformPath(shape.path, m)) path.push(v);
+    transformPathInto(this.#group(shape.fill, color).path, shape.path, m);
   }
 
   /**
@@ -245,8 +250,7 @@ class Collector {
     const k = Math.sqrt(Math.abs(frame.a * frame.d - frame.b * frame.c));
     g.height = Math.max(g.height, box.height * k);
     if (!(box.x1 > box.x0)) return;
-    for (const v of transformPath(rect(box.x0, box.y, box.x1, box.y + box.height), frame))
-      g.greek.push(v);
+    transformPathInto(g.greek, rect(box.x0, box.y, box.x1, box.y + box.height), frame);
   }
 
   /** The background mask (or fill) under the glyphs. */

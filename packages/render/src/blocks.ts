@@ -75,10 +75,19 @@ import {
   composeAffine,
   IDENTITY,
   transformPath,
+  transformPathInto,
   type Affine,
 } from './affine';
 
-export { affineScale, applyAffine, composeAffine, IDENTITY, transformPath, type Affine };
+export {
+  affineScale,
+  applyAffine,
+  composeAffine,
+  IDENTITY,
+  transformPath,
+  transformPathInto,
+  type Affine,
+};
 import { effectiveLayer, type BlockContext } from './style/resolve';
 import { patternLength } from './style/pattern';
 
@@ -312,6 +321,28 @@ export interface BlockSource {
   readonly clip?: (insert: Handle) => InsertClip | undefined;
   /** REFEDIT (M5-02 part 5): the block edited in place, as the other references draw it. */
   readonly held?: () => HeldBlock | undefined;
+  /**
+   * Where a block's parts, painted and tessellated in the block's own coordinates, are kept for
+   * the next reference that paints them in the same context (M10-01 part 4): the scene cache's
+   * pass over a drawing hands one, as every reference to a block then draws its parts again
+   * (bench-100k's 10,000 references of 13 parts each). Each part's entity object is the
+   * model's, replaced by an edit, so what is kept for it is what drawing it again would give
+   * while the model and the source stay as they are; a source hands one only for that long.
+   */
+  readonly parts?: () => BlockPartMemo | undefined;
+}
+
+/** `BlockSource.parts`: a part's paint and primitives, by its entity and the context key. */
+export type BlockPartMemo = WeakMap<
+  Entity,
+  Map<string, { readonly paint: Paint; readonly prims: readonly RenderPrimitive[] }>
+>;
+
+/** What a part's paint and tessellation depend on besides the part: the reference's context. */
+function contextKey(ctx: BlockContext | undefined, dashes: boolean, ltMul: number): string {
+  const head = `${dashes ? 'd' : 'c'}${ltMul}`;
+  if (!ctx) return head;
+  return `${head}|${ctx.color}|${ctx.layer?.handle ?? ''}|${ctx.linetype ?? ''}|${ctx.lineweight}|${ctx.transparency}`;
 }
 
 /**
@@ -420,6 +451,38 @@ export function expandInsert(
   const text = src.tessellate?.text;
   const measure = text ? textMeasure(text) : undefined;
   const attMode = src.tessellate?.attributeMode;
+  const memo = src.parts?.();
+  const keys = new Map<BlockContext | undefined, string>();
+  const keyOf = (ctx: BlockContext | undefined): string => {
+    let k = keys.get(ctx);
+    if (k === undefined) keys.set(ctx, (k = contextKey(ctx, options.dashes, ltMul)));
+    return k;
+  };
+  /** A part's paint and its primitives in block coordinates, from `memo` when it has them. */
+  const painted = (
+    e: Entity,
+    ctx: BlockContext | undefined,
+  ): { readonly paint: Paint; readonly prims: readonly RenderPrimitive[] } | undefined => {
+    const kept = memo?.get(e);
+    const key = memo ? keyOf(ctx) : '';
+    const hit = kept?.get(key);
+    if (hit) return hit;
+    const paint = src.paint(e, src.model, ctx);
+    if (!paint) return undefined;
+    const { linetype, ...continuous } = paint;
+    const used =
+      options.dashes && linetype && ltMul !== 1
+        ? { ...paint, linetype: { ...linetype, scale: linetype.scale * ltMul } }
+        : options.dashes
+          ? paint
+          : continuous;
+    const made = { paint, prims: tessellate(e.geom, used, src.tessellate) };
+    if (memo) {
+      if (kept) kept.set(key, made);
+      else memo.set(e, new Map([[key, made]]));
+    }
+    return made;
+  };
   const draw = (
     e: Entity,
     m: Affine,
@@ -442,19 +505,13 @@ export function expandInsert(
       walk(e, m, ctx, depth + 1, chain, clip, owners ? inside(path, e) : path);
       return;
     }
-    const paint = src.paint(e, src.model, ctx);
-    if (!paint) return;
-    const { linetype, ...continuous } = paint;
+    const made = painted(e, ctx);
+    if (!made) return;
+    const linetype = made.paint.linetype;
     if (linetype)
       period = Math.max(period, patternLength(linetype.pattern) * linetype.scale * affineScale(m));
-    const used =
-      options.dashes && linetype && ltMul !== 1
-        ? { ...paint, linetype: { ...linetype, scale: linetype.scale * ltMul } }
-        : options.dashes
-          ? paint
-          : continuous;
     const tag = tagOf(chain, effectiveLayer(e, { layers, lwDefault: 0 }, ctx)?.handle);
-    for (const p of tessellate(e.geom, used, src.tessellate)) {
+    for (const p of made.prims) {
       if (keep && !keep(p)) continue;
       // transformPrimitive makes a fresh object, so tagging it in place copies nothing.
       const q = transformPrimitive(p, m) as {
