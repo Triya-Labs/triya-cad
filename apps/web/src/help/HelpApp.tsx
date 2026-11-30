@@ -1,10 +1,12 @@
 // The help pages (M10-04): Triya's own help site, built with the app (`/help/`, a page of its own
-// that the service worker keeps offline) and opened in a tab of its own by F1, HELP, Tools > Help
-// > Help and the start screen, as AutoCAD 2024 opens its help in the browser. One page with a
-// topic per anchor: Getting started (#), the command reference (#commands, #commands/<NAME> for a
-// command's row: what F1 opens inside a command), the keyboard card (#keys), Coming from AutoCAD
-// (#autocad) and Privacy (#privacy). The reference is docs/COMMANDS.md as it was built, the card
-// the keyboard map's defaults and the guide the start screen's, so the pages cannot drift from the
+// that the service worker keeps offline) and opened in a browser tab of its own by F1, HELP, Tools
+// > Help > Help and the start screen's Learn links, as AutoCAD 2024 opens its help in the browser;
+// never a dialog or a pop-up window over the drawing (M10-17). One page with a topic per anchor
+// (search.ts): the manual's topics (manual.ts: getting started, workflows, settings, files and
+// formats, privacy), the command reference (#commands, #commands/<NAME> for a command's row: what
+// F1 opens inside a command), the keyboard card (#keys) and Coming from AutoCAD (#autocad), with
+// a search across all of them. The reference is docs/COMMANDS.md as it was built, the card the
+// keyboard map's defaults and the guide the start screen's, so the pages cannot drift from the
 // app.
 import {
   Fragment,
@@ -20,52 +22,53 @@ import { BROWSER_KEYS, KEY_ACTIONS } from '../keymap';
 import { RIBBON_TABS } from '../ribbon/ribbon.config';
 import { descriptionOf } from '../ribbon/tooltips';
 import { aliasCard, keyboardCard } from './keyboard';
+import { MANUAL, type ManualTopic } from './manual';
 import { commandReference, topicOf, type Availability, type ReferenceCommand } from './reference';
+import { HELP_PAGES, routeOf, searchHelp, sectionId } from './search';
+import { richText } from './text';
 
 const REFERENCE = commandReference(COMMANDS_MD, RIBBON_TABS, descriptionOf);
-
-type Page = 'home' | 'commands' | 'keys' | 'autocad' | 'privacy';
-
-interface Route {
-  readonly page: Page;
-  /** The command row asked for (`#commands/LINE`). */
-  readonly command?: string;
-}
-
-const TOPICS: readonly { page: Page; label: string; href: string }[] = [
-  { page: 'home', label: 'Getting started', href: '#' },
-  { page: 'commands', label: 'Command reference', href: '#commands' },
-  { page: 'keys', label: 'Keyboard card', href: '#keys' },
-  { page: 'autocad', label: 'Coming from AutoCAD', href: '#autocad' },
-  { page: 'privacy', label: 'Privacy', href: '#privacy' },
-];
-
-/** The topic an anchor names; an unknown one is the first page. */
-export function routeOf(hash: string): Route {
-  const [page = '', command] = hash.replace(/^#\/?/, '').split('/');
-  if (page === 'commands')
-    return command ? { page, command: decodeURIComponent(command) } : { page };
-  if (page === 'keys' || page === 'autocad' || page === 'privacy') return { page };
-  return { page: 'home' };
-}
 
 const subscribe = (f: () => void) => {
   window.addEventListener('hashchange', f);
   return () => window.removeEventListener('hashchange', f);
 };
 
+/** The element a section's anchor scrolls to: `#workflows/layers` is `workflows-layers`. */
+const anchorId = (page: string, sub: string) => `${page}-${sub}`;
+
 export function HelpApp() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const route = routeOf(hash);
-  const title = TOPICS.find((t) => t.page === route.page)!.label;
+  // The words searched, with the anchor they were typed at: a place asked for afterwards (a
+  // link, a search result, F1) shows at once, the search put away.
+  const [search, setSearch] = useState({ query: '', at: hash });
+  const query = search.at === hash ? search.query : '';
+  const searching = query.trim() !== '';
+  const title = HELP_PAGES.find((t) => t.page === route.page)?.label ?? 'Search';
   useEffect(() => {
     document.title = route.page === 'home' ? 'Triya CAD Help' : `${title} - Triya CAD Help`;
-    if (route.command === undefined) window.scrollTo(0, 0);
-  }, [route.page, route.command, title]);
+  }, [route.page, title]);
+  useEffect(() => {
+    if (route.page === 'commands' && route.sub !== undefined) return; // the reference scrolls
+    const to =
+      route.sub === undefined ? null : document.getElementById(anchorId(route.page, route.sub));
+    if (to) requestAnimationFrame(() => to.scrollIntoView({ block: 'start' }));
+    else window.scrollTo(0, 0);
+  }, [route.page, route.sub]);
+  const topic = MANUAL.find((t) => t.id === route.page);
   return (
     <div className="help">
       <header className="help-header">
         <h1>Triya CAD Help</h1>
+        <input
+          type="search"
+          className="help-search-all"
+          aria-label="Search help"
+          placeholder="Search help"
+          value={query}
+          onChange={(e) => setSearch({ query: e.target.value, at: hash })}
+        />
         <p>
           v{__APP_VERSION__} · <a href="/">Open Triya</a>
         </p>
@@ -73,9 +76,12 @@ export function HelpApp() {
       <div className="help-body">
         <nav aria-label="Help topics" className="help-nav">
           <ul>
-            {TOPICS.map((t) => (
+            {HELP_PAGES.map((t) => (
               <li key={t.page}>
-                <a href={t.href} aria-current={t.page === route.page ? 'page' : undefined}>
+                <a
+                  href={t.href}
+                  aria-current={!searching && t.page === route.page ? 'page' : undefined}
+                >
                   {t.label}
                 </a>
               </li>
@@ -83,11 +89,16 @@ export function HelpApp() {
           </ul>
         </nav>
         <main className="help-main">
-          {route.page === 'home' && <GettingStarted />}
-          {route.page === 'commands' && <Commands selected={route.command} />}
-          {route.page === 'keys' && <KeyboardCard />}
-          {route.page === 'autocad' && <ComingFromAutoCad />}
-          {route.page === 'privacy' && <Privacy />}
+          {searching ? (
+            <SearchResults query={query} />
+          ) : (
+            <>
+              {topic && <ManualTopicView topic={topic} />}
+              {route.page === 'commands' && <Commands selected={route.sub} />}
+              {route.page === 'keys' && <KeyboardCard />}
+              {route.page === 'autocad' && <ComingFromAutoCad />}
+            </>
+          )}
         </main>
       </div>
       <footer className="help-footer">
@@ -112,108 +123,109 @@ function Inline({ text }: { text: string }) {
 
 const Key = ({ k }: { k: string }) => <kbd>{k}</kbd>;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} id={id}>
       <h3>{title}</h3>
       {children}
     </section>
   );
 }
 
-function GettingStarted() {
+/** The manual's markup (text.ts): code, commands linked to the reference, keys, links, bold. */
+function Rich({ text }: { text: string }) {
   return (
     <>
-      <h2>Getting started</h2>
+      {richText(text).map((t, i) => {
+        switch (t.kind) {
+          case 'code':
+            return <code key={i}>{t.text}</code>;
+          case 'command':
+            return (
+              <a key={i} href={`#commands/${t.text}`}>
+                <code>{t.text}</code>
+              </a>
+            );
+          case 'key':
+            return <Key key={i} k={t.text} />;
+          case 'link':
+            return /^https:/.test(t.href!) ? (
+              <a key={i} href={t.href} target="_blank" rel="noreferrer">
+                {t.text}
+              </a>
+            ) : (
+              <a key={i} href={t.href}>
+                {t.text}
+              </a>
+            );
+          case 'bold':
+            return <strong key={i}>{t.text}</strong>;
+          default:
+            return <Fragment key={i}>{t.text}</Fragment>;
+        }
+      })}
+    </>
+  );
+}
+
+function ManualTopicView({ topic }: { topic: ManualTopic }) {
+  return (
+    <>
+      <h2>{topic.title}</h2>
       <p>
-        Triya CAD is 2D drafting in the browser: it opens DXF and DWG drawings, works the way
-        AutoCAD does, and saves DXF. Everything happens on this device.
+        <Rich text={topic.intro} />
       </p>
-      <Section title="Open and save">
-        <ul>
-          <li>
-            Open a drawing with Open drawing… on the start screen, <Key k="Ctrl+O" />, or drop DXF
-            and DWG files on the window. New drawing starts from a template.
+      {topic.sections.length > 3 && topic.id !== 'home' && (
+        <nav aria-label="On this page" className="help-toc">
+          <ul>
+            {topic.sections.map((s) => (
+              <li key={s.id}>
+                <a href={`#${topic.id}/${s.id}`}>{s.title}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {topic.sections.map((s) => (
+        <Section key={s.id} title={s.title} id={anchorId(topic.id, s.id)}>
+          {s.intro && (
+            <p>
+              <Rich text={s.intro} />
+            </p>
+          )}
+          <ul>
+            {s.items.map((item) => (
+              <li key={item}>
+                <Rich text={item} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ))}
+    </>
+  );
+}
+
+function SearchResults({ query }: { query: string }) {
+  const results = useMemo(() => searchHelp(query, REFERENCE), [query]);
+  return (
+    <>
+      <h2>Search</h2>
+      <p role="status">
+        {results.length === 0
+          ? `Nothing found for “${query.trim()}”.`
+          : `${results.length} found for “${query.trim()}”.`}
+      </p>
+      <ol aria-label="Search results" className="help-results">
+        {results.slice(0, 50).map((r) => (
+          <li key={r.href}>
+            <a href={r.href}>
+              <strong>{r.title}</strong> <span className="help-result-topic">{r.topic}</span>
+            </a>
+            <p>{r.snippet}</p>
           </li>
-          <li>
-            <Key k="Ctrl+S" /> saves as AutoCAD 2018 DXF (AC1032). In Chrome and Edge the file is
-            saved in place; in Firefox and Safari it is downloaded. A drawing opened from a DWG or
-            an older DXF is saved as a new .dxf.
-          </li>
-          <li>Unsaved work is autosaved in the browser and offered back if the page closes.</li>
-        </ul>
-      </Section>
-      <Section title="The command line">
-        <ul>
-          <li>
-            Type a command or its alias (<code>L</code> for LINE) and press <Key k="Enter" /> or{' '}
-            <Key k="Space" />. The command asks its prompts there; the options in square brackets
-            are taken by typing their capital letters.
-          </li>
-          <li>
-            <Key k="Esc" /> cancels. <Key k="Enter" /> at <code>Command:</code> repeats the last
-            command. <Key k="↑" /> and <Key k="↓" /> recall what you typed, <Key k="F2" /> shows the
-            history.
-          </li>
-          <li>
-            Dynamic Input (<Key k="F12" />) shows the prompt and its fields at the cursor.{' '}
-            <Key k="Ctrl+K" /> finds any command, setting or action by name.
-          </li>
-          <li>
-            Commands marked transparent in the command reference run inside another one with an
-            apostrophe: <code>&apos;ZOOM</code>.
-          </li>
-        </ul>
-      </Section>
-      <Section title="Drawing precisely">
-        <ul>
-          <li>
-            Object snaps (<Key k="F3" />
-            ), Ortho (<Key k="F8" />
-            ), Polar tracking (
-            <Key k="F10" />) and object snap tracking (<Key k="F11" />) are on the status bar.
-            Shift+right-click at a point prompt opens the object snap menu.
-          </li>
-          <li>
-            Points are typed as <code>x,y</code>, <code>@dx,dy</code> relative to the last point or{' '}
-            <code>@distance&lt;angle</code>.
-          </li>
-        </ul>
-      </Section>
-      <Section title="Selecting">
-        <ul>
-          <li>
-            Click an object to select it. Drag left to right for a window (objects inside it), right
-            to left for a crossing (objects it touches). Shift+click removes, <Key k="Ctrl+A" />{' '}
-            selects everything.
-          </li>
-          <li>
-            Selected objects show grips; the Properties palette (<Key k="Ctrl+1" />) edits them.
-          </li>
-        </ul>
-      </Section>
-      <Section title="Plotting">
-        <ul>
-          <li>
-            PLOT (<Key k="Ctrl+P" />) plots the model or a layout to PDF, with page setups and your
-            own .ctb and .stb plot style tables.
-          </li>
-        </ul>
-      </Section>
-      <Section title="Getting help">
-        <ul>
-          <li>
-            Press <Key k="F1" /> while a command runs to see it in the{' '}
-            <a href="#commands">command reference</a>; F1 at <code>Command:</code>, HELP or Tools
-            &gt; Help &gt; Help open these pages.
-          </li>
-          <li>
-            The <a href="#keys">keyboard card</a> lists the shortcut keys and the aliases of the
-            everyday commands, and <a href="#autocad">Coming from AutoCAD</a> what is the same and
-            what differs.
-          </li>
-        </ul>
-      </Section>
+        ))}
+      </ol>
     </>
   );
 }
@@ -416,7 +428,7 @@ function ComingFromAutoCad() {
     <>
       <h2>Coming from AutoCAD</h2>
       {GUIDE.map((s) => (
-        <Section key={s.title} title={s.title}>
+        <Section key={s.title} title={s.title} id={anchorId('autocad', sectionId(s.title))}>
           <ul>
             {s.items.map((i) => (
               <li key={i.text}>
@@ -453,53 +465,3 @@ const REFERENCE_ID = new Map(
     s.commands.flatMap((c) => c.names.map((n) => [n, c.id] as const)),
   ),
 );
-
-function Privacy() {
-  return (
-    <>
-      <h2>Privacy</h2>
-      <p>
-        <strong>Drawings never leave this device.</strong> Triya has no account, no cookies and no
-        analytics, and it opens, edits, saves and plots your drawings in the browser itself.
-      </p>
-      <Section title="What goes over the network">
-        <ul>
-          <li>
-            The app itself, when you first open it, and its updates: the service worker checks for a
-            new version and offers it; it is never loaded behind your back. Installed, Triya works
-            offline.
-          </li>
-          <li>
-            An error report, only if you choose to send one. When something goes wrong Triya offers
-            a report and shows all of it before you decide: the error and where in the app it
-            happened, your browser and system, the app version and how many objects of each kind the
-            drawing holds. Its text is scrubbed of every name and string the drawing holds, and it
-            never contains the drawing, its file name or paths. Send Report sends it to{' '}
-            <code>report.openengtools.com</code>, which files it as an issue for the developers;
-            Don’t Send discards it. Options &gt; System turns the offers off.
-          </li>
-          <li>
-            Links you click (the source code, Open Engineering Tools) open in a tab of their own.
-          </li>
-        </ul>
-        <p>Nothing else: Triya’s tests run the app with the network cut off to keep it so.</p>
-      </Section>
-      <Section title="What is kept on this device">
-        <ul>
-          <li>Your settings, aliases and keys, and the recent drawings list.</li>
-          <li>Autosaves of unsaved work, offered back when the page closes unexpectedly.</li>
-          <li>
-            Files you add: fonts, hatch patterns, plot style tables, linetypes, layer states,
-            library blocks, reference files and pasted pictures.
-          </li>
-          <li>The app’s files, so it opens offline.</li>
-        </ul>
-        <p>
-          They are in this browser’s storage for the app (IndexedDB, the origin-private file system
-          and the offline cache), which no other site can read. Options &gt; System &gt; Clear all
-          local data removes all of it, and the next visit is a first visit.
-        </p>
-      </Section>
-    </>
-  );
-}

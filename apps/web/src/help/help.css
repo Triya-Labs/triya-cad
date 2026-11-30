@@ -142,6 +142,40 @@ kbd {
 .help-search [role='status'] {
   color: var(--help-muted);
 }
+.help-header .help-search-all {
+  flex: 0 1 360px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--help-border);
+  border-radius: 4px;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font: inherit;
+}
+.help-main section[id] {
+  scroll-margin-top: 8px;
+}
+.help-toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0;
+  list-style: none;
+}
+.help-results {
+  padding-left: 20px;
+}
+.help-results li {
+  margin: 12px 0;
+}
+.help-results p {
+  margin: 2px 0 0;
+  color: var(--help-muted);
+}
+.help-result-topic {
+  color: var(--help-muted);
+  font-size: 0.9em;
+}
 .help-command {
   margin: 8px 0;
   padding: 10px 14px;

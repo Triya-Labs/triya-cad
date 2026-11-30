@@ -1,16 +1,16 @@
 // The start screen (UI_SPEC.md §10; M5-10 New/Templates/Open, M2-14/M2-32 Recent drawings, M7-07
 // the rest), shown while no drawing is open, as AutoCAD 2024's Start tab is: Start (New drawing
 // from the default template, Templates..., Open drawing..., and Open PDF..., which opens a PDF
-// in a new drawing to red-line it, redline.ts), Learn (the "Coming from AutoCAD" guide, the
-// keyboard shortcuts and the project's pages), Recent drawings with their pictures, Samples from
-// the public corpus, and the privacy statement with the version.
-import { useId, useRef, useState } from 'react';
-import { Modal } from './AttributeDialogs';
+// in a new drawing to red-line it, redline.ts), Learn (links opening the help's "Coming from
+// AutoCAD" guide, keyboard card and pages in the help tab, never a dialog over the start screen
+// (M10-17), and the project's pages), Recent drawings with their pictures, Samples from the public
+// corpus, and the privacy statement with the version.
+import { useId, useRef } from 'react';
 import { RecentDrawings } from './RecentDrawings';
 import type { RecentEntry } from './recent';
 import { Icon } from './ribbon/Icon';
 import type { IconName } from './ribbon/icons';
-import { GUIDE, LEARN_LINKS, SAMPLES, type Sample } from './start-screen';
+import { LEARN_LINKS, SAMPLES, type Sample } from './start-screen';
 
 export function StartScreen({
   recent,
@@ -20,7 +20,6 @@ export function StartScreen({
   onOpenPdf,
   onOpenRecent,
   onSample,
-  onShortcuts,
 }: {
   recent: readonly RecentEntry[];
   onNew: () => void;
@@ -29,10 +28,8 @@ export function StartScreen({
   onOpenPdf: (file: File) => void;
   onOpenRecent: (key: string) => void;
   onSample: (sample: Sample) => void;
-  onShortcuts: () => void;
 }) {
   const pdfInput = useRef<HTMLInputElement>(null);
-  const [guide, setGuide] = useState(false);
   return (
     <div className="start" data-testid="start">
       <div className="start-page">
@@ -74,16 +71,15 @@ export function StartScreen({
             <section aria-labelledby="start-learn">
               <h2 id="start-learn">Learn</h2>
               <ul className="start-actions">
-                <Action
-                  icon="style_guide"
-                  label="Coming from AutoCAD"
-                  onClick={() => setGuide(true)}
-                />
-                <Action icon="keyboard" label="Keyboard shortcuts…" onClick={onShortcuts} />
                 {LEARN_LINKS.map((l) => (
                   <li key={l.href}>
-                    <a className="start-action" href={l.href} target="_blank" rel="noreferrer">
-                      <Icon name="link" />
+                    <a
+                      className="start-action"
+                      href={l.href}
+                      target={l.target}
+                      rel={l.target === '_blank' ? 'noreferrer' : undefined}
+                    >
+                      <Icon name={l.icon} />
                       <span className="start-action-label">{l.label}</span>
                     </a>
                   </li>
@@ -127,7 +123,6 @@ export function StartScreen({
           </p>
         </footer>
       </div>
-      {guide && <ComingFromAutoCad onClose={() => setGuide(false)} />}
     </div>
   );
 }
@@ -162,55 +157,5 @@ function Action({
         )}
       </button>
     </li>
-  );
-}
-
-/** The "Coming from AutoCAD" guide (UI_SPEC.md §10), its content in start-screen.ts. */
-export function ComingFromAutoCad({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal
-      label="Coming from AutoCAD"
-      className="coming-from-autocad"
-      onOk={onClose}
-      onCancel={onClose}
-    >
-      <div className="guide-body" tabIndex={0} aria-label="Guide">
-        {GUIDE.map((s) => (
-          <section key={s.title} aria-label={s.title}>
-            <h3>{s.title}</h3>
-            <ul>
-              {s.items.map((i) => (
-                <li key={i.text}>
-                  <p>{i.text}</p>
-                  {(i.commands || i.keys) && (
-                    <p className="guide-terms">
-                      {i.commands?.map((c) => (
-                        <code
-                          key={c.name}
-                          title={c.aliases?.length ? `Aliases: ${c.aliases.join(', ')}` : undefined}
-                        >
-                          {c.name}
-                          {c.aliases?.length ? ` (${c.aliases.join(', ')})` : ''}
-                        </code>
-                      ))}
-                      {i.keys?.map((k) => (
-                        <span key={k.key} className="guide-key">
-                          <kbd>{k.key}</kbd> {k.label}
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-      <div className="cad-dialog-buttons">
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </Modal>
   );
 }

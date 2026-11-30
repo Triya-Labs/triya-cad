@@ -72,7 +72,8 @@ const slug = (s: string): string =>
 
 function availabilityOf(status: string): Availability {
   if (/^(x|✓)/.test(status)) return 'available';
-  if (status.startsWith('~')) return 'partial';
+  // `~`, or the word, as a few rows write it (VPORTS: "partial (M1-22 part 4): …").
+  if (status.startsWith('~') || /^partial\b/i.test(status)) return 'partial';
   return 'planned';
 }
 
@@ -218,6 +219,13 @@ export function findCommand(
 
 /** Where the help lives: the app's own pages, so they open offline as the app does. */
 export const HELP_PATH = '/help/';
+
+/**
+ * The browser tab the help opens in (M10-17): one, named, so F1 again shows its new topic there,
+ * as AutoCAD's help window does. Opened without window features, so it is a tab and not a pop-up
+ * window.
+ */
+export const HELP_TARGET = 'triya-help';
 
 /**
  * The help for `command` (the command running when F1 or 'HELP was pressed): its topic in the

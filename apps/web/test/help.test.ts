@@ -102,6 +102,10 @@ describe('the command reference', () => {
     expect(findCommand(reference, 'ABOUT')!.ribbon).toEqual(['Tools > Help > About']);
   });
 
+  it('reads a status written as the word partial as partly available (M10-17)', () => {
+    expect(findCommand(reference, 'MVIEW')?.availability).toBe('partial');
+  });
+
   it('keeps the options readable: no task or pull request numbers', () => {
     for (const c of all) expect(c.options, c.title).not.toMatch(/#\d+|\bM\d+-\d+|DEC-\d+/);
   });

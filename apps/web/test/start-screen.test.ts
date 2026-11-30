@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { builtinCommands } from '@triya/engine';
 import { describe, expect, it } from 'vitest';
 import { KEY_ACTIONS } from '../src/keymap';
+import { HELP_TARGET } from '../src/help/reference';
 import { GUIDE, LEARN_LINKS, SAMPLES } from '../src/start-screen';
 
 const repo = (p: string) => fileURLToPath(new URL(`../../../${p}`, import.meta.url));
@@ -90,10 +91,17 @@ describe('Coming from AutoCAD', () => {
 describe('learn links', () => {
   it("open the app's help pages (M10-04) and the project pages over https", () => {
     expect(LEARN_LINKS.map((l) => [l.label, l.href])).toEqual([
+      ['Coming from AutoCAD', '/help/#autocad'],
+      ['Keyboard card', '/help/#keys'],
       ['Help', '/help/'],
       ['Command reference', '/help/#commands'],
       ['Source code and issues', 'https://github.com/shubhs650/triya-cad-2d'],
       ['Open Engineering Tools', 'https://openengtools.com/'],
     ]);
+  });
+
+  it('open the help in its one browser tab and other sites in a tab of their own (M10-17)', () => {
+    for (const l of LEARN_LINKS)
+      expect(l.target, l.label).toBe(l.href.startsWith('/help/') ? HELP_TARGET : '_blank');
   });
 });
