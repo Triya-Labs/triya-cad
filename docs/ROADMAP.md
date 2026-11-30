@@ -685,6 +685,8 @@ Every task has: **ID**, **title**, **acceptance** (what the test proves), option
 
 - [ ] **M10-08** Deploy the error-report worker (added by M7-08 part 1, #639): `services/report-worker` is built and tested, but filing reports needs what only the owner holds: a Cloudflare account with the `openengtools.com` zone (the `report.openengtools.com` custom domain), a private triage repository with an `error-report` label (its name goes in `wrangler.toml`'s `TRIAGE_REPO`), and a fine-grained GitHub token with Issues: write on it only (`wrangler secret put GITHUB_TOKEN`); see `services/report-worker/README.md`. **Acceptance:** a report sent from the production app files an issue in the triage repository. *Why:* until then Send Report says the report could not be sent.
 
+- [x] (#716) **M10-15** Cloudflare Pages preview of the app (owner ask, 2026-11-30): a workflow builds `apps/web` (its `_headers` CSP included, M10-05) and uploads it to a Cloudflare Pages project as a preview, `main` at a stable preview address and each same-repository PR at its own, without touching the production deploy (M10-06). It needs what only the owner holds: a Cloudflare account, an API token with Pages: Edit, and the Pages project. **Acceptance:** the workflow is in place, tested in `tests/ci`, does nothing until the owner's settings exist, and the steps to switch it on are written down. *Why:* the owner wants to see the site live before the release. **Done (#716, DEC-107):** `.github/workflows/preview.yml`, pinned by `tests/ci/preview.test.ts`; it starts once the repository variable `CLOUDFLARE_PAGES_PROJECT` is set, and the owner's steps are `docs/SETUP.md` Part 7 (needs-human #717).
+
 ---
 
 ## Post-v1 (not scheduled; do not start)

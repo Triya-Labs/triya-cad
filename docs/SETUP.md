@@ -111,3 +111,16 @@ Note: a thread started by a scheduled task does not wait out a usage-limit; it s
 | M8 | Spot-check a sample of B16.5/B16.47 table values |
 | M9 | Add the Emscripten/Docker setup script the M9-01 thread specifies to the project environment; AUDIT a file with `TRIYA_CONSTRAINTS` |
 | M10 | Private corpus sweep, two drafter test sessions, decide public-repo date, flip Cloudflare Pages to production domain |
+| M10-15 | Switch on the Cloudflare Pages preview (Part 7) |
+
+## Part 7 — Cloudflare Pages preview (M10-15, DEC-107)
+
+`.github/workflows/preview.yml` builds the app and uploads it to a Cloudflare Pages project: `main` to `https://preview.<project>.pages.dev`, each PR from this repository to `https://pr-<number>.<project>.pages.dev`. It does nothing until these exist. The project's production branch is `production`, so no preview ever becomes the production site; the release (M10-06) deploys that.
+
+1. **API token.** Cloudflare dashboard > My Profile > API Tokens > Create Token > Create Custom Token. Permission: *Account* > *Cloudflare Pages* > *Edit*; Account Resources: your account. Copy the token.
+2. **Account ID.** Cloudflare dashboard > Workers & Pages: the Account ID in the right-hand column.
+3. **Pages project.** From any folder, with the token: `CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler@4.156.2 pages project create triya-cad --production-branch=production`. Any free name works; it becomes `<name>.pages.dev`.
+4. **GitHub.** Repository > Settings > Secrets and variables > Actions. *Secrets*: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. *Variables*: `CLOUDFLARE_PAGES_PROJECT` = the project name from step 3.
+5. **First preview.** Actions > Preview > Run workflow on `main`, or wait for the next merge. The run's summary and the repository's *preview* environment show the address.
+
+Preview addresses are public. To keep them to yourself, turn on Cloudflare Access for the project's preview deployments in the Pages project's settings.
