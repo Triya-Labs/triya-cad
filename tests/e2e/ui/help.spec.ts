@@ -4,6 +4,8 @@
 // topic in the command reference, as AutoCAD's F1 does, and the command goes on. The help has
 // the command reference generated from docs/COMMANDS.md, the keyboard card, the Coming from
 // AutoCAD guide and the privacy page. Their data is unit-tested in apps/web/test/help.test.ts.
+// M10-17: every entry point opens a browser tab, never a pop-up window or a dialog; the manual's
+// topics (workflows, settings, files and formats) and the search across all of help.
 // TRIYA_SHOTS=<dir> writes screenshots there.
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
@@ -24,6 +26,61 @@ async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env['TRIYA_SHOTS'];
   if (dir) await page.screenshot({ path: path.join(dir, `${name}.png`) });
 }
+
+/**
+ * Whether `help` is a browser tab rather than a pop-up window: a window opened with features (a
+ * size, `popup`) is a pop-up, whose menu bar and toolbar the page reads as hidden (HTML's BarProp).
+ */
+const isTab = (help: Page) => help.evaluate(() => window.menubar.visible && window.toolbar.visible);
+
+test('every Help entry point opens the help in a browser tab, not a pop-up or a dialog', async ({
+  page,
+}) => {
+  // M10-17 (owner, 2026-11-30): the help opens in a new tab, not a pop-up. Each entry point opens
+  // its topic in the help tab, and nothing is left open over the app.
+  await page.goto(app.url);
+  const learn = page.getByRole('navigation', { name: 'Start' });
+  const entries: readonly [string, () => Promise<unknown>, RegExp][] = [
+    ['Help', () => learn.getByRole('link', { name: 'Help', exact: true }).click(), /\/help\/$/],
+    [
+      'Coming from AutoCAD',
+      () => learn.getByRole('link', { name: 'Coming from AutoCAD' }).click(),
+      /\/help\/#autocad$/,
+    ],
+    [
+      'Keyboard card',
+      () => learn.getByRole('link', { name: 'Keyboard card' }).click(),
+      /\/help\/#keys$/,
+    ],
+    [
+      'Command reference',
+      () => learn.getByRole('link', { name: 'Command reference' }).click(),
+      /\/help\/#commands$/,
+    ],
+    [
+      'Tools > Help > Help',
+      async () => {
+        await page.getByRole('tab', { name: 'Tools', exact: true }).click();
+        await page
+          .getByRole('group', { name: 'Help' })
+          .getByRole('button', { name: 'Help', exact: true })
+          .click();
+      },
+      /\/help\/$/,
+    ],
+    ['F1', () => page.keyboard.press('F1'), /\/help\/$/],
+  ];
+  for (const [entry, open, url] of entries) {
+    const opened = page.waitForEvent('popup');
+    await open();
+    const help = await opened;
+    await expect(help, entry).toHaveURL(url);
+    await expect(help.getByRole('heading', { level: 1 }), entry).toHaveText('Triya CAD Help');
+    expect(await isTab(help), entry).toBe(true);
+    await expect(page.getByRole('dialog'), entry).toHaveCount(0);
+    await help.close();
+  }
+});
 
 test('Tools > Help opens the help: command reference, keyboard card, guide and privacy', async ({
   page,
@@ -92,6 +149,57 @@ test('Tools > Help opens the help: command reference, keyboard card, guide and p
   await help.goBack();
   await expect(help).toHaveURL(/#autocad$/);
   await expect(main.getByRole('region', { name: 'Files' })).toBeVisible();
+});
+
+test('the manual: workflows, settings, files and formats, and a search across all of help', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(new URL('/help/#workflows/layers', app.url).href);
+  const nav = page.getByRole('navigation', { name: 'Help topics' });
+  for (const name of ['Workflows', 'Settings', 'Files and formats'])
+    await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Workflows', level: 2 })).toBeVisible();
+  // The section an anchor names is scrolled to.
+  const layers = main.getByRole('region', { name: 'Layers and properties' });
+  await expect(layers.getByRole('heading', { level: 3 })).toBeInViewport();
+  await expect(page).toHaveTitle('Workflows - Triya CAD Help');
+  await shot(page, '7-workflows');
+
+  // A command the manual names links to its row in the command reference.
+  await layers.getByRole('link', { name: 'LAYERSTATE', exact: true }).first().click();
+  await expect(page).toHaveURL(/#commands\/LAYERSTATE$/);
+  await expect(main.getByRole('article', { name: /^LAYERSTATE/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+
+  await nav.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/#settings$/);
+  for (const name of ['Options', 'Drafting Settings', 'System variables'])
+    await expect(main.getByRole('region', { name })).toBeVisible();
+  await shot(page, '8-settings');
+  await nav.getByRole('link', { name: 'Files and formats', exact: true }).click();
+  await expect(page).toHaveURL(/#files$/);
+  await expect(main.getByRole('region', { name: 'Saving' })).toContainText('AC1032');
+  await shot(page, '9-files');
+
+  // The search finds sections of every topic and the commands, and a result opens its place.
+  const search = page.getByRole('searchbox', { name: 'Search help' });
+  await search.fill('plot style');
+  const results = main.getByRole('list', { name: 'Search results' });
+  await expect(results.getByRole('link', { name: /Plotting and publishing/ })).toBeVisible();
+  await expect(results.getByRole('link', { name: /PLOTSTYLE/ })).toBeVisible();
+  await shot(page, '10-search');
+  await results.getByRole('link', { name: /Plotting and publishing/ }).click();
+  await expect(page).toHaveURL(/#workflows\/plotting$/);
+  await expect(search).toHaveValue('');
+  await expect(
+    main
+      .getByRole('region', { name: 'Plotting and publishing' })
+      .getByRole('heading', { level: 3 }),
+  ).toBeInViewport();
 });
 
 test("F1 and 'HELP open the topic of the command running, which goes on", async ({ page }) => {

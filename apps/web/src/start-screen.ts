@@ -20,6 +20,7 @@ import viewportOverrides from '../../../corpus/public/self-authored/viewport-ove
 import viewportOverridesPicture from '../../../corpus/public/refs/golden/self-authored/viewport-overrides.dxf/layout-Layout1.png?url';
 import wipeoutDoor from '../../../corpus/public/third-party/ezdxf/examples_dxf/wipeout_door.dxf?url';
 import wipeoutDoorPicture from '../../../corpus/public/refs/golden/ezdxf/examples_dxf/wipeout_door.dxf/model.png?url';
+import { HELP_TARGET } from './help/reference';
 
 export interface Sample {
   readonly id: string;
@@ -125,17 +126,40 @@ export {
 export interface LearnLink {
   readonly label: string;
   readonly href: string;
+  readonly icon: 'style_guide' | 'keyboard' | 'link';
+  /**
+   * The help pages open in the one help tab F1 opens (M10-17: a browser tab, never a dialog or a
+   * pop-up window over the start screen); other sites in a tab of their own.
+   */
+  readonly target: typeof HELP_TARGET | '_blank';
 }
 
 /**
- * The help pages are the app's own (M10-04), kept offline with it; each link opens a tab of its
- * own, as AutoCAD's help opens in the browser.
+ * The help pages are the app's own (M10-04), kept offline with it; as AutoCAD's help, they open
+ * in the browser.
  */
 export const LEARN_LINKS: readonly LearnLink[] = [
-  { label: 'Help', href: '/help/' },
-  { label: 'Command reference', href: '/help/#commands' },
-  { label: 'Source code and issues', href: 'https://github.com/shubhs650/triya-cad-2d' },
-  { label: 'Open Engineering Tools', href: 'https://openengtools.com/' },
+  {
+    label: 'Coming from AutoCAD',
+    href: '/help/#autocad',
+    icon: 'style_guide',
+    target: HELP_TARGET,
+  },
+  { label: 'Keyboard card', href: '/help/#keys', icon: 'keyboard', target: HELP_TARGET },
+  { label: 'Help', href: '/help/', icon: 'link', target: HELP_TARGET },
+  { label: 'Command reference', href: '/help/#commands', icon: 'link', target: HELP_TARGET },
+  {
+    label: 'Source code and issues',
+    href: 'https://github.com/shubhs650/triya-cad-2d',
+    icon: 'link',
+    target: '_blank',
+  },
+  {
+    label: 'Open Engineering Tools',
+    href: 'https://openengtools.com/',
+    icon: 'link',
+    target: '_blank',
+  },
 ];
 
 /** A sample's bytes, fetched from the app itself (offline from the service worker's cache). */

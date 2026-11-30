@@ -224,7 +224,7 @@ import { RedlinePanel } from './RedlinePanel';
 import { redline, redlineDrawingName } from './redline';
 import { StartScreen } from './StartScreen';
 import { sampleFile, type Sample } from './start-screen';
-import { helpUrl } from './help/reference';
+import { HELP_TARGET, helpUrl } from './help/reference';
 import { Autosaver, RecoveryOffers } from './recovery';
 import { indexedDbRecovery, webLocks } from './recovery-browser';
 import { Ribbon, type AppWindow } from './Ribbon';
@@ -355,12 +355,13 @@ const PICTURE_WAIT_MS = 10_000;
 
 /** Disposes `c` now, or once the picture being copied from it is in. */
 /**
- * The help pages (M10-04) in a tab of their own, on the topic of `command` (the command running):
- * one tab, named, so F1 again shows the new topic there, as AutoCAD's help window does. False when
- * the browser kept the tab from opening (a pop-up blocker).
+ * The help pages (M10-04) in a browser tab of their own (M10-17: never a pop-up window), on the
+ * topic of `command` (the command running): one tab, named, so F1 again shows the new topic there,
+ * as AutoCAD's help window does. False when the browser kept the tab from opening (a pop-up
+ * blocker).
  */
 function openHelp(command?: string): boolean {
-  const tab = window.open(helpUrl(command), 'triya-help');
+  const tab = window.open(helpUrl(command), HELP_TARGET);
   tab?.focus();
   return tab !== null;
 }
@@ -3225,7 +3226,6 @@ export function App() {
               onOpenPdf={(file) => void openPdfToRedline(file)}
               onOpenRecent={(key) => void openRecent(key)}
               onSample={openSample}
-              onShortcuts={() => setShortcutEditor(true)}
             />
           )}
         </main>

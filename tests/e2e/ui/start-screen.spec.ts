@@ -1,11 +1,12 @@
 // M7-07 (UI_SPEC.md §10, PRD FR-Z2): the start screen. Smoke: Start (New drawing, Templates...,
-// Open drawing..., Open PDF...), Learn (Coming from AutoCAD, Keyboard shortcuts..., the project's
-// pages), Samples from the public corpus, the privacy statement and the version. A sample opens as
-// a drawing. Open PDF opens the PDF in a new drawing, its first page attached at its printed size
-// (the Triya ISO template: millimetres, so 25.4 units a page inch), and offers to calibrate its
-// scale: Calibrate scale runs SCALE Reference on the underlay about the origin up to the two
-// picks, which the drafter gives, then the true distance. The PDF underlay test drawing's page has
-// a black 1 in grid; corners (1, 1) and (3, 1) in are 50.8 mm apart, which the drafter says is 50.
+// Open drawing..., Open PDF...), Learn (links opening the help's Coming from AutoCAD, keyboard
+// card and pages in the help tab, M10-17, and the project's pages), Samples from the public
+// corpus, the privacy statement and the version. A sample opens as a drawing. Open PDF opens the
+// PDF in a new drawing, its first page attached at its printed size (the Triya ISO template:
+// millimetres, so 25.4 units a page inch), and offers to calibrate its scale: Calibrate scale runs
+// SCALE Reference on the underlay about the origin up to the two picks, which the drafter gives,
+// then the true distance. The PDF underlay test drawing's page has a black 1 in grid; corners
+// (1, 1) and (3, 1) in are 50.8 mm apart, which the drafter says is 50.
 // TRIYA_SHOTS=<dir> saves the PR's screenshots.
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -69,10 +70,11 @@ test.describe('start screen', () => {
     const startNav = s.getByRole('navigation', { name: 'Start' });
     for (const name of ['New drawing', 'Templates…', 'Open drawing…', 'Open PDF…'])
       await expect(startNav.getByRole('button', { name })).toBeVisible();
-    for (const name of ['Coming from AutoCAD', 'Keyboard shortcuts…'])
-      await expect(startNav.getByRole('button', { name })).toBeVisible();
-    // The help pages are the app's own (M10-04), so they open offline too.
+    // The help pages are the app's own (M10-04), so they open offline too, in the one help tab
+    // F1 opens (M10-17); the project's pages each in a tab of their own.
     for (const [name, href] of [
+      ['Coming from AutoCAD', /^\/help\/#autocad$/],
+      ['Keyboard card', /^\/help\/#keys$/],
       ['Help', /^\/help\/$/],
       ['Command reference', /^\/help\/#commands$/],
       ['Source code and issues', /^https:\/\//],
@@ -80,7 +82,10 @@ test.describe('start screen', () => {
     ] as const) {
       const link = startNav.getByRole('link', { name, exact: true });
       await expect(link).toHaveAttribute('href', href);
-      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute(
+        'target',
+        String(href).includes('help') ? 'triya-help' : '_blank',
+      );
     }
     const samples = s.getByRole('region', { name: 'Samples' });
     await expect(samples.getByRole('button')).toHaveCount(6);
@@ -96,30 +101,20 @@ test.describe('start screen', () => {
     await expect(s.getByText(/v\d+\.\d+\.\d+ beta/)).toBeVisible();
     await shot(page, '1-start-screen');
 
-    // The guide: a dialog, keyboard-closed.
-    await startNav.getByRole('button', { name: 'Coming from AutoCAD' }).click();
-    const guide = page.getByRole('dialog', { name: 'Coming from AutoCAD' });
-    await expect(guide).toBeVisible();
+    // The guide opens in the help tab, not a dialog over the start screen (M10-17).
+    const opened = page.waitForEvent('popup');
+    await startNav.getByRole('link', { name: 'Coming from AutoCAD' }).click();
+    const help = await opened;
+    await expect(help).toHaveURL(/\/help\/#autocad$/);
     for (const name of [
       'What works as in AutoCAD',
       'Files',
       'What is different',
       'Red-lining a PDF',
     ])
-      await expect(guide.getByRole('region', { name })).toBeVisible();
-    // The guide's text takes the focus, so the arrow keys scroll it; Tab reaches Close.
-    await expect(guide.getByLabel('Guide')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(guide.getByRole('button', { name: 'Close' })).toBeFocused();
-    await shot(page, '2-coming-from-autocad');
-    await page.keyboard.press('Escape');
-    await expect(guide).toHaveCount(0);
-
-    await startNav.getByRole('button', { name: 'Keyboard shortcuts…' }).click();
-    const keys = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
-    await expect(keys).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(keys).toHaveCount(0);
+      await expect(help.getByRole('main').getByRole('region', { name })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await help.close();
   });
 
   test('a sample opens as a drawing', async ({ page }) => {

@@ -1267,46 +1267,6 @@ button {
   border: 1px solid var(--chrome-border);
 }
 
-.cad-dialog.coming-from-autocad {
-  width: min(640px, calc(100vw - 32px));
-  max-width: min(640px, calc(100vw - 32px));
-}
-
-.guide-body {
-  max-height: min(60vh, 520px);
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.guide-body h3 {
-  margin: 12px 0 4px;
-  font-size: 13px;
-}
-
-.guide-body ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.guide-body li p {
-  margin: 0 0 4px;
-}
-
-.guide-terms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  color: var(--chrome-text-muted);
-}
-
-.guide-terms code,
-.guide-terms kbd {
-  padding: 0 4px;
-  border: 1px solid var(--chrome-border);
-  border-radius: 3px;
-  font-size: 12px;
-}
-
 /* M7-07: the card over a drawing opened from a PDF on the start screen (redline.ts). */
 .redline-panel {
   position: absolute;
