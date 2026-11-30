@@ -689,6 +689,8 @@ Every task has: **ID**, **title**, **acceptance** (what the test proves), option
 
 - [x] (#716) **M10-15** Cloudflare Pages preview of the app (owner ask, 2026-11-30): a workflow builds `apps/web` (its `_headers` CSP included, M10-05) and uploads it to a Cloudflare Pages project as a preview, `main` at a stable preview address and each same-repository PR at its own, without touching the production deploy (M10-06). It needs what only the owner holds: a Cloudflare account, an API token with Pages: Edit, and the Pages project. **Acceptance:** the workflow is in place, tested in `tests/ci`, does nothing until the owner's settings exist, and the steps to switch it on are written down. *Why:* the owner wants to see the site live before the release. **Done (#716, DEC-107):** `.github/workflows/preview.yml`, pinned by `tests/ci/preview.test.ts`; it starts once the repository variable `CLOUDFLARE_PAGES_PROJECT` is set, and the owner's steps are `docs/SETUP.md` Part 7 (needs-human #717).
 
+- [~] (thread: Move drawing tabs below ribbon) **M10-16** The open-drawings tab bar sits below the ribbon, as AutoCAD's file tabs do, not in the title bar above it (owner ask, 2026-11-30): its own row between the ribbon and the drawing area, keeping hover preview, drag to reorder, dirty dot, close and keyboard behaviour; the Tab order follows (title bar, ribbon, drawing tabs, drawing area). **Acceptance:** a Playwright test finds the tab bar under the ribbon and over the drawing area and the Tab order with the drawing tabs after the ribbon; the drawing area keeps its size in the test suites; UI_SPEC.md §1 shows the new layout. *Why:* the owner asked for it.
+
 ---
 
 ## Post-v1 (not scheduled; do not start)
