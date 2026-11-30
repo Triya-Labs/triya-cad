@@ -76,7 +76,7 @@ The public manifest is `corpus/corpus.json`; the private one is `corpus/private/
   "$schema": "./corpus.schema.json",
   "schemaVersion": 1,
   "sources": {
-    "self-authored": { "name": "Triya CAD 2D owner-authored drawings", "url": "https://github.com/shubhs650/triya-cad-2d", "license": "MIT", "licenseFile": "../LICENSE" },
+    "self-authored": { "name": "Triya CAD owner-authored drawings", "url": "https://github.com/shubhs650/triya-cad-2d", "license": "MIT", "licenseFile": "../LICENSE" },
     "ezdxf": { "name": "ezdxf example and integration-test drawings", "url": "https://github.com/mozman/ezdxf", "commit": "5265e6e…", "license": "MIT", "licenseFile": "public/LICENSES/ezdxf-MIT.txt" }
   },
   "files": [{

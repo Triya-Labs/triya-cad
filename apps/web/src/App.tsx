@@ -2978,7 +2978,7 @@ export function App() {
         <a className="oet-home" href={OET_HOME} aria-label="Open Engineering Tools home">
           OET
         </a>
-        <span className="app-name">Triya CAD 2D</span>
+        <span className="app-name">Triya CAD</span>
         <span className="badge">v{__APP_VERSION__} beta</span>
         <OfflineStatus pwa={pwa} reserve={SERVICE_WORKER} />
         <button

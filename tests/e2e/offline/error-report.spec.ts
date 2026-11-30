@@ -82,7 +82,7 @@ test('offers the error report, sends it only on Send Report, and it holds no dra
     (m) => (window as unknown as Dev).triyaDev.throwUncaught(m),
     `Cannot draw MARKER_TEXT_ROOM on layer MARKER_LAYER_WALLS of ${NAME} at 12.5,7.25`,
   );
-  const dialog = page.getByRole('dialog', { name: 'Triya CAD 2D Error Report' });
+  const dialog = page.getByRole('dialog', { name: 'Triya CAD Error Report' });
   await expect(dialog).toBeVisible();
   const payload = dialog.getByLabel('Report contents');
   const shown = (await payload.textContent()) ?? '';
@@ -143,5 +143,5 @@ test('offers no report while Options > System has the offer turned off', async (
     'an error nobody is asked about',
   );
   await page.waitForTimeout(300);
-  await expect(page.getByRole('dialog', { name: 'Triya CAD 2D Error Report' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Triya CAD Error Report' })).toHaveCount(0);
 });

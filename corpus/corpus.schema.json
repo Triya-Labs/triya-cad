@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://triya-cad-2d.openengtools.com/schemas/corpus.schema.json",
-  "title": "Triya CAD 2D corpus manifest",
+  "title": "Triya CAD corpus manifest",
   "description": "docs/TESTING.md §2.3. Enforced by packages/testkit/src/corpus/manifest.ts (pnpm corpus:validate and pnpm test).",
   "type": "object",
   "required": ["schemaVersion", "sources", "files"],

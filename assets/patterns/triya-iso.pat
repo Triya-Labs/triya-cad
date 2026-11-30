@@ -1,4 +1,4 @@
-;; Triya CAD 2D bundled hatch patterns (MIT, see LICENSE). Authored for Triya in
+;; Triya CAD bundled hatch patterns (MIT, see LICENSE). Authored for Triya in
 ;; the .pat format AutoCAD documents ("Overview of Hatch Pattern Definitions"),
 ;; from the geometry each comment states. Not derived from any Autodesk file.
 ;;

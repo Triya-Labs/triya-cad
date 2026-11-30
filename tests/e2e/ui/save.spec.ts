@@ -187,7 +187,7 @@ test('closing a drawing with unsaved changes asks to save them first', async ({ 
   await page.goto(app.url);
   await openFile(page, DXF32);
   const name = path.basename(DXF32);
-  const dialog = page.getByRole('dialog', { name: 'Triya CAD 2D' });
+  const dialog = page.getByRole('dialog', { name: 'Triya CAD' });
   const close = page.getByTitle(`Close ${name}`, { exact: true });
 
   // Nothing changed yet: the tab just closes.
@@ -513,7 +513,7 @@ test('CLOSEALL closes every drawing, asking to save changes; Cancel stops it (M2
   await page.goto(app.url);
   await openFile(page, DXF32);
   await openFile(page, DWG);
-  const dialog = page.getByRole('dialog', { name: 'Triya CAD 2D' });
+  const dialog = page.getByRole('dialog', { name: 'Triya CAD' });
   await drawLine(page);
   await typed(page, ['CLOSEALL', 'Command:']);
   // The unchanged drawing closes; the changed one asks.

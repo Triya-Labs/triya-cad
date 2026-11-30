@@ -1,4 +1,4 @@
-// Triya stand-in for FreeCAD's Base/Console.h (MIT, Triya CAD 2D). PlaneGCS only writes
+// Triya stand-in for FreeCAD's Base/Console.h (MIT, Triya CAD). PlaneGCS only writes
 // debug and profiling logs through it; the WASM module has no console to write to, so every
 // call is a no-op. Keeping the calls (rather than patching them out of GCS.cpp) leaves the
 // vendored sources byte-identical to upstream.

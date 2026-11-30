@@ -28,7 +28,7 @@ export interface PdfDocumentOptions {
   readonly author?: string;
   readonly subject?: string;
   readonly creator?: string;
-  /** Producer; "Triya CAD 2D" when absent. */
+  /** Producer; "Triya CAD" when absent. */
   readonly producer?: string;
   /** CreationDate; absent writes none, so the same plot gives the same bytes. */
   readonly created?: Date;
@@ -476,7 +476,7 @@ export class PdfDocument {
       ['Author', o.author],
       ['Subject', o.subject],
       ['Creator', o.creator],
-      ['Producer', o.producer ?? 'Triya CAD 2D'],
+      ['Producer', o.producer ?? 'Triya CAD'],
     ]
       .filter((e): e is [string, string] => e[1] !== undefined)
       .map(([k, v]) => `/${k} ${pdfString(v)}`);

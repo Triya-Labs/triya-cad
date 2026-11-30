@@ -926,7 +926,7 @@ export function plotPdf(
   underlayFile?: (fileName: string) => Uint8Array | undefined,
   pdf: PdfOptions = PLOT_PDF_OPTIONS,
 ): Uint8Array {
-  const doc = new PdfDocument({ title, creator: 'Triya CAD 2D' });
+  const doc = new PdfDocument({ title, creator: 'Triya CAD' });
   addPlotPage(doc, parts, page, settings, space, space.name, underlayFile, pdf);
   return doc.bytes();
 }

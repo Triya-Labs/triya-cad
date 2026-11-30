@@ -1,4 +1,4 @@
-;; Triya CAD 2D bundled linetypes (MIT, see LICENSE).
+;; Triya CAD bundled linetypes (MIT, see LICENSE).
 ;; Authored for Triya from the line type definitions of ISO 128-20 (basic line types 02-15),
 ;; written in the .lin format AutoCAD documents. Not derived from any Autodesk file.
 ;;

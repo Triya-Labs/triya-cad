@@ -1,4 +1,4 @@
-;; Triya CAD 2D bundled drafting linetypes, millimetres (MIT, see LICENSE).
+;; Triya CAD bundled drafting linetypes, millimetres (MIT, see LICENSE).
 ;; Authored for Triya from the line conventions of ASME Y14.2 (center, hidden and phantom lines:
 ;; long dashes, short dashes and gaps), written in the .lin format AutoCAD documents. Not
 ;; derived from any Autodesk file. The names are the drafting names AutoCAD's CENTERLTYPE and

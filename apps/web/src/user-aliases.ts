@@ -8,7 +8,7 @@ import { builtinCommands, parseAliasFile } from '@triya/engine';
 export const ALIAS_FILE_MAX = 65_536;
 
 /** A new user file: acad.pgp's own explanation of the syntax, and nothing defined. */
-export const NEW_ALIAS_FILE = `; Triya CAD 2D user command aliases (acad.pgp syntax)
+export const NEW_ALIAS_FILE = `; Triya CAD user command aliases (acad.pgp syntax)
 ;
 ; One alias a line:  <alias>,*<command>
 ; The alias is what you type at the Command prompt, the command is the

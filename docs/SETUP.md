@@ -29,8 +29,8 @@ Private-corpus note: never push `corpus/private/` (it is gitignored). Keep it on
 Projects live at claude.ai/code → **Projects** (or under **More**). Pro/Max plan required; the Claude GitHub App on the repo is required (Part 1 step 7).
 
 1. **New project**
-   - Name: `Triya CAD 2D`
-   - Goal: `Ship Triya CAD 2D v1.0 by completing docs/ROADMAP.md milestone by milestone with CI as the only reviewer.`
+   - Name: `Triya CAD`
+   - Goal: `Ship Triya CAD v1.0 by completing docs/ROADMAP.md milestone by milestone with CI as the only reviewer.`
    - Context → Add repository: `shubhs650/triya-cad-2d`.
    - Create project. If Claude posts **Setup recommendations**, accept the repository and skip any suggested scheduled tasks for now.
 2. **Project settings (gear icon) → General**
@@ -45,7 +45,7 @@ What threads get from the repo automatically: `CLAUDE.md` and `.claude/rules/*.m
 ## Part 3 — Project instructions (paste into Memory → Project instructions)
 
 ```text
-This project builds Triya CAD 2D (repository shubhs650/triya-cad-2d), an AutoCAD-grade, fully in-browser 2D CAD PWA for Open Engineering Tools. The repository's CLAUDE.md is the operating manual for every thread; docs/PRD.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/DECISIONS.md are the source of truth. Read CLAUDE.md fully before doing anything.
+This project builds Triya CAD (repository shubhs650/triya-cad-2d), an AutoCAD-grade, fully in-browser 2D CAD PWA for Open Engineering Tools. The repository's CLAUDE.md is the operating manual for every thread; docs/PRD.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/DECISIONS.md are the source of truth. Read CLAUDE.md fully before doing anything.
 
 A. Autodrive. This project runs without a human in the loop. Do not ask me to confirm plans, pick options, or approve PRs. Start threads immediately. Make decisions yourself and record them in the PR description; open a GitHub issue labelled needs-human only for the six stop conditions in CLAUDE.md, and keep working on other tasks meanwhile.
 

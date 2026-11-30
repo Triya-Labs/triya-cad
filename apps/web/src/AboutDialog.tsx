@@ -72,11 +72,11 @@ function LicenceText({ id, component }: { id: string; component: string }) {
 
 export function AboutDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal label="About Triya CAD 2D" className="about-dialog" onOk={onClose} onCancel={onClose}>
+    <Modal label="About Triya CAD" className="about-dialog" onOk={onClose} onCancel={onClose}>
       <div className="about-body" tabIndex={0} aria-label="About">
         <section aria-label="Product">
           <p className="about-product">
-            <strong>Triya CAD 2D</strong> v{__APP_VERSION__} beta
+            <strong>Triya CAD</strong> v{__APP_VERSION__} beta
           </p>
           <p>
             An Open Engineering Tools app, under the{' '}

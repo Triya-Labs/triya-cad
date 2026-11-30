@@ -1,4 +1,4 @@
-# Triya CAD 2D — Roadmap and Task Board
+# Triya CAD — Roadmap and Task Board
 
 This file is the **work queue** for Claude Code threads (see `CLAUDE.md` → Autodrive protocol). Milestones run in order; tasks within a milestone can run in parallel unless a `blocked-by` is listed. Threads claim tasks by editing the checkbox and append the PR number on completion.
 

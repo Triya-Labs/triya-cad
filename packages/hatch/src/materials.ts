@@ -392,7 +392,7 @@ function wrap(text: string): string[] {
   return lines;
 }
 
-const HEADER = `;; Triya CAD 2D bundled material and architectural hatch patterns (MIT, see
+const HEADER = `;; Triya CAD bundled material and architectural hatch patterns (MIT, see
 ;; LICENSE). Authored for Triya in the .pat format AutoCAD documents
 ;; ("Overview of Hatch Pattern Definitions"); not derived from any Autodesk
 ;; file. Generated from the motifs in packages/hatch/src/materials.ts: edit

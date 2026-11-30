@@ -2,7 +2,7 @@
 // and (part 2) `triya-drafting.lin` / `triya-drafting-iso.lin`, embedded so the loader works in a worker and in Node without reading
 // files, as the bundled hatch patterns are (`@triya/hatch` bundled.ts). A test keeps them equal.
 
-export const TRIYA_ISO_LIN = `;; Triya CAD 2D bundled linetypes (MIT, see LICENSE).
+export const TRIYA_ISO_LIN = `;; Triya CAD bundled linetypes (MIT, see LICENSE).
 ;; Authored for Triya from the line type definitions of ISO 128-20 (basic line types 02-15),
 ;; written in the .lin format AutoCAD documents. Not derived from any Autodesk file.
 ;;
@@ -40,7 +40,7 @@ A,12,-3,0,-3,0,-3,0,-3
 A,12,-3,12,-3,0,-3,0,-3,0,-3
 `;
 
-export const TRIYA_UTILITIES_LIN = `;; Triya CAD 2D bundled utility linetypes (MIT, see LICENSE). Authored for Triya in the
+export const TRIYA_UTILITIES_LIN = `;; Triya CAD bundled utility linetypes (MIT, see LICENSE). Authored for Triya in the
 ;; complex linetype format AutoCAD documents ("About Text in Custom Linetypes"). Not derived
 ;; from any Autodesk file.
 ;;
@@ -56,7 +56,7 @@ A,12,-3.5,["W",Standard,S=2.5,U=0,X=0,Y=-1.25],-5.5
 A,12,-2.5,["HW",Standard,S=2.5,U=0,X=0,Y=-1.25],-6.5
 `;
 
-export const TRIYA_DRAFTING_LIN = `;; Triya CAD 2D bundled drafting linetypes, inches (MIT, see LICENSE).
+export const TRIYA_DRAFTING_LIN = `;; Triya CAD bundled drafting linetypes, inches (MIT, see LICENSE).
 ;; Authored for Triya from the line conventions of ASME Y14.2 (center, hidden and phantom lines:
 ;; long dashes, short dashes and gaps), written in the .lin format AutoCAD documents. Not
 ;; derived from any Autodesk file. The names are the drafting names AutoCAD's CENTERLTYPE and
@@ -91,7 +91,7 @@ A,0.625,-0.0625,0.125,-0.0625,0.125,-0.0625
 A,2.5,-0.25,0.5,-0.25,0.5,-0.25
 `;
 
-export const TRIYA_DRAFTING_ISO_LIN = `;; Triya CAD 2D bundled drafting linetypes, millimetres (MIT, see LICENSE).
+export const TRIYA_DRAFTING_ISO_LIN = `;; Triya CAD bundled drafting linetypes, millimetres (MIT, see LICENSE).
 ;; Authored for Triya from the line conventions of ASME Y14.2 (center, hidden and phantom lines:
 ;; long dashes, short dashes and gaps), written in the .lin format AutoCAD documents. Not
 ;; derived from any Autodesk file. The names are the drafting names AutoCAD's CENTERLTYPE and

@@ -247,7 +247,7 @@ export function sheetUnderlayPdf(
   const { width, height } = A4_LANDSCAPE();
   const doc = new PdfDocument({
     title: 'Triya underlay source',
-    creator: 'Triya CAD 2D (M2-16 test)',
+    creator: 'Triya CAD (M2-16 test)',
   });
   const resolver = new PlotResolver(undefined);
   const toPaper = paperTransform(1, { x: 0, y: 0 }, { x: 0, y: 0 });
@@ -319,7 +319,7 @@ export function sheetPages(
 /** The eight-page plot of the five drawings, deterministic to the byte. */
 export function sheetPdf(...drawings: Parameters<typeof sheetPages>): Uint8Array {
   const { width, height } = A4_LANDSCAPE();
-  const doc = new PdfDocument({ title: 'Triya plot sheet', creator: 'Triya CAD 2D (M2-16 test)' });
+  const doc = new PdfDocument({ title: 'Triya plot sheet', creator: 'Triya CAD (M2-16 test)' });
   for (const { page: p, items, options } of sheetPages(...drawings)) {
     plotItems(doc.addPage(width, height, { label: p.label, bookmark: p.bookmark }), items, options);
   }

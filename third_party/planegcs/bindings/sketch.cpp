@@ -1,4 +1,4 @@
-// Triya CAD 2D's embind interface to PlaneGCS (MIT, Triya CAD 2D; linked into the LGPL-2.1+
+// Triya CAD's embind interface to PlaneGCS (MIT, Triya CAD; linked into the LGPL-2.1+
 // PlaneGCS WASM module). `@triya/constraints` (packages/constraints/src/planegcs.ts) is the
 // only caller; keep the constraint codes below in step with `ConstraintKind` there.
 //

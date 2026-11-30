@@ -26,10 +26,10 @@ export function ErrorReportDialog({ reports }: { reports: ErrorReports }) {
         }
       }}
     >
-      <h2 id={`${id}-title`}>Triya CAD 2D Error Report</h2>
+      <h2 id={`${id}-title`}>Triya CAD Error Report</h2>
       <div id={`${id}-text`}>
         <p>
-          Triya CAD 2D ran into a problem. You can keep working; if anything looks wrong, save the
+          Triya CAD ran into a problem. You can keep working; if anything looks wrong, save the
           drawing under a new name.
         </p>
         <p>

@@ -39,8 +39,8 @@ test('Tools > Help opens the help: command reference, keyboard card, guide and p
   const help = await opened;
   await help.setViewportSize({ width: 1280, height: 800 });
   await expect(help).toHaveURL(/\/help\/$/);
-  await expect(help).toHaveTitle('Triya CAD 2D Help');
-  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD 2D Help');
+  await expect(help).toHaveTitle('Triya CAD Help');
+  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD Help');
   const nav = help.getByRole('navigation', { name: 'Help topics' });
   await shot(help, '1-help-home');
 
@@ -105,7 +105,7 @@ test("F1 and 'HELP open the topic of the command running, which goes on", async 
   await page.keyboard.press('F1');
   const help = await opened;
   await expect(help).toHaveURL(/\/help\/$/);
-  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD 2D Help');
+  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD Help');
 
   // F1 inside LINE: LINE's topic in the same help tab; LINE still asks for its point.
   await page.bringToFront();

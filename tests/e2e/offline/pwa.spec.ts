@@ -78,7 +78,7 @@ test('starts, opens drawings and draws a PDF underlay with no connection', async
   const opened = page.waitForEvent('popup');
   await page.keyboard.press('F1');
   const help = await opened;
-  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD 2D Help');
+  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD Help');
   await help.close();
   const topic = await context.newPage();
   await topic.goto(new URL('/help/#commands/LINE', app.url).href);
@@ -280,7 +280,7 @@ test('offers a new version and reloads only when the user takes it', async ({ pa
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()));
 
   const banner = page.getByRole('region', { name: 'New version' });
-  await expect(banner).toContainText('A new version of Triya CAD 2D is ready', {
+  await expect(banner).toContainText('A new version of Triya CAD is ready', {
     timeout: 60_000,
   });
   // Nothing reloaded by itself.

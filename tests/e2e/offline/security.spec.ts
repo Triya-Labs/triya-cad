@@ -244,7 +244,7 @@ test('a working session breaks no rule of the policy', async ({ context, page })
   await page.keyboard.press('F1');
   const help = await opened;
   refusals(help, refused);
-  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD 2D Help');
+  await expect(help.getByRole('heading', { level: 1 })).toHaveText('Triya CAD Help');
   await help.close();
 
   // The error report: the one request that leaves, on Send Report (connect-src).
@@ -253,7 +253,7 @@ test('a working session breaks no rule of the policy', async ({ context, page })
       throw new Error('A check of the security policy');
     });
   });
-  const report = page.getByRole('dialog', { name: 'Triya CAD 2D Error Report' });
+  const report = page.getByRole('dialog', { name: 'Triya CAD Error Report' });
   await report.getByRole('button', { name: 'Send Report' }).click();
   await expect(report.getByRole('status')).toHaveText('Report sent. Thank you.');
   expect(routed.sent).toBe(1);

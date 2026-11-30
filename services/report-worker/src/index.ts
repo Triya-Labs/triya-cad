@@ -112,7 +112,7 @@ export function issueOf(report: ErrorReport): { title: string; body: string; lab
   const title = `[error report] ${e.name}${command}${where} (v${report.app})`.slice(0, 200);
   const json = JSON.stringify(report, null, 2).replace(/`/g, '\\u0060');
   const body = [
-    `Sent from Triya CAD 2D ${report.app} by a user who reviewed it (${report.browser.name} ${report.browser.version}, ${report.browser.os}).`,
+    `Sent from Triya CAD ${report.app} by a user who reviewed it (${report.browser.name} ${report.browser.version}, ${report.browser.os}).`,
     '',
     '```json',
     json,

@@ -28,7 +28,7 @@ describe('web app manifest', () => {
   it('describes an installable standalone app scoped to the whole origin', () => {
     expect(manifest).toMatchObject({
       id: '/',
-      name: 'Triya CAD 2D',
+      name: 'Triya CAD',
       short_name: 'Triya CAD',
       start_url: '/',
       scope: '/',
