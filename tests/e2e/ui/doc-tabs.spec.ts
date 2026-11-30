@@ -6,7 +6,15 @@
 // drawing area until the pointer leaves the preview, as AutoCAD does.
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { DWG, DXF, expectShown, inkOf, openWithPicker, paperPixels } from '../app/page';
+import {
+  DWG,
+  DXF,
+  enterCommand,
+  expectShown,
+  inkOf,
+  openWithPicker,
+  paperPixels,
+} from '../app/page';
 import { startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
@@ -34,6 +42,38 @@ async function openBoth(page: Page): Promise<void> {
 
 test.describe('document tabs', () => {
   test.describe.configure({ timeout: 90_000 });
+
+  // M10-16 (owner, 2026-11-30): as AutoCAD's file tabs, the drawings' tabs have their own row
+  // under the ribbon, over the drawing area, starting at the window's left edge.
+  test('sit in their own row under the ribbon, over the drawing area', async ({ page }) => {
+    await openBoth(page);
+    const list = page.getByRole('tablist', { name: 'Open drawings' });
+    await expect(page.locator('header.title-bar').getByRole('tablist')).toHaveCount(0);
+    const title = (await page.locator('header.title-bar').boundingBox())!;
+    const ribbon = (await page.locator('.ribbon').boundingBox())!;
+    const row = (await list.boundingBox())!;
+    const area = (await page.locator('main.canvas-area').boundingBox())!;
+    expect(ribbon.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+    expect(row.y).toBeGreaterThanOrEqual(ribbon.y + ribbon.height - 1);
+    expect(area.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
+    expect(row.x).toBeLessThan(16);
+    // Both tabs are in the row, side by side.
+    const first = (await docTabs(page).first().boundingBox())!;
+    const second = (await docTabs(page).nth(1).boundingBox())!;
+    expect(first.y).toBeGreaterThanOrEqual(row.y - 1);
+    expect(second.x).toBeGreaterThan(first.x + first.width - 1);
+    expect(Math.abs(second.y - first.y)).toBeLessThan(1);
+
+    // Clean Screen hides the ribbon and keeps the drawing tabs, now right under the title bar.
+    await enterCommand(page, 'CLEANSCREENON');
+    await expect(page.locator('.ribbon')).toBeHidden();
+    await expect(list).toBeVisible();
+    await expect
+      .poll(async () => (await list.boundingBox())!.y)
+      .toBeLessThan(title.y + title.height + 2);
+    await enterCommand(page, 'CLEANSCREENOFF');
+    await expect(page.locator('.ribbon')).toBeVisible();
+  });
 
   test('drags a tab to a new place along the row', async ({ page }) => {
     await openBoth(page);
