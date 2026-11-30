@@ -33,7 +33,7 @@ const GETTING_STARTED: ManualTopic = {
       id: 'the-window',
       title: 'The window',
       items: [
-        'The title bar has New, Open, Save, Save As..., Plot..., Undo and Redo, Report issue and Settings, and a tab for each drawing open.',
+        'The title bar has New, Open, Save, Save As..., Plot..., Undo and Redo, Report issue and Settings. Under the ribbon, a tab for each drawing open.',
         'The ribbon groups the commands in tabs as AutoCAD does: Home, Insert, Annotate, Parametric, View, Output, Layout and Tools. A narrow window folds panels into menus; the Home tab’s Draw, Modify and Annotation panels always stay whole.',
         'The drawing area shows the model or a layout; the tabs under it switch between Model and the layouts. Palettes (Properties, Layers, References, Library and more) open as tabs of one stack beside the drawing, from the palette rail or their keys.',
         'The command line is under the drawing and the status bar at the foot of the window, with the coordinates and the drafting aids. [[Ctrl+0]] is Clean Screen: the drawing alone.',
