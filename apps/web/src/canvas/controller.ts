@@ -805,6 +805,11 @@ export class CanvasController {
     canvas.className = 'drawing-canvas';
     // Dynamic Input's tooltip takes the layout colour over a layout (M3-06 part 8).
     canvas.dataset['space'] = this.#layout ? 'layout' : 'model';
+    // No layout viewport current (paper space) and none maximized until `setViewport` says
+    // otherwise: present from the start, so a wait for a viewport to become current cannot take
+    // the attribute's absence for one (M10-13).
+    canvas.dataset['viewport'] = '';
+    canvas.dataset['maximized'] = '';
     // Neither model space nor a layout's: a block definition the Block Editor shows (M5-02).
     const editing = !this.#layout && block !== opened.modelSpace;
     canvas.setAttribute(
