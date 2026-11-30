@@ -71,6 +71,9 @@ test('every Help entry point opens the help in a browser tab, not a pop-up or a 
     ['F1', () => page.keyboard.press('F1'), /\/help\/$/],
   ];
   for (const [entry, open, url] of entries) {
+    // The help tab took the browser's focus as it opened: back to the app, as the drafter goes,
+    // or F1 reaches a window without focus and opens nothing (2 runs in 3 without it, M10-17).
+    await page.bringToFront();
     const opened = page.waitForEvent('popup');
     await open();
     const help = await opened;
