@@ -1,4 +1,4 @@
-// The document (file) tabs in the title bar (UI_SPEC.md §1, M1-22): a tab per open drawing
+// The document (file) tabs in their row under the ribbon (UI_SPEC.md §1, M1-22; M10-16): a tab per open drawing
 // with its close button, as AutoCAD's file tabs. Part 5 adds what AutoCAD's tabs also do:
 // dragging a tab moves it along the row, and resting the pointer on a tab shows a preview of
 // the drawing's Model and layouts, each picked with a click. The close-out pictures layouts not

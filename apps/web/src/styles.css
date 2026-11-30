@@ -219,6 +219,11 @@ button {
   white-space: nowrap;
 }
 
+/* What the drawing tabs filled before M10-16: pushes Report issue and Settings to the right. */
+.title-bar-spacer {
+  flex: 1;
+}
+
 .badge {
   padding: 1px 6px;
   border-radius: 8px;
@@ -288,10 +293,24 @@ button {
   background: var(--chrome-border);
 }
 
+/* M10-16: the drawings' tabs in their own row under the ribbon, as AutoCAD's file tabs; the active
+   tab takes the drawing area's side of the row. Its height is fixed so the drawing area's is. */
+.doc-tabs-bar {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--chrome-bg-raised);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
 .doc-tabs {
   display: flex;
   flex: 1;
   min-width: 0;
+  height: 100%;
+  align-items: flex-end;
   overflow-x: auto;
   gap: 2px;
 }
