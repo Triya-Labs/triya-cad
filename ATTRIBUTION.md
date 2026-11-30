@@ -28,6 +28,7 @@ Every runtime or asset dependency is listed here. Adding a dependency without a 
 | eslint-import-resolver-typescript | dev tooling (resolves `@triya/*` for the boundary rule); not shipped | ISC | npm |
 | yaml | dev tooling (parses workflows in `tests/ci`); not shipped | ISC | npm |
 | TypeScript, Playwright (`@playwright/test`) | compiler; browser test runner; not shipped | Apache-2.0 | npm |
+| Wrangler 4.156.2 | uploads the build to the Cloudflare Pages preview (`.github/workflows/preview.yml`, M10-15, DEC-107), run with `npx`, not a dependency of any package; CI only, not shipped | MIT OR Apache-2.0 | https://github.com/cloudflare/workers-sdk |
 | aria-query 5.3.2 | the WAI-ARIA 1.2 role and attribute tables of the accessibility check (`tests/e2e/app/a11y.ts`, M7-10, DEC-079; dev only); not shipped | Apache-2.0 | https://github.com/A11yance/aria-query |
 | fast-check | property-based tests (dev only); not shipped | MIT | https://github.com/dubzzz/fast-check |
 | @vitest/coverage-v8 (and its MIT/ISC dependencies: @vitest/istanbul-lib-*, ast-v8-to-istanbul, @bcoe/v8-coverage, magicast, semver) | coverage gates in `pnpm test` (dev only); not shipped | MIT | npm |
