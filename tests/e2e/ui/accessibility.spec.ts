@@ -313,8 +313,8 @@ test("the drawing window's Tab order follows the screen and starts with a skip t
   await page.keyboard.press('Enter');
   await expect(commandLine(page)).toBeFocused();
 
-  // Tab from the top goes skip link, title bar (with the drawing tabs), ribbon, the drawing
-  // area's navigation bar, the palette rail, layout tabs, command line and status bar: each part
+  // Tab from the top goes skip link, title bar, ribbon, the drawing tabs under it (M10-16), the
+  // drawing area's navigation bar, the palette rail, layout tabs, command line and status bar: each part
   // once, in the order they sit in on screen.
   await fromTop();
   const regions: string[] = [];
@@ -327,6 +327,7 @@ test("the drawing window's Tab order follows the screen and starts with a skip t
         ['.skip-link', 'skip link'],
         ['header.title-bar', 'title bar'],
         ['.ribbon', 'ribbon'],
+        ['.doc-tabs-bar', 'drawing tabs'],
         ['main', 'drawing area'],
         ['nav.palette-rail', 'palettes'],
         ['nav.layout-tabs', 'layout tabs'],
@@ -342,6 +343,7 @@ test("the drawing window's Tab order follows the screen and starts with a skip t
     'skip link',
     'title bar',
     'ribbon',
+    'drawing tabs',
     'drawing area',
     'palettes',
     'layout tabs',

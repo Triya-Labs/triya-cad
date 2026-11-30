@@ -1,7 +1,8 @@
-// The app shell (UI_SPEC.md §1, M1-22): title bar with the OET home button, document tabs
-// (DocTabs.tsx), Report issue and Settings; the canvas area with its navigation bar; the layout
-// tabs; the command line (CommandLine.tsx, M2-02); the status bar; the ribbon under the title bar
-// (Ribbon.tsx, M7-01). The palette stack arrives with its own task.
+// The app shell (UI_SPEC.md §1, M1-22): title bar with the OET home button, Report issue and
+// Settings; the ribbon under the title bar (Ribbon.tsx, M7-01); the document tabs under the
+// ribbon (DocTabs.tsx, M10-16); the canvas area with its navigation bar; the layout tabs; the
+// command line (CommandLine.tsx, M2-02); the status bar. The palette stack arrives with its own
+// task.
 import type {
   ChangeSet,
   Clipboard,
@@ -3031,12 +3032,7 @@ export function App() {
             e.currentTarget.value = '';
           }}
         />
-        <DocTabs
-          store={store}
-          state={state}
-          picture={picture}
-          onClose={(id) => void closeDoc(id)}
-        />
+        <span className="title-bar-spacer" />
         <a className="report" href={REPORT_ISSUE} target="_blank" rel="noreferrer">
           Report issue
         </a>
@@ -3052,6 +3048,18 @@ export function App() {
         preferences={preferences}
         onOpenWindow={openWindow}
       />
+      {/* M10-16 (owner, 2026-11-30): the drawings' tabs have their own row under the ribbon, over
+          the drawing area, where AutoCAD puts its file tabs; with no drawing open there is none. */}
+      {state.docs.length > 0 && (
+        <div className="doc-tabs-bar">
+          <DocTabs
+            store={store}
+            state={state}
+            picture={picture}
+            onClose={(id) => void closeDoc(id)}
+          />
+        </div>
+      )}
       <Settings
         preferences={preferences}
         onClearAll={clearAllLocalData}
