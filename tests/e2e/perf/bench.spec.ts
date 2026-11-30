@@ -43,14 +43,16 @@ const MARGIN = 1.2;
  * Each budget: PRD §12's target, and the budget asserted (the target with the margin, or, while
  * the app is slower, the slowest time CI's runner measured after M10-01's last part, with the
  * margin; DEC-097). CI's runners differ by up to 1.6× between runs of the same commit, every
- * time scaling alike, so one run is not a budget. The five `performance budgets` runs of
- * M10-01 part 4b (#711): bench-ga 1045–1437 ms, bench-100k open 3076–4033 ms, save 1435–2295 ms
- * (part 4's five, #709: 1120–1640, 3026–4655 and 1253–2056 ms; part 2c's five runs: 1161–2050, 3353–5279 and 1124–1881 ms; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
+ * time scaling alike, so one run is not a budget. The four `performance budgets` runs of
+ * M10-01 part 4c (#714, DEC-106): bench-ga 739–1152 ms, bench-100k open 2565–3648 ms, save
+ * 1204–2281 ms. M10-01 closed there (owner, 2026-11-30): these budgets guard against
+ * regressions; bench-ga's 500 ms target is not chased further on CI's runners (part 4b's five,
+ * #711: 1045–1437, 3076–4033 and 1435–2295 ms; part 4's five, #709: 1120–1640, 3026–4655 and 1253–2056 ms; part 2c's five runs: 1161–2050, 3353–5279 and 1124–1881 ms; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
  * 4831–7896 and 1116–1838 ms; part 1's run: 2499, 8234 and 4944 ms).
  */
 const BUDGETS = {
-  openGa: { target: 500, budget: 1437 * MARGIN },
-  open100k: { target: 3000, budget: 4033 * MARGIN },
+  openGa: { target: 500, budget: 1152 * MARGIN },
+  open100k: { target: 3000, budget: 3648 * MARGIN },
   save100k: { target: 2000, budget: 2000 * MARGIN },
   // Part 3: the 95th percentile of the keys' latencies, and the first A1 plot.
   keys100k: { target: 16, budget: 16 * MARGIN },
