@@ -90,7 +90,7 @@ describe('the plot sheet PDF (M2-16)', () => {
         expect(ops.fnArray.includes(OPS.paintFormXObjectBegin)).toBe(n === 8);
       }
       const meta = await doc.getMetadata();
-      expect((meta.info as { Producer?: string }).Producer).toBe('Triya CAD 2D');
+      expect((meta.info as { Producer?: string }).Producer).toBe('Triya CAD');
     } finally {
       await task.destroy();
     }

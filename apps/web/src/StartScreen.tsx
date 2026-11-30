@@ -37,7 +37,7 @@ export function StartScreen({
     <div className="start" data-testid="start">
       <div className="start-page">
         <header className="start-header">
-          <h1>Triya CAD 2D</h1>
+          <h1>Triya CAD</h1>
           <p>
             Start a new drawing, open a DWG or DXF one (or drop it anywhere here), or red-line a
             PDF.
@@ -123,7 +123,7 @@ export function StartScreen({
             to check for its own updates.
           </p>
           <p className="start-version">
-            Triya CAD 2D v{__APP_VERSION__} beta · MIT licence · an Open Engineering Tools app
+            Triya CAD v{__APP_VERSION__} beta · MIT licence · an Open Engineering Tools app
           </p>
         </footer>
       </div>

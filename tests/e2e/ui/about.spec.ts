@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const prompt = (page: Page) => page.getByTestId('command-prompt');
-const about = (page: Page) => page.getByRole('dialog', { name: 'About Triya CAD 2D' });
+const about = (page: Page) => page.getByRole('dialog', { name: 'About Triya CAD' });
 
 async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env['TRIYA_SHOTS'];
@@ -40,7 +40,7 @@ test('Tools > About shows the PlaneGCS and Eigen notices with their source links
 }) => {
   await page.goto(app.url);
   const dialog = await openFromRibbon(page);
-  await expect(dialog).toContainText(/Triya CAD 2D v\d+\.\d+\.\d+/);
+  await expect(dialog).toContainText(/Triya CAD v\d+\.\d+\.\d+/);
 
   const solver = dialog.getByRole('region', { name: 'Constraint solver module' });
   await expect(solver).toContainText(

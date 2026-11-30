@@ -277,7 +277,7 @@ export function publishPdf(
   /** Save As PDF's options for All layouts (M2-60); a publish's own when absent. */
   pdf: PdfOptions = PLOT_PDF_OPTIONS,
 ): { bytes: Uint8Array | undefined; failed: PublishFailure[] } {
-  const doc = new PdfDocument({ title, creator: 'Triya CAD 2D' });
+  const doc = new PdfDocument({ title, creator: 'Triya CAD' });
   const failed: PublishFailure[] = [];
   let pages = 0;
   for (const { sheet, space, parts, settings: own } of sheets) {

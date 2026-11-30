@@ -27,8 +27,8 @@ export function OfflineStatus({ pwa, reserve }: { pwa: Pwa; reserve: boolean }) 
           aria-live="polite"
           title={
             ready
-              ? 'Triya CAD 2D is saved on this device and works without a connection.'
-              : 'Saving Triya CAD 2D on this device so it works without a connection.'
+              ? 'Triya CAD is saved on this device and works without a connection.'
+              : 'Saving Triya CAD on this device so it works without a connection.'
           }
         >
           {label}
@@ -45,7 +45,7 @@ export function InstallButton({ pwa }: { pwa: Pwa }) {
     <button
       type="button"
       className="install-button"
-      title="Install Triya CAD 2D as an app on this device"
+      title="Install Triya CAD as an app on this device"
       onClick={() => void pwa.install()}
     >
       Install
@@ -59,7 +59,7 @@ export function UpdateBanner({ pwa }: { pwa: Pwa }) {
   return (
     <div className="banner update" role="region" aria-label="New version">
       <span>
-        A new version of Triya CAD 2D is ready. Reload to use it; drawings with unsaved changes ask
+        A new version of Triya CAD is ready. Reload to use it; drawings with unsaved changes ask
         first.
       </span>
       <span className="banner-actions">

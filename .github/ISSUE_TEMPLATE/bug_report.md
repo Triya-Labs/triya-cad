@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in Triya CAD 2D does not behave as expected
+about: Something in Triya CAD does not behave as expected
 labels: bug
 ---
 **What happened**

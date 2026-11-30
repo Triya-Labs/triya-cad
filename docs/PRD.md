@@ -1,19 +1,19 @@
-# Triya CAD 2D — Product Requirements Document
+# Triya CAD — Product Requirements Document
 
 **Status:** Accepted v1.0 (2026-11-01) · **Owner:** Shubham (shubhs650) · **Product:** Open Engineering Tools (OET)
 **URL:** https://triya-cad-2d.openengtools.com · **Repo:** github.com/shubhs650/triya-cad-2d · **License:** MIT
 
-This document is the source of truth for *what* Triya CAD 2D is and is not. `ARCHITECTURE.md` says *how*. `DECISIONS.md` records *why*. `ROADMAP.md` says *in what order*. When documents conflict, this PRD wins on scope, `DECISIONS.md` wins on rationale.
+This document is the source of truth for *what* Triya CAD is and is not. `ARCHITECTURE.md` says *how*. `DECISIONS.md` records *why*. `ROADMAP.md` says *in what order*. When documents conflict, this PRD wins on scope, `DECISIONS.md` wins on rationale.
 
 ---
 
 ## 0. Rule 0 — purpose (owner, 2026-11-08; DEC-047)
 
-Triya CAD 2D is a **standalone 2D drafting application with functionality similar to AutoCAD**. Compatibility with AutoCAD is welcome but not mandatory. **DXF is the save format**, and all file work focuses on it; DWG save and older file versions are post-launch work, done only if users ask for them. Threads never ask the owner for AutoCAD files (reference plots, sample DWGs, AUDIT runs) to make progress. Where this section and the rest of the PRD disagree, this section wins.
+Triya CAD is a **standalone 2D drafting application with functionality similar to AutoCAD**. Compatibility with AutoCAD is welcome but not mandatory. **DXF is the save format**, and all file work focuses on it; DWG save and older file versions are post-launch work, done only if users ask for them. Threads never ask the owner for AutoCAD files (reference plots, sample DWGs, AUDIT runs) to make progress. Where this section and the rest of the PRD disagree, this section wins.
 
 ## 1. One-paragraph summary
 
-Triya CAD 2D is a free, open-source, installable web app (PWA) that gives engineers an AutoCAD-grade 2D drafting environment that runs entirely in the browser — no login, no cookies, no server-side processing, fully offline-capable. It opens DXF files (and DWG files, best effort) with model + paper space, blocks, dimensions, tables, hatches, SHX fonts and xrefs, saves DXF, lets an experienced AutoCAD drafter work with their existing muscle memory (full command line with aliases, dynamic input, osnaps, grips, layers at AutoCAD depth), and prints vector PDFs with CTB plot styles. It is purpose-built for pressure-vessel and general mechanical drawings, with a parametric constraint solver and a pressure-vessel symbol library as differentiators.
+Triya CAD is a free, open-source, installable web app (PWA) that gives engineers an AutoCAD-grade 2D drafting environment that runs entirely in the browser — no login, no cookies, no server-side processing, fully offline-capable. It opens DXF files (and DWG files, best effort) with model + paper space, blocks, dimensions, tables, hatches, SHX fonts and xrefs, saves DXF, lets an experienced AutoCAD drafter work with their existing muscle memory (full command line with aliases, dynamic input, osnaps, grips, layers at AutoCAD depth), and prints vector PDFs with CTB plot styles. It is purpose-built for pressure-vessel and general mechanical drawings, with a parametric constraint solver and a pressure-vessel symbol library as differentiators.
 
 ## 2. Problem
 

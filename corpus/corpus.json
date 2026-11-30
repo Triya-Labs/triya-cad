@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "sources": {
     "self-authored": {
-      "name": "Triya CAD 2D owner-authored drawings",
+      "name": "Triya CAD owner-authored drawings",
       "url": "https://github.com/shubhs650/triya-cad-2d",
       "license": "MIT",
       "licenseFile": "../LICENSE"

@@ -1,4 +1,4 @@
-// Triya stand-in (MIT, Triya CAD 2D) for the part of Boost.Graph that GCS.cpp uses to split
+// Triya stand-in (MIT, Triya CAD) for the part of Boost.Graph that GCS.cpp uses to split
 // a system into decoupled components: an undirected adjacency_list, add_vertex, add_edge,
 // num_vertices and connected_components. Boost (BSL-1.0) is not on Triya's license list.
 //

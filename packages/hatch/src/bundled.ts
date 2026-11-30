@@ -1,7 +1,7 @@
 // The bundled hatch patterns (M1-16 part 3): `assets/patterns/triya-iso.pat`, embedded so the
 // library works in a worker and in Node without reading files. A test keeps the two equal.
 
-export const TRIYA_ISO_PAT = `;; Triya CAD 2D bundled hatch patterns (MIT, see LICENSE). Authored for Triya in
+export const TRIYA_ISO_PAT = `;; Triya CAD bundled hatch patterns (MIT, see LICENSE). Authored for Triya in
 ;; the .pat format AutoCAD documents ("Overview of Hatch Pattern Definitions"),
 ;; from the geometry each comment states. Not derived from any Autodesk file.
 ;;

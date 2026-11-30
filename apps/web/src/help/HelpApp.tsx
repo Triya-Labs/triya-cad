@@ -59,13 +59,13 @@ export function HelpApp() {
   const route = routeOf(hash);
   const title = TOPICS.find((t) => t.page === route.page)!.label;
   useEffect(() => {
-    document.title = route.page === 'home' ? 'Triya CAD 2D Help' : `${title} - Triya CAD 2D Help`;
+    document.title = route.page === 'home' ? 'Triya CAD Help' : `${title} - Triya CAD Help`;
     if (route.command === undefined) window.scrollTo(0, 0);
   }, [route.page, route.command, title]);
   return (
     <div className="help">
       <header className="help-header">
-        <h1>Triya CAD 2D Help</h1>
+        <h1>Triya CAD Help</h1>
         <p>
           v{__APP_VERSION__} · <a href="/">Open Triya</a>
         </p>
@@ -91,8 +91,8 @@ export function HelpApp() {
         </main>
       </div>
       <footer className="help-footer">
-        Triya CAD 2D, an Open Engineering Tools app, MIT licence. These pages are part of the app
-        and open offline.
+        Triya CAD, an Open Engineering Tools app, MIT licence. These pages are part of the app and
+        open offline.
       </footer>
     </div>
   );
@@ -126,7 +126,7 @@ function GettingStarted() {
     <>
       <h2>Getting started</h2>
       <p>
-        Triya CAD 2D is 2D drafting in the browser: it opens DXF and DWG drawings, works the way
+        Triya CAD is 2D drafting in the browser: it opens DXF and DWG drawings, works the way
         AutoCAD does, and saves DXF. Everything happens on this device.
       </p>
       <Section title="Open and save">

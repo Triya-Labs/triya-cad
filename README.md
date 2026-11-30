@@ -1,16 +1,16 @@
-# Triya CAD 2D
+# Triya CAD
 
 **AutoCAD-grade 2D drafting in your browser. No login. No cookies. Nothing leaves your device.**
 
 Part of [Open Engineering Tools](https://openengtools.com). Live at https://triya-cad-2d.openengtools.com (when released).
 
-Triya CAD 2D opens real DWG/DXF files (R12–R2018) faithfully — model and paper space, blocks, dimensions, tables, hatches, SHX fonts, xrefs, PDF underlays — and gives experienced drafters the AutoCAD command line, aliases, osnaps, grips, layers and dimension styles they already know. It prints vector PDFs with CTB plot styles, works fully offline as an installable PWA, and adds a pressure-vessel symbol library, drawing compare, a drawing health report, and parametric constraints.
+Triya CAD opens real DWG/DXF files (R12–R2018) faithfully — model and paper space, blocks, dimensions, tables, hatches, SHX fonts, xrefs, PDF underlays — and gives experienced drafters the AutoCAD command line, aliases, osnaps, grips, layers and dimension styles they already know. It prints vector PDFs with CTB plot styles, works fully offline as an installable PWA, and adds a pressure-vessel symbol library, drawing compare, a drawing health report, and parametric constraints.
 
 > **Status:** in development. Not yet released. See `docs/ROADMAP.md`.
 
 ## Why
 
-Engineers receive vendor drawings every day and need to red-line, correct or re-issue them. That currently means an AutoCAD seat, a read-only viewer, or uploading confidential drawings to someone's server. Triya CAD 2D is the fourth option: a complete 2D CAD that runs locally in a browser tab.
+Engineers receive vendor drawings every day and need to red-line, correct or re-issue them. That currently means an AutoCAD seat, a read-only viewer, or uploading confidential drawings to someone's server. Triya CAD is the fourth option: a complete 2D CAD that runs locally in a browser tab.
 
 ## Principles
 

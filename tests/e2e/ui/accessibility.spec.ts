@@ -86,7 +86,7 @@ interface DialogCase {
 /** Every dialog the command line opens on the title block (and the ones opened by a pick). */
 const DIALOGS: readonly DialogCase[] = [
   { name: 'Options', typed: ['OPTIONS'] },
-  { name: 'About Triya CAD 2D', typed: ['ABOUT'] },
+  { name: 'About Triya CAD', typed: ['ABOUT'] },
   { name: 'Drafting Settings', typed: ['DSETTINGS'], shot: 'dialog-drafting-settings-tab-walk' },
   { name: 'Dimension Style Manager', typed: ['DIMSTYLE'] },
   { name: 'Text Style', typed: ['STYLE'] },

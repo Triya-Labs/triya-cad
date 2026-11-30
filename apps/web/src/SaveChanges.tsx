@@ -23,7 +23,7 @@ export function SaveChanges({ prompt }: { prompt: SaveChangesPrompt }) {
         prompt.answer('cancel');
       }}
     >
-      <h2 id="save-changes-title">Triya CAD 2D</h2>
+      <h2 id="save-changes-title">Triya CAD</h2>
       <p id="save-changes-text">Save changes to {question?.name}?</p>
       <div className="buttons">
         <button ref={yes} type="button" onClick={() => prompt.answer('yes')}>

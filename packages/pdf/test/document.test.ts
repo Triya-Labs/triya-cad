@@ -46,7 +46,7 @@ describe('PdfDocument', () => {
     expect(pageBody).toContain('/MediaBox [0 0 842 595]');
     const contents = Number(/\/Contents (\d+) 0 R/.exec(pageBody)![1]);
     expect(stream(bytes, objs.get(contents)!)).toBe('0 0 m\n842 595 l\nS\n');
-    expect([...objs.values()].some((b) => b.includes('/Producer (Triya CAD 2D)'))).toBe(true);
+    expect([...objs.values()].some((b) => b.includes('/Producer (Triya CAD)'))).toBe(true);
   });
 
   it('writes the same bytes for the same plot, compressed or not', () => {

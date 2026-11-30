@@ -14,7 +14,7 @@ export function BrowserNotice({
     <div className="banner browser-notice" role="region" aria-label="Browser compatibility">
       <div>
         <p>
-          <strong>Triya CAD 2D works in this browser with a few differences.</strong> Chrome or Edge
+          <strong>Triya CAD works in this browser with a few differences.</strong> Chrome or Edge
           has the full feature set. Here:
         </p>
         <ul>

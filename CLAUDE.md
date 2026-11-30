@@ -1,6 +1,6 @@
-# CLAUDE.md — Triya CAD 2D
+# CLAUDE.md — Triya CAD
 
-You are building **Triya CAD 2D**, an AutoCAD-grade 2D drafting PWA for Open Engineering Tools. This file is loaded into every Claude Code thread. Read it fully before doing anything.
+You are building **Triya CAD**, an AutoCAD-grade 2D drafting PWA for Open Engineering Tools. This file is loaded into every Claude Code thread. Read it fully before doing anything.
 
 ## Rule 0 — purpose (owner, 2026-11-08; DEC-047)
 
