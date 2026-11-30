@@ -70,18 +70,29 @@ test('every Help entry point opens the help in a browser tab, not a pop-up or a 
     ],
     ['F1', () => page.keyboard.press('F1'), /\/help\/$/],
   ];
+  // The first opens the help tab; the others show their topic in it, as F1 again does, so the
+  // tab is parked on another topic before each. (Closing the tab after each and pressing F1 just
+  // after opened no tab in 3 runs of 12 under load, the name likely still held by the tab being
+  // closed; a drafter does not close a tab and press F1 within milliseconds.)
+  let help: Page | undefined;
   for (const [entry, open, url] of entries) {
-    // The help tab took the browser's focus as it opened: back to the app, as the drafter goes,
-    // or F1 reaches a window without focus and opens nothing (2 runs in 3 without it, M10-17).
+    // Back to the app, as the drafter goes: the help tab took the focus as it opened.
     await page.bringToFront();
-    const opened = page.waitForEvent('popup');
-    await open();
-    const help = await opened;
+    if (help === undefined) {
+      const opened = page.waitForEvent('popup');
+      await open();
+      help = await opened;
+    } else {
+      await help.goto(new URL('/help/#privacy', app.url).href);
+      await expect(help.getByRole('heading', { name: 'Privacy', level: 2 })).toBeVisible();
+      await page.bringToFront();
+      await open();
+    }
     await expect(help, entry).toHaveURL(url);
     await expect(help.getByRole('heading', { level: 1 }), entry).toHaveText('Triya CAD Help');
     expect(await isTab(help), entry).toBe(true);
+    expect(page.context().pages(), entry).toHaveLength(2);
     await expect(page.getByRole('dialog'), entry).toHaveCount(0);
-    await help.close();
   }
 });
 
