@@ -8,6 +8,7 @@ export { fidelityDwgConfiguration, fidelityDxfConfiguration, writeCadDocument } 
 export type { WriteOptions } from './write';
 export { createIoApi, ioApi } from './worker/api';
 export type { IoApi, IoProgress, OpenResult, ProgressCallback, RenderPort } from './worker/api';
+export type { WarmRenderPort } from './worker/warm';
 export {
   openInWorker,
   openKeptInWorker,

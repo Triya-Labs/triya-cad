@@ -11,7 +11,7 @@ import * as Comlink from 'comlink';
 import { KeptDrawing } from '../export/kept';
 import { saveSession } from '../export/save';
 import { writeBlockDrawing } from '../export/write-block';
-import { warmUp } from './warm';
+import { warmUp, type WarmRenderPort } from './warm';
 import type { OpenedDocument } from '../map/document';
 import {
   detectFormat,
@@ -68,10 +68,14 @@ export function createIoApi() {
     /**
      * Runs an open's code on a small drawing made here, a step at a time, so the drawing the
      * worker is started for meets an optimised reader (M10-01 part 4b, DEC-105). Ends at the
-     * first step after any other call; resolves with the rounds done (`warmUp`).
+     * first step after any other call; resolves with the rounds done (`warmUp`). `render`, a
+     * waiting render worker's warm-up port, transferred, is posted each round's drawing as it is
+     * mapped (M10-01 part 4c, DEC-106).
      */
-    warm(): Promise<number> {
-      return working ? Promise.resolve(0) : warmUp(() => working);
+    warm(render?: WarmRenderPort): Promise<number> {
+      if (!working) return warmUp(() => working, render);
+      render?.postMessage({ warmed: 0 });
+      return Promise.resolve(0);
     },
 
     /** Parses a DWG or DXF and summarises it. Throws the reader's error on an unreadable file. */

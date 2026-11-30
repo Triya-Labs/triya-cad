@@ -94,6 +94,7 @@ export {
 export {
   RendererHost,
   preloadRenderWorker,
+  warmRenderWorker,
   type HostCanvas,
   type PreloadedRenderWorker,
   type RenderWorker,
@@ -120,6 +121,7 @@ export type {
   HostMessage,
   PreloadedDocument,
   PreloadMessage,
+  WarmMessage,
   WorkerMessage,
 } from './protocol';
 export * from './style/index';

@@ -128,6 +128,21 @@ export function preloadRenderWorker(worker: RenderWorker, fonts?: FontSources): 
   return channel.port1;
 }
 
+/**
+ * Starts `worker`, waiting for the next drawing to open, warming up (M10-01 part 4c, DEC-106):
+ * returns the end of a MessageChannel on which the next drawing's I/O worker posts its warm-up
+ * drawing (`WarmMessage`s), which the render worker draws as an open draws its drawing, offscreen.
+ * The worker posts `{ type: 'warmed' }` when the warm-up ends; `preloadRenderWorker` ends it
+ * sooner.
+ */
+export function warmRenderWorker(worker: RenderWorker, fonts?: FontSources): MessagePort {
+  const channel = new MessageChannel();
+  worker.postMessage({ type: 'warm', port: channel.port2, ...(fonts && { fonts }) }, [
+    channel.port2,
+  ]);
+  return channel.port1;
+}
+
 /** A render worker `preloadRenderWorker` started, with the fonts it was given. */
 export interface PreloadedRenderWorker {
   readonly worker: RenderWorker;
@@ -658,6 +673,8 @@ export class RendererHost {
   }
 
   #receive(m: WorkerMessage): void {
+    // A warm-up's end comes before the canvas (`warmRenderWorker`); nothing waits for it here.
+    if (m.type === 'warmed') return;
     if (m.type === 'underlayRequest') {
       this.#onUnderlayRequest?.(m.request);
       return;

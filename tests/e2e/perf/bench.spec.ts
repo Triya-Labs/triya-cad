@@ -43,14 +43,16 @@ const MARGIN = 1.2;
  * Each budget: PRD §12's target, and the budget asserted (the target with the margin, or, while
  * the app is slower, the slowest time CI's runner measured after M10-01's last part, with the
  * margin; DEC-097). CI's runners differ by up to 1.6× between runs of the same commit, every
- * time scaling alike, so one run is not a budget. The five `performance budgets` runs of
- * M10-01 part 4b (#711): bench-ga 1045–1437 ms, bench-100k open 3076–4033 ms, save 1435–2295 ms
- * (part 4's five, #709: 1120–1640, 3026–4655 and 1253–2056 ms; part 2c's five runs: 1161–2050, 3353–5279 and 1124–1881 ms; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
+ * time scaling alike, so one run is not a budget. The four `performance budgets` runs of
+ * M10-01 part 4c (#714, DEC-106): bench-ga 739–1152 ms, bench-100k open 2565–3648 ms, save
+ * 1204–2281 ms. M10-01 closed there (owner, 2026-11-30): these budgets guard against
+ * regressions; bench-ga's 500 ms target is not chased further on CI's runners (part 4b's five,
+ * #711: 1045–1437, 3076–4033 and 1435–2295 ms; part 4's five, #709: 1120–1640, 3026–4655 and 1253–2056 ms; part 2c's five runs: 1161–2050, 3353–5279 and 1124–1881 ms; part 2b's five runs: 1167–2108, 3423–5875 and 1025–1847 ms; part 2's six: 1627–2465,
  * 4831–7896 and 1116–1838 ms; part 1's run: 2499, 8234 and 4944 ms).
  */
 const BUDGETS = {
-  openGa: { target: 500, budget: 1437 * MARGIN },
-  open100k: { target: 3000, budget: 4033 * MARGIN },
+  openGa: { target: 500, budget: 1152 * MARGIN },
+  open100k: { target: 3000, budget: 3648 * MARGIN },
   save100k: { target: 2000, budget: 2000 * MARGIN },
   // Part 3: the 95th percentile of the keys' latencies, and the first A1 plot.
   keys100k: { target: 16, budget: 16 * MARGIN },
@@ -178,7 +180,7 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
     },
     { url, name: fileName(spec) },
   );
-  await ioWarmed(page);
+  await sparesWarmed(page);
   await page.evaluate(() => (window as unknown as BenchWindow).__bench.opens++);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expectShown(page, fileName(spec));
@@ -192,16 +194,19 @@ async function openBench(page: Page, spec: BenchSpec): Promise<number> {
 }
 
 /**
- * Waits until each spare I/O worker the app has started has ended its warm-up (DEC-105): the one
- * started once the page settled and one after each open's first frame. A pick then meets a warmed
- * worker, and memory is measured with no warm-up drawing in a worker's heap (#711's first CI run
- * measured T7's last cycle while that cycle's spare was reading one: 5.8 % growth).
+ * Waits until each spare I/O worker the app has started, and the render worker started with it,
+ * has ended its warm-up (DEC-105, DEC-106): the ones started once the page settled and the ones
+ * after each open's first frame. A pick then meets warmed workers, and memory is measured with no
+ * warm-up drawing in a worker's heap (#711's first CI run measured T7's last cycle while that
+ * cycle's spare was reading one: 5.8 % growth).
  */
-async function ioWarmed(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      performance.getEntriesByName('triya:io-worker-warmed').length >
-      (window as unknown as BenchWindow).__bench.opens,
+async function sparesWarmed(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    ['triya:io-worker-warmed', 'triya:render-worker-warmed'].every(
+      (mark) =>
+        performance.getEntriesByName(mark).length >
+        (window as unknown as BenchWindow).__bench.opens,
+    ),
   );
 }
 
@@ -489,7 +494,7 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
     await instrument(page);
     const cdp = await page.context().newCDPSession(page);
     await openBench(page, BENCH_100K);
-    await ioWarmed(page);
+    await sparesWarmed(page);
     const open = await memory(cdp);
     test.info().annotations.push({
       type: 'bench-100k open, memory (MB)',
@@ -511,7 +516,7 @@ test.describe('T2, T5 and T7 in the app on the generated bench drawings', () => 
       console.log(`bench perf, cycle ${i + 1} of ${CYCLES} opened and closed`);
       if (i === 0 || i === CYCLES - 1) {
         // Closing a drawing ends its workers; they may take a moment to go.
-        await ioWarmed(page);
+        await sparesWarmed(page);
         const m = await memory(cdp);
         console.log(`bench perf, after cycle ${i + 1}: ${mb(m.total)} MB`, m.parts);
         last = m.total;

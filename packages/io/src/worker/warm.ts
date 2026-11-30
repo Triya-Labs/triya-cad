@@ -5,6 +5,7 @@
 // before the user opens one (`nextIoWorker`); this runs an open's code on a small drawing made
 // here, so the user's file meets code that is already optimised.
 
+import type { DocumentPart } from '@triya/engine';
 import type { XY } from '@node-projects/acad-ts';
 import {
   ACadVersion,
@@ -148,25 +149,40 @@ declare function setTimeout(f: () => void, ms: number): unknown;
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
+ * A waiting render worker's warm-up port (M10-01 part 4c, DEC-106; `warmRenderWorker`): each
+ * round's drawing is posted on it in parts as it is mapped, as an open posts its drawing to the
+ * drawing's render worker, and the rounds done when the warm-up ends.
+ */
+export interface WarmRenderPort {
+  postMessage(message: DocumentPart | { readonly warmed: number }): void;
+}
+
+/**
  * Reads and maps the warm-up drawing `WARM_ROUNDS` times, as `open` reads and maps a drawing,
  * one step at a time. Between steps a message waiting for the worker is taken first; the warm-up
  * ends at the first step after `stopped` says so (the worker was given a job). Resolves with the
- * rounds done.
+ * rounds done. `render`, a waiting render worker's warm-up port, is posted each round's drawing as
+ * it is mapped, and the rounds done at the end (M10-01 part 4c).
  */
-export async function warmUp(stopped: () => boolean): Promise<number> {
-  await nextTurn();
-  if (stopped()) return 0;
-  const bytes = warmUpDrawing();
+export async function warmUp(stopped: () => boolean, render?: WarmRenderPort): Promise<number> {
   let rounds = 0;
-  for (; rounds < WARM_ROUNDS; rounds++) {
+  try {
     await nextTurn();
-    if (stopped()) break;
-    const kept = new KeptDrawing(bytes, 'dxf');
-    const doc = kept.read();
-    await nextTurn();
-    if (stopped()) break;
-    kept.mapFirst(doc, () => {});
-    kept.measure();
+    if (stopped()) return 0;
+    const bytes = warmUpDrawing();
+    const post = render && ((p: DocumentPart) => render.postMessage(p));
+    for (; rounds < WARM_ROUNDS; rounds++) {
+      await nextTurn();
+      if (stopped()) break;
+      const kept = new KeptDrawing(bytes, 'dxf');
+      const doc = kept.read();
+      await nextTurn();
+      if (stopped()) break;
+      kept.mapFirst(doc, post);
+      kept.measure();
+    }
+    return rounds;
+  } finally {
+    render?.postMessage({ warmed: rounds });
   }
-  return rounds;
 }

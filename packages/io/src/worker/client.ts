@@ -8,6 +8,7 @@ import * as Comlink from 'comlink';
 import type { ChangeSet, Clipboard, HeaderValue, LayoutTemplate } from '@triya/engine';
 import type { CadFormat, ReadSummary } from '../read';
 import type { IoApi, IoProgress, OpenResult, RenderPort } from './api';
+import type { WarmRenderPort } from './warm';
 
 export type IoWorker = Comlink.Endpoint & { terminate(): void };
 
@@ -176,12 +177,14 @@ const warming = new WeakMap<object, Comlink.Remote<IoApi>>();
 /**
  * Starts warming `worker`, a fresh I/O worker waiting for the next drawing to open, on a small
  * drawing of its own (`IoApi.warm`, M10-01 part 4b, DEC-105). The first job given to the worker
- * ends the warm-up. Resolves with the rounds done.
+ * ends the warm-up. Resolves with the rounds done. `render`, the warm-up port of a render worker
+ * waiting for the same drawing (`warmRenderWorker`), is transferred to the worker, which posts
+ * each round's drawing on it (M10-01 part 4c, DEC-106).
  */
-export function warmInWorker(worker: IoWorker): Promise<number> {
+export function warmInWorker(worker: IoWorker, render?: WarmRenderPort): Promise<number> {
   const remote = Comlink.wrap<IoApi>(worker);
   warming.set(worker, remote);
-  return remote.warm();
+  return remote.warm(render && Comlink.transfer(render, [render as never]));
 }
 
 async function runJob<T>(

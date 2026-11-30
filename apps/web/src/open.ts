@@ -7,7 +7,7 @@ import {
   warmInWorker,
   type OpenedInWorker,
 } from '@triya/io/client';
-import type { OpenResult, RenderPort } from '@triya/io';
+import type { OpenResult, RenderPort, WarmRenderPort } from '@triya/io';
 import { SpareWorker } from './spare-worker';
 
 export async function openDrawing(file: Blob | Uint8Array): Promise<OpenResult> {
@@ -30,11 +30,16 @@ export const IO_WARMED = 'triya:io-worker-warmed';
  * its code (the DXF and DWG readers) while the file is read, as the engine and render workers do.
  * Started ahead of the open (once the page has settled, and again after each open), it reads and
  * maps a small drawing of its own while it waits, so the open meets a reader the JavaScript
- * engine has already optimised (M10-01 part 4b, DEC-105).
+ * engine has already optimised (M10-01 part 4b, DEC-105). `start` is given the means to start the
+ * next open's render worker warming up on the same drawing (`PreloadedRenderers.warm`, M10-01
+ * part 4c, DEC-106), asked only when a new spare starts: its port, or undefined.
  */
-export const nextIoWorker = new SpareWorker(
+export const nextIoWorker = new SpareWorker<
+  InstanceType<typeof IoWorker>,
+  () => WarmRenderPort | undefined
+>(
   () => new IoWorker(),
-  (w) => void warmInWorker(w).then(() => performance.mark(IO_WARMED)),
+  (w, render) => void warmInWorker(w, render?.()).then(() => performance.mark(IO_WARMED)),
 );
 
 /**
