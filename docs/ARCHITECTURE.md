@@ -378,7 +378,7 @@ PDF writer (M2-16 part 1, `packages/pdf`, no DOM): `PdfDocument` (pages at their
 ## 18. Build and release
 
 - `pnpm` workspaces + `turbo`; Node 22; TypeScript strict; ESLint + boundaries; Prettier.
-- `pnpm build` produces `apps/web/dist`, its `_headers` file included (M10-05); Cloudflare Pages deploys `main` to production and PR previews to `*.pages.dev`.
+- `pnpm build` produces `apps/web/dist`, its `_headers` file included (M10-05). `.github/workflows/preview.yml` (M10-15, DEC-107) builds it on GitHub's runner and uploads it to Cloudflare Pages with Wrangler: `main` to the `preview` branch (`preview.<project>.pages.dev`), each same-repository PR to `pr-<n>`. The project's production branch is `production`, which only the release deploys.
 - Release = tag `vX.Y.Z` → GitHub Release with changelog → Pages deploy.
 - `third_party/planegcs` builds in CI (Emscripten docker) when its inputs or the committed module change, and a verified pair of hashes is cached (M9-01); `third_party/acad-ts` is a filtered snapshot of a pinned upstream commit (DEC-033, `third_party/sync-acad-ts.sh`) with a `PATCHES.md` listing every local change and its upstream PR.
 
