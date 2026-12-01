@@ -18,7 +18,8 @@
 //     named Layout1 in its place, as AutoCAD keeps one layout (ambiguous in Help; the common
 //     drafter expectation): Triya empties and resets the same layout, which saves as a rename.
 import { dropViewportOverrides } from './viewport-override-links';
-import type { ChangeSetBuilder } from '../model/builder';
+import { ChangeSetBuilder } from '../model/builder';
+import type { ChangeSet } from '../model/changeset';
 import type { DocumentModel } from '../model/document';
 import type { Handle } from '../model/handle';
 import type { EntityId } from '../model/entity-ids';
@@ -58,6 +59,40 @@ export function currentSheetLayout(model: DocumentModel): Layout | undefined {
   return paperLayouts(model).find(
     (l) => model.tables.blockRecords.get(l.blockRecord)?.name.toUpperCase() === '*PAPER_SPACE',
   );
+}
+
+/**
+ * The change a save makes to record the tab shown (M10-29), as AutoCAD saves it so the drawing
+ * reopens there (M10-28 opens it so; AutoCAD 2024 Help, "TILEMODE", "CTAB"): `$TILEMODE` 1 for
+ * the Model tab, 0 for a layout tab, whose layout becomes the current one (its block takes the
+ * name `*Paper_Space`, `setCurrentLayout`). TILEMODE keeps the drawing's spelling (true or 1);
+ * one that leaves it out is on the Model tab (its initial value is 1). Built on the drawing but
+ * not applied to it, as the views a save writes are (`paperViewsChange`): looking at a tab is no
+ * edit and no undo step. Empty when the drawing already names the tab shown, so such a save
+ * round-trips unchanged; empty too for a block that is no tab's.
+ *
+ * The layout shown stays saved behind the current one where the save cannot make it current: a
+ * layout added since the drawing opened (every save starts from the file as opened, which can
+ * make only its own layouts current, M1-75 part 30), or a named paper-space UCS (`$PUCSNAME` /
+ * `$PUCSBASE`, or the DXF 345 / 346 of either layout), which Triya does not keep with its layout.
+ * It then reopens on the layout current before, still on a layout tab.
+ */
+export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
+  const b = new ChangeSetBuilder(model);
+  const layout = model.layouts.find((l) => l.blockRecord === block);
+  if (!layout) return b.build();
+  const tile = isModelLayout(model, layout);
+  const was = model.header.get('$TILEMODE');
+  const on = was === undefined || was === true || was === 1;
+  const current = currentSheetLayout(model);
+  const ucs =
+    ['$PUCSNAME', '$PUCSBASE'].some((n) => (model.header.get(n) ?? '') !== '') ||
+    layout.namedUcs === true ||
+    current?.namedUcs === true;
+  if (!tile && current && current !== layout && model.openedLayouts.has(layout.handle) && !ucs)
+    b.setCurrentLayout(layout.handle);
+  if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
+  return b.build();
 }
 
 /** Why `name` cannot name a layout (other than `self`), or undefined. */

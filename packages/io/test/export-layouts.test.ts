@@ -9,10 +9,18 @@ import {
   CadDocument,
   Layout as AcadLayout,
   Line,
+  UCS,
   XY,
   XYZ,
 } from '@node-projects/acad-ts';
-import { ChangeSetBuilder, DocumentModel, type Layout, type LayoutPlot } from '@triya/engine';
+import {
+  ChangeSetBuilder,
+  DocumentModel,
+  isEmptyChangeSet,
+  savedTabChange,
+  type Layout,
+  type LayoutPlot,
+} from '@triya/engine';
 import { describe, expect, it } from 'vitest';
 import {
   documentInit,
@@ -859,5 +867,65 @@ describe('Making another layout current', () => {
         b.updateLayout(two.handle, { space: { ...two.space!, elevation: Number.NaN } });
       }),
     ).toEqual([expect.stringMatching(/layout Layout2 .*: space: each value is a number/)]);
+  });
+});
+
+// M10-29: a save records the tab shown (`savedTabChange`, which the app adds to what it saves):
+// TILEMODE, and the layout shown made the current one, so the drawing reopens there as AutoCAD's
+// does (M10-28 opens TILEMODE 0 on the layout *Paper_Space holds).
+describe('A save records the tab shown', () => {
+  /** The tab a drawing opens on (the app's `savedSpace`). */
+  function opensOn(doc: CadDocument): string {
+    const init = documentInit(doc);
+    const tile = new Map(init.header ?? []).get('$TILEMODE');
+    if (tile !== false && tile !== 0) return 'Model';
+    const paper = init.tables!.blockRecords!.find((r) => r.name.toUpperCase() === '*PAPER_SPACE');
+    return init.layouts!.find((l) => l.blockRecord === paper?.handle)!.name;
+  }
+
+  /** `bytes` saved with `name`'s tab shown, as written and read again. */
+  function savedOn(bytes: Uint8Array, name: string): Uint8Array {
+    const model = open(bytes);
+    model.apply(savedTabChange(model, layout(model, name).blockRecord));
+    return exportDocument(readCadDocument(bytes), model, { format: 'dxf' });
+  }
+
+  it('reopens on the tab it was saved on', () => {
+    const bytes = drawing(ACadVersion.AC1032, 'dxf', { headerAgrees: true });
+    expect(opensOn(readCadDocument(bytes))).toBe('Model');
+    const two = savedOn(bytes, 'Layout2');
+    expect(opensOn(readCadDocument(two))).toBe('Layout2');
+    expect(opensOn(readCadDocument(savedOn(bytes, 'Layout1')))).toBe('Layout1');
+    // Saved again from Model, and from Layout1, which takes *Paper_Space back.
+    expect(opensOn(readCadDocument(savedOn(two, 'Model')))).toBe('Model');
+    const one = readCadDocument(savedOn(two, 'Layout1'));
+    expect(opensOn(one)).toBe('Layout1');
+    // Layout2's line stays on its sheet through both swaps.
+    const back = documentInit(one);
+    const sheet2 = back.layouts!.find((l) => l.name === 'Layout2')!.blockRecord;
+    expect(back.entities!.filter((e) => e.owner === sheet2)).toHaveLength(1);
+  });
+
+  it('changes nothing when the tab shown is the one the drawing was saved on', () => {
+    const bytes = drawing(ACadVersion.AC1032, 'dxf', { headerAgrees: true });
+    const model = open(bytes);
+    expect(isEmptyChangeSet(savedTabChange(model, layout(model, 'Model').blockRecord))).toBe(true);
+    const two = open(savedOn(bytes, 'Layout2'));
+    expect(isEmptyChangeSet(savedTabChange(two, layout(two, 'Layout2').blockRecord))).toBe(true);
+  });
+
+  it('keeps the current layout where a layout names a UCS, rather than refuse the save', () => {
+    // DXF 345 of Layout2: a named UCS Triya does not map, which the swap cannot carry. acad-ts
+    // reads it from a DWG (its DXF reader drops it), which every save writes as an AC1032 DXF.
+    const doc = readCadDocument(drawing(ACadVersion.AC1032, 'dwg', { headerAgrees: true }));
+    const ucs = new UCS('FRONT');
+    doc.uCSs!.add(ucs);
+    [...doc.layouts!].find((l) => l.name === 'Layout2')!.ucs = ucs;
+    const bytes = writeCadDocument(doc, { format: 'dwg' });
+    const model = open(bytes);
+    expect(layout(model, 'Layout2').namedUcs).toBe(true);
+    expect(layout(model, 'Layout1')).not.toHaveProperty('namedUcs');
+    // Saved on a layout tab, which reopens on the layout current before.
+    expect(opensOn(readCadDocument(savedOn(bytes, 'Layout2')))).toBe('Layout1');
   });
 });

@@ -269,6 +269,8 @@ export function planLayouts(
     if (!acad) out.push('the original is not a LAYOUT');
     const space = spaceOf(b, baseRecords);
     if (b.blockRecord !== a.blockRecord) out.push('blockRecord: a layout keeps its block record');
+    if (b.namedUcs !== a.namedUcs)
+      out.push('namedUcs: its named UCS (DXF 345 / 346) is not mapped');
     for (const k of UNSUPPORTED) if (!same(b[k], a[k])) out.push(`${k} changes`);
     if (!same(b.xdata, a.xdata)) out.push(...xdataProblems(r, b.xdata, a.xdata));
     if (b.name !== a.name) out.push(...nameProblems(b, a, space, names, acad, model));

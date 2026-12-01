@@ -205,6 +205,14 @@ export class Engines {
   }
 
   /**
+   * The tab shown, `block` its space's, as a save records it (M10-29): TILEMODE and the current
+   * layout, for the saved file only; undefined when the drawing names that tab already.
+   */
+  async savedTab(doc: number, block: Handle): Promise<ChangeSet | undefined> {
+    return this.#engines.get(doc)?.savedTab(block);
+  }
+
+  /**
    * What the Health palette's purge card counts (M5-09 part 3): the drawing's unused named items,
    * zero-length geometry and empty text; undefined when the drawing is not open.
    */

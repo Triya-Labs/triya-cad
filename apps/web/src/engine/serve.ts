@@ -78,6 +78,13 @@ export function serveEngine(port: Endpoint<EngineRequest, EngineReply>): void {
         );
         return;
       }
+      if (data.type === 'save-tab') {
+        const change = session.savedTab(data.block);
+        port.postMessage(
+          change ? { type: 'save-tab', id: data.id, change } : { type: 'save-tab', id: data.id },
+        );
+        return;
+      }
       if (data.type === 'purge-health') {
         port.postMessage({ type: 'purge-health', id: data.id, health: session.purgeHealth() });
         return;

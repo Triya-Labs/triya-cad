@@ -384,7 +384,8 @@ export const COMPUTED_VARIABLES: readonly SystemVariable[] = [
   { name: 'PERIMETER', store: 'computed', kind: 'distance', readOnly: true },
   { name: 'REFEDITNAME', store: 'computed', kind: 'text', readOnly: true },
   { name: 'SCREENSIZE', store: 'computed', kind: 'point', readOnly: true, pixels: true },
-  // The file's own $TILEMODE stays as it was read: Triya's tabs never write it.
+  // The tab shown; showing a tab is no edit, and a save writes $TILEMODE from the tab shown
+  // (M10-29, `savedTabChange`).
   { name: 'TILEMODE', store: 'computed', kind: 'switch' },
   // M6-02 part 20: the layout viewport worked in keeps its own UCS (DXF 71).
   { name: 'UCSVP', store: 'computed', kind: 'switch' },
