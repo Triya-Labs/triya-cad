@@ -34,6 +34,7 @@ import {
   layoutNamed,
   newLayoutSetup,
   paperLayouts,
+  placeLast,
   plotTransparencyOf,
   withPlotTransparency,
 } from './layouts';
@@ -203,7 +204,7 @@ export function insertLayoutTemplate(
   };
   let layout = into
     ? b.updateLayout(into.handle, { name, ...settings })
-    : b.addLayout({ name, ...settings });
+    : placeLast(b, b.addLayout({ name, ...settings }));
   const xdata = withPlotTransparency(b, model, layout, template.plotTransparency);
   if (xdata) layout = b.updateLayout(layout.handle, { xdata });
   // Unscaled: the source's units are not the target's paper units' business.

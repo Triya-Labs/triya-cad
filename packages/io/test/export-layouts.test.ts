@@ -816,6 +816,78 @@ describe('Making another layout current', () => {
     },
   );
 
+  // M10-30: a layout the same save adds made current (the `+` tab, LAYOUT New or Copy, then a
+  // save on it). AutoCAD writes it as any current layout: its block is *Paper_Space, whose
+  // entities DXF writes in ENTITIES, and the block that had the name takes the new block's.
+  it.each(SAVES)('makes a layout the same save adds current (%s %s)', (version, format) => {
+    const bytes = drawing(version, format, { headerAgrees: true });
+    const model = open(bytes);
+    const [one, two] = [layout(model, 'Layout1'), layout(model, 'Layout2')];
+    let sheet!: Layout;
+    edit(model, (b) => {
+      sheet = b.addLayout({
+        name: 'Sheet',
+        limits: { min: { x: 0, y: 0 }, max: { x: 594, y: 420 } },
+        plot: sheetPlot(model),
+      });
+      b.addEntity({
+        owner: sheet.blockRecord,
+        layer: model.tables.layers.keys().next().value!,
+        geom: { kind: 'LINE', start: { x: 0, y: 0 }, end: { x: 594, y: 420 } },
+      });
+    });
+    const made = model.tables.blockRecords.get(sheet.blockRecord)!.name;
+    expect(made).toBe('*Paper_Space1');
+    edit(model, (b) => b.setCurrentLayout(sheet.handle));
+    expect(model.header.get('$PLIMMAX')).toEqual({ x: 594, y: 420 });
+    const doc = saved(bytes, model, format);
+    expect([
+      recordName(doc, sheet.blockRecord),
+      recordName(doc, one.blockRecord),
+      recordName(doc, two.blockRecord),
+    ]).toEqual(['*Paper_Space', made, '*Paper_Space0']);
+    expect(doc.paperSpace?.handle.toString(16).toUpperCase()).toBe(sheet.blockRecord);
+    expect(doc.layouts!.get('Sheet')!.associatedBlock).toBe(doc.paperSpace);
+    const back = documentInit(doc);
+    expect(back.layouts!.map(comparable)).toEqual(model.layouts.map(comparable));
+    expect(paperHeader(new Map(back.header))).toEqual(paperHeader(model.header));
+    // The line drawn on the new sheet is on it, now *Paper_Space; Layout2's stays on its own.
+    const on = (h: string) => back.entities!.filter((e) => e.owner === h).map((e) => e.geom);
+    expect(on(sheet.blockRecord)).toEqual([
+      { kind: 'LINE', start: { x: 0, y: 0 }, end: { x: 594, y: 420 } },
+    ]);
+    expect(on(two.blockRecord)).toHaveLength(1);
+    // And it reopens as it was saved: a further save with nothing changed is the same.
+    const again = DocumentModel.create(back);
+    expect(again.tables.blockRecords.get(sheet.blockRecord)?.name).toBe('*Paper_Space');
+  });
+
+  it.each(SAVES)(
+    'deletes the layout that was current once a layout the same save adds is (%s %s)',
+    (version, format) => {
+      const bytes = drawing(version, format, { headerAgrees: true });
+      const model = open(bytes);
+      const one = layout(model, 'Layout1');
+      let sheet!: Layout;
+      edit(model, (b) => {
+        sheet = b.addLayout({
+          name: 'Sheet',
+          limits: one.limits!,
+          plot: sheetPlot(model),
+        });
+        b.setCurrentLayout(sheet.handle);
+        b.removeLayout(one.handle);
+      });
+      const doc = saved(bytes, model, format);
+      const back = documentInit(doc);
+      expect(back.layouts!.map(comparable)).toEqual(model.layouts.map(comparable));
+      expect(back.layouts!.map((l) => l.name)).toEqual(['Model', 'Layout2', 'Sheet']);
+      expect(recordName(doc, sheet.blockRecord)).toBe('*Paper_Space');
+      expect(doc.getCadObject(Number.parseInt(one.blockRecord, 16))).toBeNull();
+      expect(doc.getCadObject(Number.parseInt(one.handle, 16))).toBeNull();
+    },
+  );
+
   it('writes a layout whose space changes', () => {
     const bytes = drawing();
     const model = open(bytes);
@@ -845,21 +917,6 @@ describe('Making another layout current', () => {
         /layout Layout2 .*: made current, \$PLIMMAX states the current layout's; set it to Layout2's/,
       ),
     ]);
-    // A layout the same save adds cannot be made current yet.
-    expect(
-      refused((b, m) => {
-        const sheet = b.addLayout({
-          name: 'Sheet',
-          limits: layout(m, 'Layout1').limits!,
-          plot: sheetPlot(m),
-        });
-        b.setCurrentLayout(sheet.handle);
-      }, agreeing),
-    ).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/layout Sheet .*: made current, but a layout the same save adds/),
-      ]),
-    );
     // Values a space cannot have.
     expect(
       refused((b, m) => {
@@ -904,6 +961,22 @@ describe('A save records the tab shown', () => {
     const back = documentInit(one);
     const sheet2 = back.layouts!.find((l) => l.name === 'Layout2')!.blockRecord;
     expect(back.entities!.filter((e) => e.owner === sheet2)).toHaveLength(1);
+  });
+
+  it('reopens on a layout added since the drawing opened (M10-30)', () => {
+    const bytes = drawing(ACadVersion.AC1032, 'dxf', { headerAgrees: true });
+    const model = open(bytes);
+    let sheet!: Layout;
+    edit(model, (b) => {
+      sheet = b.addLayout({
+        name: 'Layout3',
+        limits: layout(model, 'Layout1').limits!,
+        plot: sheetPlot(model),
+      });
+    });
+    model.apply(savedTabChange(model, sheet.blockRecord));
+    const doc = readCadDocument(exportDocument(readCadDocument(bytes), model, { format: 'dxf' }));
+    expect(opensOn(doc)).toBe('Layout3');
   });
 
   it('changes nothing when the tab shown is the one the drawing was saved on', () => {

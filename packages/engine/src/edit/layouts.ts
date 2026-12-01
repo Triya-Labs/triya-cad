@@ -71,11 +71,11 @@ export function currentSheetLayout(model: DocumentModel): Layout | undefined {
  * edit and no undo step. Empty when the drawing already names the tab shown, so such a save
  * round-trips unchanged; empty too for a block that is no tab's.
  *
- * The layout shown stays saved behind the current one where the save cannot make it current: a
- * layout added since the drawing opened (every save starts from the file as opened, which can
- * make only its own layouts current, M1-75 part 30), or a named paper-space UCS (`$PUCSNAME` /
- * `$PUCSBASE`, or the DXF 345 / 346 of either layout), which Triya does not keep with its layout.
- * It then reopens on the layout current before, still on a layout tab.
+ * A layout added since the drawing opened is made current too (M10-30: the save writes its new
+ * block as `*Paper_Space`). The layout shown stays saved behind the current one where the save
+ * cannot make it current: a named paper-space UCS (`$PUCSNAME` / `$PUCSBASE`, or the DXF 345 /
+ * 346 of either layout), which Triya does not keep with its layout (M10-31). It then reopens on
+ * the layout current before, still on a layout tab.
  */
 export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
   const b = new ChangeSetBuilder(model);
@@ -89,8 +89,7 @@ export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
     ['$PUCSNAME', '$PUCSBASE'].some((n) => (model.header.get(n) ?? '') !== '') ||
     layout.namedUcs === true ||
     current?.namedUcs === true;
-  if (!tile && current && current !== layout && model.openedLayouts.has(layout.handle) && !ucs)
-    b.setCurrentLayout(layout.handle);
+  if (!tile && current && current !== layout && !ucs) b.setCurrentLayout(layout.handle);
   if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
   return b.build();
 }
@@ -144,7 +143,21 @@ export function newLayoutSetup(model: DocumentModel): {
 
 /** LAYOUT New: a layout named `name`, after the last tab. */
 export function addNewLayout(b: ChangeSetBuilder, model: DocumentModel, name: string): Layout {
-  return b.addLayout({ name, ...newLayoutSetup(model) });
+  return placeLast(b, b.addLayout({ name, ...newLayoutSetup(model) }));
+}
+
+/**
+ * `layout`, just added, as the last tab, the tabs numbered 1 to N: a drawing may skip a number
+ * (ezdxf's do, M10-30), which a save that adds a layout must not (M1-75 part 20).
+ */
+export function placeLast(b: ChangeSetBuilder, layout: Layout): Layout {
+  // The paper layouts as the change leaves them, layouts it added before this one among them.
+  const sheets = b
+    .layouts()
+    .filter((l) => l.handle !== layout.handle && l.tabOrder > 0)
+    .sort((x, y) => x.tabOrder - y.tabOrder);
+  placeLayout(b, sheets, layout, Number.POSITIVE_INFINITY);
+  return b.layout(layout.handle) ?? layout;
 }
 
 /**
@@ -262,25 +275,23 @@ export function copyMessages(c: LayoutCopy): string[] {
 }
 
 /**
- * Why LAYOUT Delete cannot delete `layout`, or undefined: the Model tab, or the current layout
- * when no other layout the drawing had as it opened can be made current in its place.
+ * Why LAYOUT Delete cannot delete `layout`, or undefined: the Model tab. (The current layout goes
+ * once another is made current in its place, a layout added since the drawing opened too, M10-30;
+ * the only layout is emptied instead.)
  */
 export function deleteLayoutProblem(model: DocumentModel, layout: Layout): string | undefined {
   if (isModelLayout(model, layout)) return 'The Model tab cannot be deleted.';
-  const sheets = paperLayouts(model);
-  if (sheets.length === 1 || currentSheetLayout(model) !== layout) return undefined;
-  if (successor(model, layout)) return undefined;
-  return `Layout "${layout.name}" cannot be deleted until the drawing is saved and opened again: its other layouts are new.`;
+  return undefined;
 }
 
-/** The layout made current as the current one goes: the nearest one the drawing opened with. */
+/** The layout made current as the current one goes: the nearest other one. */
 function successor(model: DocumentModel, layout: Layout): Layout | undefined {
   const sheets = paperLayouts(model);
   const at = sheets.indexOf(layout);
   const distance = (l: Layout) => Math.abs(sheets.indexOf(l) - at);
   // The next tab before the one in front at the same distance.
   return sheets
-    .filter((l) => l !== layout && model.openedLayouts.has(l.handle))
+    .filter((l) => l !== layout)
     .sort((x, y) => distance(x) - distance(y) || sheets.indexOf(y) - sheets.indexOf(x))[0];
 }
 

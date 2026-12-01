@@ -119,6 +119,20 @@ describe('LAYOUT', () => {
     expect(t.names()).toEqual(['0:Model', '1:Layout1', '2:Layout2']);
   });
 
+  it('New numbers the tabs 1 to N where the drawing skips a number, as the save needs (M10-30)', async () => {
+    // shaft-sheet.dxf (M10-24, written by ezdxf) numbers its layouts 1 and 3.
+    const base = init();
+    const t = setup({
+      ...base,
+      layouts: base.layouts!.map((l) => (l.name === 'Layout2' ? { ...l, tabOrder: 3 } : l)),
+    });
+    expect(t.names()).toEqual(['0:Model', '1:Layout1', '3:Layout2']);
+    await t.bus.script(['LAYOUT', 'N', '']);
+    expect(t.names()).toEqual(['0:Model', '1:Layout1', '2:Layout2', '3:Layout3']);
+    await t.bus.script(['U']);
+    expect(t.names()).toEqual(['0:Model', '1:Layout1', '3:Layout2']);
+  });
+
   it('New in an imperial drawing is on ANSI A in inches', async () => {
     const base = init();
     const t = setup({
@@ -209,7 +223,7 @@ describe('LAYOUT', () => {
     expect(t.model.blocks.has(SHEET1)).toBe(false);
   });
 
-  it('the current layout cannot go while its other layouts are all new since the drawing opened', async () => {
+  it('the current layout goes when its other layouts are all new since the drawing opened (M10-30)', async () => {
     const start = init();
     const t = setup({
       ...start,
@@ -222,11 +236,12 @@ describe('LAYOUT', () => {
       entities: start.entities!.filter((e) => e.owner !== SHEET2),
     });
     await t.bus.script(['LAYOUT', 'N', '', 'LAYOUT', 'D', 'Layout1']);
-    expect(t.log.at(-1)).toBe(
-      'Layout "Layout1" cannot be deleted until the drawing is saved and opened again: its other layouts are new.',
-    );
-    expect(t.names()).toEqual(['0:Model', '1:Layout1', '2:Layout2']);
-    expect(t.bus.undo.state.undoable).toBe(1);
+    expect(t.log.at(-1)).toBe('Layout "Layout1" deleted.');
+    expect(t.names()).toEqual(['0:Model', '1:Layout2']);
+    // The new layout's sheet block took the name *Paper_Space, as AutoCAD swaps them.
+    const two = t.model.layouts.find((l) => l.name === 'Layout2')!;
+    expect(t.blockName(two.blockRecord)).toBe('*Paper_Space');
+    expect(t.model.blocks.has(SHEET1)).toBe(false);
   });
 
   it('Delete of the only layout leaves it emptied as Layout1 on a new layout’s sheet', async () => {

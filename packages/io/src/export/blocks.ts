@@ -106,6 +106,8 @@ export function planBlocks(
   drawOrder: DrawOrderChanges,
   swapping: ReadonlySet<Handle> = new Set(),
   coded: CodedObjectsPlan = { dictionaries: [] },
+  /** Sheet blocks' names before a swap that makes a new layout current (layouts.ts, M10-30). */
+  unswapped: ReadonlyMap<Handle, string> = new Map(),
 ): { plan: BlockPlan; problems: string[] } {
   const version = doc.header?.version;
   const baseRecords = base.tables?.blockRecords ?? [];
@@ -114,20 +116,26 @@ export function planBlocks(
   // order writer's (draw-order.ts).
   // A new record's extension dictionary for what makes it dynamic is coded-objects.ts's.
   const codedDictionaries = newCodedDictionaries(coded);
+  const named = <T extends { readonly handle: Handle; readonly name: string }>(b: T): T => {
+    const name = unswapped.get(b.handle);
+    return name === undefined ? b : { ...b, name };
+  };
   const after = new Map(
-    [...model.tables.blockRecords].map(([h, b]) => [
-      h,
-      onlyNewDictionary(drawOrder, was.get(h), b)
-        ? was.get(h)!
-        : // A bound xref's new draw order table (M5-04 part 2): the record changes otherwise too.
-          (drawOrder.newDictionaries.has(h) && was.get(h)?.extDict === undefined) ||
-            (!was.has(h) && b.extDict !== undefined && codedDictionaries.get(h) === b.extDict)
-          ? withoutDictionary(b)
-          : b,
-    ]),
+    [...model.tables.blockRecords]
+      .map(([h, record]) => [h, named(record)] as const)
+      .map(([h, b]) => [
+        h,
+        onlyNewDictionary(drawOrder, was.get(h), b)
+          ? was.get(h)!
+          : // A bound xref's new draw order table (M5-04 part 2): the record changes otherwise too.
+            (drawOrder.newDictionaries.has(h) && was.get(h)?.extDict === undefined) ||
+              (!was.has(h) && b.extDict !== undefined && codedDictionaries.get(h) === b.extDict)
+            ? withoutDictionary(b)
+            : b,
+      ]),
   );
   const graphs = newGraphs(coded);
-  const defs = new Map(model.blocks);
+  const defs = new Map([...model.blocks].map(([h, d]) => [h, named(d)]));
   // The sheet blocks of the layouts the same save adds (LAYOUT New): layouts.ts checks the pair.
   const baseLayouts = new Set((base.layouts ?? []).map((l) => l.handle));
   const sheets = new Set(
