@@ -352,12 +352,23 @@ test.describe('floating, bottom dock and auto-hide (1600 px)', () => {
     await page.keyboard.press('Escape');
     await shot(page, '8-command-history.png');
 
-    // The rail has it too; F2 closes it again, Properties coming back to the front.
-    await expect(rail(page, 'Command History')).toHaveAttribute('aria-expanded', 'true');
+    // The rail has it too, under More Palettes on this window's height (M10-26), which shows
+    // it is the palette shown; F2 closes it again, Properties coming back to the front.
+    const more = rail(page, 'More Palettes');
+    await expect(more).toHaveAttribute('data-active', 'true');
+    await more.click();
+    const list = page.getByRole('menu', { name: 'More Palettes' });
+    await expect(list.getByRole('menuitemcheckbox', { name: 'Command History' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
     await page.keyboard.press('F2');
     await expect(history).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
-    await rail(page, 'Command History').click();
+    await expect(more).not.toHaveAttribute('data-active');
+    await more.click();
+    await list.getByRole('menuitemcheckbox', { name: 'Command History' }).click();
     await expect(history).toBeVisible();
     await page.getByRole('button', { name: 'Close Command History' }).click();
     await expect(history).toHaveCount(0);

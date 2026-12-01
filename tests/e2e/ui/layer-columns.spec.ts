@@ -285,10 +285,10 @@ test('sizes, freezes and moves columns from their headers (M5-05 part 5)', async
       .getByRole('rowheader')
       .evaluateAll((cells) => cells.every((c) => c.scrollWidth <= c.clientWidth));
 
-  // Optimize Column fits Name to BENCH-199, narrower than its default.
+  // Optimize Column fits Name to BENCH-199, narrower than its default (120 px since M10-26).
   const before = await box(palette, 'Name');
   await menuItem('Name', 'Optimize Column');
-  await expect.poll(async () => (await box(palette, 'Name')).width).toBeLessThan(before.width - 40);
+  await expect.poll(async () => (await box(palette, 'Name')).width).toBeLessThan(before.width - 10);
   expect(await namesWhole()).toBe(true);
 
   // A drag on Color's right edge widens it by 40 px; a reload keeps the width.
@@ -308,8 +308,7 @@ test('sizes, freezes and moves columns from their headers (M5-05 part 5)', async
   await expect(header(palette, 'Name')).toHaveAttribute('aria-sort', 'ascending');
 
   // Dragging the Lock header onto On's moves Lock before On, without sorting by Lock. The filter
-  // tree (M5-07 part 5) is collapsed so that both headers are in view; the list keeps it so.
-  await palette.getByRole('button', { name: 'Collapse Layer Filter tree' }).click();
+  // tree (M5-07 part 5) opens collapsed (M10-26), so both headers are in view.
   await expect(palette.getByRole('tree', { name: 'Layer filters' })).toBeHidden();
   await wrap.evaluate((w) => (w.scrollLeft = 0));
   const lock = await box(palette, 'Lock');

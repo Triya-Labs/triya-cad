@@ -60,6 +60,8 @@ test('viewport override tools in the layout viewport made current (M6-02 part 12
     .click();
   const palette = page.getByRole('complementary', { name: 'Layers' });
   await expect(palette).toBeVisible();
+  // The filter tree opens collapsed (M10-26).
+  await palette.getByRole('button', { name: 'Expand Layer Filter tree' }).click();
   const table = palette.getByRole('grid', { name: 'Layers of the drawing' });
   const row = (name: string) =>
     table.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
