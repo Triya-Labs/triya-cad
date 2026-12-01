@@ -382,6 +382,70 @@ describe('ChangeSetBuilder', () => {
     expect(m.layouts.find((l) => l.handle === '1E')).not.toHaveProperty('space');
   });
 
+  // M10-31: a LAYOUT's DXF 345 / 346 are the UCS records of its named UCS and of that UCS's base,
+  // which $PUCSNAME and $PUCSBASE name while the layout is current (AutoCAD 2024 Help, "UCSNAME",
+  // "UCSBASE"), so they swap as the layout's other space values do.
+  it('swaps the named paper UCS and its base between the header and the layouts', () => {
+    const m = sampleModel();
+    const setup = new ChangeSetBuilder(m);
+    const ucs = (name: string, x: number) =>
+      setup.addTableRecord('ucs', {
+        name,
+        origin: { x, y: 0, z: 0 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        yAxis: { x: 0, y: 1, z: 0 },
+        elevation: 0,
+        orthographic: 0,
+      });
+    const front = ucs('FRONT', 1);
+    const top = ucs('TOP', 2);
+    const base = ucs('BASE', 3);
+    setup.setHeader('$PUCSNAME', 'FRONT');
+    setup.setHeader('$PUCSBASE', '');
+    const sheet = setup.addLayout({ name: 'Sheet 2' });
+    setup.updateLayout(sheet.handle, { namedUcs: top.handle, baseUcs: base.handle });
+    m.apply(setup.build());
+    const before = snapshot(m);
+    const names = () => [m.header.get('$PUCSNAME'), m.header.get('$PUCSBASE')];
+
+    const b = new ChangeSetBuilder(m);
+    b.setCurrentLayout(sheet.handle);
+    const cs = b.build();
+    m.apply(cs);
+    // Layout1 keeps the UCS the header named for it, and the header names Sheet 2's.
+    const one = m.layouts.find((l) => l.handle === '1E')!;
+    expect(one.namedUcs).toBe(front.handle);
+    expect(one).not.toHaveProperty('baseUcs');
+    expect(names()).toEqual(['TOP', 'BASE']);
+    // And back: Sheet 2 keeps its own, Layout1's come back to the header ('' for no base).
+    const back = new ChangeSetBuilder(m);
+    back.setCurrentLayout('1E');
+    const cs2 = back.build();
+    m.apply(cs2);
+    expect(names()).toEqual(['FRONT', '']);
+    expect(m.layouts.find((l) => l.handle === sheet.handle)).toMatchObject({
+      namedUcs: top.handle,
+      baseUcs: base.handle,
+    });
+    m.apply(invertChangeSet(cs2));
+    m.apply(invertChangeSet(cs));
+    expect(snapshot(m)).toEqual(before);
+  });
+
+  it('leaves the UCS names alone where the header states none and no layout has one', () => {
+    const m = sampleModel();
+    const setup = new ChangeSetBuilder(m);
+    const sheet = setup.addLayout({ name: 'Sheet 2' });
+    m.apply(setup.build());
+    const b = new ChangeSetBuilder(m);
+    b.setCurrentLayout(sheet.handle);
+    const cs = b.build();
+    expect(cs.header?.map((h) => h.name) ?? []).not.toContain('$PUCSNAME');
+    expect(cs.header?.map((h) => h.name) ?? []).not.toContain('$PUCSBASE');
+    m.apply(cs);
+    expect(m.layouts.find((l) => l.handle === '1E')).not.toHaveProperty('namedUcs');
+  });
+
   it('takes back a layout added in the same change set', () => {
     const m = sampleModel();
     const b = new ChangeSetBuilder(m);

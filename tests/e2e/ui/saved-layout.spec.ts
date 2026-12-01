@@ -7,6 +7,8 @@
 // saved from Layout2 on Layout2.
 // M10-30: a layout added since the drawing opened (the + tab) and saved on reopens on it too: the
 // save writes its new block as *Paper_Space, whose entities a DXF holds in ENTITIES.
+// M10-31: a named paper-space UCS goes with its layout: saved on another layout, the drawing
+// reopens there, the layout that was current keeping the UCS in its LAYOUT (DXF 345).
 // TRIYA_SHOTS=<dir> saves the PR's screenshots.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -174,5 +176,57 @@ test('a save on a layout added since the drawing opened reopens on it', async ({
   await expect(page.getByTestId('space')).toHaveText('PAPER');
   await expectDrawn(page, { timeout: 15_000 });
   await shot(page, '8-shaft-sheet-reopened-on-new-layout');
+  expect(errors).toEqual([]);
+});
+
+test('a save on another layout carries a named paper-space UCS with its layout', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(app.url);
+  await openWithPicker(page, path.join(SAMPLES, 'shaft-sheet.dxf'));
+  await expectShown(page, 'shaft-sheet.dxf');
+  await expectTab(page, 'Layout1');
+  // A UCS of Layout1's paper space, saved under a name: $PUCSNAME names it.
+  await enterCommand(page, 'UCS');
+  await enterCommand(page, '20,10');
+  await enterCommand(page, '');
+  await enterCommand(page, 'UCS');
+  await enterCommand(page, 'NA');
+  await enterCommand(page, 'S');
+  await enterCommand(page, 'SHEET');
+  await expectDrawn(page, { timeout: 15_000 });
+  await shot(page, '1-named-ucs-on-layout1');
+  await tabs(page).getByRole('tab', { name: 'Layout2', exact: true }).click();
+  await expectTab(page, 'Layout2');
+  await expectDrawn(page, { timeout: 15_000 });
+  await shot(page, '2-saved-on-layout2');
+  await withFileInput(page);
+  const saved = await saveDownload(page, 'shaft-sheet.dxf');
+  const dxf = readFileSync(saved, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  // Layout2 has no named UCS, so the header names none; Layout1 keeps SHEET's record in its 345.
+  // Group codes are at even lines, values at odd ones.
+  const code = (at: number, wanted: string, step: number): string | undefined => {
+    for (let i = at - 1; i > 0 && i < dxf.length && dxf[i] !== '0'; i += 2 * step)
+      if (dxf[i] === wanted) return dxf[i + 1];
+    return undefined;
+  };
+  const value = (v: string, c: string) =>
+    dxf.findIndex((l, i) => i % 2 === 1 && l === v && dxf[i - 1] === c);
+  expect(dxf[value('$PUCSNAME', '9') + 2]).toBe('');
+  const ucs = code(value('SHEET', '2'), '5', -1);
+  expect(ucs).toMatch(/^[0-9A-F]+$/);
+  expect(code(value('Layout1', '1'), '345', 1)).toBe(ucs);
+
+  await page.goto(app.url);
+  await openWithPicker(page, saved);
+  await expectShown(page, 'shaft-sheet.dxf');
+  await expectTab(page, 'Layout2');
+  await expect(page.getByTestId('space')).toHaveText('PAPER');
+  await expectDrawn(page, { timeout: 15_000 });
+  await shot(page, '3-reopened-on-layout2');
   expect(errors).toEqual([]);
 });

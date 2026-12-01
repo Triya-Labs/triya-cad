@@ -3593,3 +3593,20 @@ The text reader parses a decimal from its bytes only when it has at most 15 digi
 AutoCAD's TILEMODE system variable has an initial value of 1 (the Model tab). `CadHeader.showModelSpace` defaulted to `false`, so a new `CadDocument` is written with `$TILEMODE 0`, and a DXF whose header omits `$TILEMODE` (common in R12 and minimal files) reads as if saved on a layout tab. This sets the default to `true`; files that state the variable are read as before.
 
 </details>
+
+### 0198 — a DXF LAYOUT keeps its named UCS and base UCS (DXF 345 / 346)
+
+- **File:** `third_party/acad-ts-patches/0198-dxf-layout-reads-named-and-base-ucs.patch`
+- **Touches:** `src/IO/DXF/DxfStreamReader/DxfObjectsSectionReader.ts`
+- **Symptom:** a LAYOUT's DXF 345 (the UCS record of its named UCS) and 346 (the UCS record of that UCS's base, for an orthographic UCS) were dropped on reading a DXF: `_readLayout` had no case for them and the layout map has no template field they could go to, though `CadLayoutTemplate` resolves `namesUcsHandle` and `baseUcsHandle` for the DWG reader and the DXF writer writes both. A DXF saved by acad-ts lost them, and Triya could not move a layout's named UCS between the header and the LAYOUTs when a save makes another layout current (M10-31).
+- **Fix:** `_readLayout` reads 345 into `namesUcsHandle` and 346 into `baseUcsHandle`, which the template's build resolves to the UCS records as for a DWG.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0198 a DXF LAYOUT keeps its named UCS and base UCS (DXF 345 / 346)" (a layout naming two UCS records, written as text and binary DXF and read back).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Read LAYOUT group codes 345 and 346 (named UCS, base UCS) from DXF
+
+`DxfObjectsSectionReader._readLayout` has no case for group codes 345 and 346, so a DXF LAYOUT's named UCS and base UCS handles are lost on reading, although the DXF writer writes them (`Layout.ucs`, `Layout.baseUCS`) and `CadLayoutTemplate` already resolves `namesUcsHandle` and `baseUcsHandle` for the DWG reader. This adds the two cases, so a DXF round trip keeps both references.
+
+</details>

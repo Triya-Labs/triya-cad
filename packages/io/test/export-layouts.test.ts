@@ -91,6 +91,27 @@ function drawing(
   return writeCadDocument(doc, { format });
 }
 
+/**
+ * `drawing()` with three named UCSs (M10-31): FRONT, Layout1's own (DXF 345), which `$PUCSNAME`
+ * names as Layout1 is current, and TOP and BASE, Layout2's named UCS and its base (345 / 346).
+ */
+function withNamedUcs(version = ACadVersion.AC1032, format: CadFormat = 'dxf'): Uint8Array {
+  const doc = readCadDocument(drawing(version, format, { headerAgrees: true }));
+  const ucs = (name: string, x: number) => {
+    const u = new UCS(name);
+    u.origin = new XYZ(x, 0, 0);
+    doc.uCSs!.add(u);
+    return u;
+  };
+  const [front, top, base] = [ucs('FRONT', 1), ucs('TOP', 2), ucs('BASE', 3)];
+  doc.layouts!.get('Layout1')!.ucs = front;
+  const two = doc.layouts!.get('Layout2')!;
+  two.ucs = top;
+  two.baseUCS = base;
+  doc.header!.paperSpaceUcs.name = 'FRONT';
+  return writeCadDocument(doc, { format });
+}
+
 const open = (bytes: Uint8Array) => DocumentModel.create(documentInit(readCadDocument(bytes)));
 
 function edit(model: DocumentModel, f: (b: ChangeSetBuilder) => void): void {
@@ -987,18 +1008,111 @@ describe('A save records the tab shown', () => {
     expect(isEmptyChangeSet(savedTabChange(two, layout(two, 'Layout2').blockRecord))).toBe(true);
   });
 
-  it('keeps the current layout where a layout names a UCS, rather than refuse the save', () => {
-    // DXF 345 of Layout2: a named UCS Triya does not map, which the swap cannot carry. acad-ts
-    // reads it from a DWG (its DXF reader drops it), which every save writes as an AC1032 DXF.
-    const doc = readCadDocument(drawing(ACadVersion.AC1032, 'dwg', { headerAgrees: true }));
-    const ucs = new UCS('FRONT');
-    doc.uCSs!.add(ucs);
-    [...doc.layouts!].find((l) => l.name === 'Layout2')!.ucs = ucs;
-    const bytes = writeCadDocument(doc, { format: 'dwg' });
+  it('reopens on a layout that names a UCS, which goes with it (M10-31)', () => {
+    const bytes = withNamedUcs();
+    const two = readCadDocument(savedOn(bytes, 'Layout2'));
+    expect(opensOn(two)).toBe('Layout2');
+    expect(two.header!.paperSpaceUcs.name).toBe('TOP');
+    // And back on Layout1, whose UCS the save on Layout2 kept in its LAYOUT.
+    const one = readCadDocument(savedOn(writeCadDocument(two, { format: 'dxf' }), 'Layout1'));
+    expect(opensOn(one)).toBe('Layout1');
+    expect([one.header!.paperSpaceUcs.name, one.header!.paperSpaceUcsBase.name]).toEqual([
+      'FRONT',
+      '',
+    ]);
+  });
+});
+
+// M10-31: a LAYOUT's DXF 345 and 346 are the UCS records of its named UCS and of that UCS's base,
+// which `$PUCSNAME` and `$PUCSBASE` name while it is the current layout. Making another layout
+// current moves them as AutoCAD does: the layout that was current keeps the header's in its
+// LAYOUT, and the header names the new current layout's ('' for none).
+describe('A named paper-space UCS', () => {
+  const DXF_SAVES = SAVES.filter(([, format]) => format === 'dxf');
+  const ucsHandle = (model: DocumentModel, name: string) =>
+    [...model.tables.ucs.values()].find((u) => u.name === name)!.handle;
+
+  it('maps DXF 345 and 346 to the layouts', () => {
+    const model = open(withNamedUcs());
+    expect(layout(model, 'Layout1').namedUcs).toBe(ucsHandle(model, 'FRONT'));
+    expect(layout(model, 'Layout1')).not.toHaveProperty('baseUcs');
+    expect(layout(model, 'Layout2')).toMatchObject({
+      namedUcs: ucsHandle(model, 'TOP'),
+      baseUcs: ucsHandle(model, 'BASE'),
+    });
+    expect(layout(model, 'Model')).not.toHaveProperty('namedUcs');
+  });
+
+  it.each(DXF_SAVES)(
+    'carries the named UCS to the layout made current (%s %s)',
+    (version, format) => {
+      const bytes = withNamedUcs(version, format);
+      const model = open(bytes);
+      edit(model, (b) => b.setCurrentLayout(layout(model, 'Layout2').handle));
+      expect(model.header.get('$PUCSNAME')).toBe('TOP');
+      const doc = saved(bytes, model, format);
+      expect([doc.header!.paperSpaceUcs.name, doc.header!.paperSpaceUcsBase.name]).toEqual([
+        'TOP',
+        'BASE',
+      ]);
+      const [one, two] = [doc.layouts!.get('Layout1')!, doc.layouts!.get('Layout2')!];
+      expect([one.ucs?.name, one.baseUCS ?? null]).toEqual(['FRONT', null]);
+      expect([two.ucs?.name, two.baseUCS?.name]).toEqual(['TOP', 'BASE']);
+      expect(one.ucs).toBe(doc.uCSs!.get('FRONT'));
+      const back = documentInit(doc);
+      expect(back.layouts!.map(comparable)).toEqual(model.layouts.map(comparable));
+      expect(new Map(back.header).get('$PUCSNAME')).toBe('TOP');
+    },
+  );
+
+  it('carries it from a layout to one without, which leaves the header naming none', () => {
+    const bytes = withNamedUcs();
     const model = open(bytes);
-    expect(layout(model, 'Layout2').namedUcs).toBe(true);
-    expect(layout(model, 'Layout1')).not.toHaveProperty('namedUcs');
-    // Saved on a layout tab, which reopens on the layout current before.
-    expect(opensOn(readCadDocument(savedOn(bytes, 'Layout2')))).toBe('Layout1');
+    // Layout2 current first (as the file is saved), then Layout1 again: its UCS comes back.
+    edit(model, (b) => b.setCurrentLayout(layout(model, 'Layout2').handle));
+    const two = exportDocument(readCadDocument(bytes), model, { format: 'dxf' });
+    const reopened = open(two);
+    edit(reopened, (b) => b.setCurrentLayout(layout(reopened, 'Layout1').handle));
+    const doc = saved(two, reopened, 'dxf');
+    expect([doc.header!.paperSpaceUcs.name, doc.header!.paperSpaceUcsBase.name]).toEqual([
+      'FRONT',
+      '',
+    ]);
+    const text = new TextDecoder().decode(
+      exportDocument(readCadDocument(two), reopened, { format: 'dxf' }),
+    );
+    expect(text).toMatch(/\$PUCSNAME\r?\n *2\r?\nFRONT\r?\n/);
+    expect(text).toMatch(/\$PUCSBASE\r?\n *2\r?\n\r?\n/);
+  });
+
+  it("refuses a switch whose header does not name the new layout's UCS", () => {
+    expect(
+      refused((b, m) => {
+        b.setCurrentLayout(layout(m, 'Layout2').handle);
+        b.setHeader('$PUCSNAME', 'FRONT');
+      }, withNamedUcs()),
+    ).toEqual([
+      expect.stringMatching(
+        /layout Layout2 .*: made current, \$PUCSNAME names the current layout's UCS; set it to Layout2's/,
+      ),
+    ]);
+  });
+
+  it('refuses removing a UCS record a layout names', () => {
+    expect(
+      refused((b, m) => b.removeTableRecord('ucs', ucsHandle(m, 'TOP')), withNamedUcs()),
+    ).toEqual([expect.stringMatching(/UCS TOP .*: LAYOUT .* refers to it/)]);
+  });
+
+  it('refuses a layout naming no UCS record, and a DWG save carrying one', () => {
+    expect(
+      refused((b, m) => b.updateLayout(layout(m, 'Layout2').handle, { namedUcs: '7FFF' })),
+    ).toEqual([expect.stringMatching(/layout Layout2 .*: namedUcs: 7FFF is no UCS record/)]);
+    const dwg = withNamedUcs(ACadVersion.AC1018, 'dwg');
+    const model = open(dwg);
+    edit(model, (b) => b.setCurrentLayout(layout(model, 'Layout2').handle));
+    expect(refusal(() => exportDocument(readCadDocument(dwg), model, { format: 'dwg' }))).toEqual([
+      expect.stringMatching(/made current, a DWG save does not carry its named UCS/),
+    ]);
   });
 });

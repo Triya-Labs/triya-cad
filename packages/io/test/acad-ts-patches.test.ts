@@ -117,6 +117,7 @@ import {
   VisualStyle,
   VPort,
   XY,
+  UCS,
   XYZ,
   RasterVariables,
   WipeoutVariables,
@@ -3392,5 +3393,31 @@ describe('acad-ts local patches', () => {
     doc.header!.showModelSpace = false;
     const onLayout = readCadDocument(writeCadDocument(doc, { format: 'dxf' }), 'dxf');
     expect(onLayout.header!.showModelSpace).toBe(false);
+  });
+
+  it('0198 a DXF LAYOUT keeps its named UCS and base UCS (DXF 345 / 346)', () => {
+    // DXF reference, LAYOUT: 345 is the "ID/handle of UCSTableRecord if UCS is a named UCS", 346
+    // the "ID/handle of UCSTableRecord of base UCS if UCS is orthographic". acad-ts writes both
+    // and reads them from a DWG; its DXF reader had no case for them and dropped them (M10-31).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    doc.updateCollections(true, true);
+    const sheet = new Layout('Sheet');
+    doc.layouts!.add(sheet);
+    sheet.associatedBlock = doc.paperSpace!;
+    const named = new UCS('FRONT');
+    named.origin = new XYZ(10, 20, 0);
+    const base = new UCS('BASE');
+    doc.uCSs!.add(named);
+    doc.uCSs!.add(base);
+    sheet.ucs = named;
+    sheet.baseUCS = base;
+    for (const binary of [false, true]) {
+      const back = readCadDocument(writeCadDocument(doc, { format: 'dxf', binary }), 'dxf');
+      const layout = back.layouts!.get('Sheet')!;
+      expect(layout.ucs).toBe(back.uCSs!.get('FRONT'));
+      expect(layout.baseUCS).toBe(back.uCSs!.get('BASE'));
+      // A layout without them still reads none.
+      expect(back.layouts!.get('Model')?.ucs ?? null).toBeNull();
+    }
   });
 });

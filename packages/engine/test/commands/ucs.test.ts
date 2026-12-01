@@ -5,6 +5,7 @@
 // UCSICON in the `*Active` VPORT.
 import { describe, expect, it } from 'vitest';
 import {
+  ChangeSetBuilder,
   DocumentModel,
   PromptBus,
   builtinCommands,
@@ -342,6 +343,30 @@ describe('UCS', () => {
     expect(s.ucs()).toEqual({ origin: { x: 0, y: 0 }, angle: 0 });
     expect(s.model.header.get('$PUCSORG')).toEqual({ x: 1, y: 2, z: 0 });
     expect(s.vp().ucs.origin).toEqual({ x: 0, y: 0, z: 0 });
+  });
+
+  // M10-31: a layout names its own named UCS and base UCS (DXF 345 / 346) by their records, which
+  // AutoCAD drops from the layout when the UCS is deleted, as it unnames the current one.
+  it('takes a deleted UCS from the layouts that name it', async () => {
+    const s = setup([], PAPER_SPACE);
+    await s.bus.script(['UCS', '1,2', '']);
+    await s.bus.script(['UCS', 'NA', 'S', 'Sheet']);
+    await s.bus.script(['UCS', 'NA', 'S', 'Kept']);
+    const [sheet, kept] = [...s.model.tables.ucs.values()];
+    const b = new ChangeSetBuilder(s.model);
+    b.updateLayout('1E', { namedUcs: sheet!.handle, baseUcs: sheet!.handle });
+    s.model.apply(b.build());
+    await s.bus.script(['UCS', 'NA', 'D', 'Sheet']);
+    const layout = s.model.layouts.find((l) => l.handle === '1E')!;
+    expect(layout).not.toHaveProperty('namedUcs');
+    expect(layout).not.toHaveProperty('baseUcs');
+    // A layout naming another UCS keeps it.
+    const c = new ChangeSetBuilder(s.model);
+    c.updateLayout('1E', { namedUcs: kept!.handle });
+    s.model.apply(c.build());
+    await s.bus.script(['UCS', 'NA', 'S', 'Other']);
+    await s.bus.script(['UCS', 'NA', 'D', 'Other']);
+    expect(s.model.layouts.find((l) => l.handle === '1E')?.namedUcs).toBe(kept!.handle);
   });
 
   it('reads a UCS that does not lie in the world XY plane as the WCS', async () => {

@@ -100,24 +100,37 @@ describe('savedTabChange', () => {
     expect(cs).toEqual(expected.build());
   });
 
-  it('keeps the current layout where the save cannot make the one shown current yet', () => {
-    // A named paper-space UCS, which Triya does not keep with its layout (M10-31).
-    const named = twoLayouts(true);
-    const ucs = DocumentModel.create({
-      ...named,
-      header: new Map([...named.header!, ['$PUCSNAME', 'FRONT']]),
+  it('makes the layout shown current with a named paper UCS, which goes with it (M10-31)', () => {
+    // $PUCSNAME names the current layout's UCS, and each layout's DXF 345 its own: the switch
+    // moves them as AutoCAD does (setCurrentLayout), so the save no longer keeps the old layout.
+    const init = twoLayouts(true);
+    const frame = {
+      origin: { x: 0, y: 0, z: 0 },
+      xAxis: { x: 1, y: 0, z: 0 },
+      yAxis: { x: 0, y: 1, z: 0 },
+      elevation: 0,
+      orthographic: 0,
+    };
+    const model = DocumentModel.create({
+      ...init,
+      header: new Map([...init.header!, ['$PUCSNAME', 'FRONT']]),
+      tables: {
+        ...init.tables,
+        ucs: [
+          { handle: '30', name: 'FRONT', ...frame },
+          { handle: '31', name: 'TOP', ...frame },
+        ],
+      },
+      layouts: init.layouts!.map((l) => (l.handle === '1D' ? { ...l, namedUcs: '31' } : l)),
     });
-    expect(savedTabChange(ucs, SHEET_2).blocks).toBeUndefined();
-    // Either layout's own named UCS (DXF 345 / 346), as the save cannot move it to the header.
-    for (const handle of ['1E', '1D']) {
-      const init = twoLayouts(true);
-      const layouts = init.layouts!.map((l) =>
-        l.handle === handle ? { ...l, namedUcs: true as const } : l,
-      );
-      const cs = savedTabChange(DocumentModel.create({ ...init, layouts }), SHEET_2);
-      expect(cs.blocks).toBeUndefined();
-      expect(cs.header).toEqual([{ name: '$TILEMODE', before: true, after: false }]);
-    }
+    const cs = savedTabChange(model, SHEET_2);
+    const expected = new ChangeSetBuilder(model);
+    expected.setCurrentLayout('1D');
+    expected.setHeader('$TILEMODE', false);
+    expect(cs).toEqual(expected.build());
+    model.apply(cs);
+    expect(model.header.get('$PUCSNAME')).toBe('TOP');
+    expect(model.layouts.find((l) => l.handle === '1E')?.namedUcs).toBe('30');
   });
 
   it('does nothing for a block that is no tab', () => {

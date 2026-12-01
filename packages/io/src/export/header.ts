@@ -106,9 +106,11 @@ const WRITER_OWNED = new Set([
  * holds for them, which may be the UCS table's own record: setting one would rename that record.
  * $UCSNAME and $PUCSNAME (M3-06 part 7) name the current UCS: acad-ts reads them into a UCS of
  * the header's own, outside the table, and writes its name back, so the UCS command sets them to
- * a UCS record's name, or '' for an unnamed UCS (`NAME_TABLES`).
+ * a UCS record's name, or '' for an unnamed UCS (`NAME_TABLES`). $PUCSBASE (M10-31: the base of
+ * the current layout's named UCS, which a switch of the current layout changes) is written as a
+ * fresh UCS of the header's under that name, so no record is renamed; a DWG holds it as a handle.
  */
-const UCS_NAMES = /^\$P?UCS(BASE|ORTHOREF)$/;
+const UCS_NAMES = /^\$(UCSBASE|P?UCSORTHOREF)$/;
 
 /** The records a name can name: the drawing's, and those of its table the same save adds. */
 type Records = (doc: CadDocument, added: readonly CadObject[]) => Iterable<{ name: string }> | null;
@@ -160,6 +162,7 @@ const NAME_TABLES: Record<string, { readonly records: Records; readonly empty?: 
   $DIMLTEX2: { records: linetypes, empty: true },
   $UCSNAME: { records: ucsRecords, empty: true },
   $PUCSNAME: { records: ucsRecords, empty: true },
+  $PUCSBASE: { records: ucsRecords, empty: true },
 };
 
 /**
@@ -506,6 +509,8 @@ function headerProblem(
   }
   if (WRITER_OWNED.has(name)) return 'the save sets it';
   if (UCS_NAMES.test(name)) return 'it names the UCS record acad-ts holds (renaming it)';
+  if (name === '$PUCSBASE' && format === 'dwg')
+    return 'a DWG holds it as the handle of a UCS record (DXF only, DEC-047)';
   const table = NAME_TABLES[name];
   if (table) {
     if (typeof value !== 'string') return 'a name variable holds text';
@@ -558,6 +563,13 @@ export function writeHeader(doc: CadDocument, changes: readonly HeaderChange[]):
       now.elevation = was.elevation;
       if (paper) header.paperSpaceUcs = now;
       else header.modelSpaceUcs = now;
+    } else if (name === '$PUCSBASE') {
+      // An empty name is the unnamed UCS acad-ts makes without one (written as '').
+      const now = value === '' ? new UCS() : new UCS(value as string);
+      now.origin = header.paperSpaceUcsBase.origin;
+      now.xAxis = header.paperSpaceUcsBase.xAxis;
+      now.yAxis = header.paperSpaceUcsBase.yAxis;
+      header.paperSpaceUcsBase = now;
     } else header.setValue(name, dxfValues(variable, value));
   }
 }

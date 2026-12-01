@@ -267,6 +267,9 @@ const HANDLE_KEYS = new Set([
   'sources',
   'blockRecord',
   'layout',
+  // A layout's named UCS and its base (DXF 345 / 346, M10-31).
+  'namedUcs',
+  'baseUcs',
   'appId',
   'scales',
   'entities',

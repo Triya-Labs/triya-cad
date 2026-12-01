@@ -23,11 +23,18 @@
 // A layout the same save adds may be made current (M10-30): its new block is made under the name
 // the block that was current takes, and the same swap gives it *Paper_Space.
 //
+// A named paper-space UCS goes with its layout (M10-31): DXF 345 / 346 of a LAYOUT are the UCS
+// records of its named UCS and of that UCS's base, which $PUCSNAME / $PUCSBASE name while it is
+// current. On a switch the layout that was current keeps the header's in its LAYOUT and the
+// header names the new current layout's ('' for none), as AutoCAD saves them; a DWG save, which
+// holds those variables as handles of records acad-ts does not keep apart (DEC-047: DXF only),
+// does not carry them.
+//
 // Refused, before anything changes: removing the Model layout, or the current layout while no
 // other one is made current; a layout removed without its block or added without a new one; a
 // layout moving to another block record; sheet block names changing other than by that swap
-// (blocks.ts); a named paper-space UCS (DXF 345 / 346,
-// $PUCSNAME, which Triya does not map) on a switch; any layout change before R2000, which
+// (blocks.ts); a layout naming no UCS record; a named paper-space UCS on a DWG switch; any layout
+// change before R2000, which
 // introduced layouts; values AutoCAD does not take; and reactor and extension dictionary changes.
 //
 // M6-04 part 2: a layout's xdata is written as any object's (xdata.ts), for "Plot transparency",
@@ -41,6 +48,7 @@ import {
   CadDictionary,
   Layout as AcadLayout,
   PaperMargin,
+  UCS,
   XY,
   XYZ,
   type CadDocument,
@@ -128,6 +136,34 @@ const flagOn = (v: HeaderValue | undefined): boolean => v === true || v === 1;
 
 const sameXY = (a: HeaderValue | undefined, b: Vec2 | undefined): boolean =>
   typeof a === 'object' && b !== undefined && a.x === b.x && a.y === b.y;
+
+/** A layout's named UCS and its base (DXF 345 / 346) and the header variables naming them. */
+const UCS_FIELDS = [
+  { key: 'namedUcs', variable: '$PUCSNAME', code: 345 },
+  { key: 'baseUcs', variable: '$PUCSBASE', code: 346 },
+] as const;
+
+/** The name of UCS record `h` in the model, '' for none. */
+const ucsName = (model: DocumentModel, h: Handle | undefined): string =>
+  h === undefined ? '' : (model.tables.ucs.get(h)?.name ?? '');
+
+/** The UCS record the model names `name` (without regard to case), as AutoCAD looks it up. */
+function ucsNamed(model: DocumentModel, name: HeaderValue | undefined): Handle | undefined {
+  if (typeof name !== 'string' || name === '') return undefined;
+  const key = name.toUpperCase();
+  return [...model.tables.ucs.values()].find((u) => u.name.toUpperCase() === key)?.handle;
+}
+
+/** Why a layout's named UCS or base cannot be written: each must be a UCS record. */
+function ucsProblems(b: Layout | undefined, a: Layout, model: DocumentModel): string[] {
+  const out: string[] = [];
+  for (const { key } of UCS_FIELDS) {
+    const h = a[key];
+    if (h !== b?.[key] && h !== undefined && !model.tables.ucs.has(h))
+      out.push(`${key}: ${h} is no UCS record`);
+  }
+  return out;
+}
 
 /** The name of the current paper layout's block. */
 const CURRENT_SHEET = '*PAPER_SPACE';
@@ -237,7 +273,7 @@ export function planLayouts(
     const key = String(l.name).toUpperCase();
     names.set(key, (names.get(key) ?? 0) + 1);
   }
-  const switched = planCurrent(doc, base, model, r, before, after, baseRecords, noLayouts);
+  const switched = planCurrent(doc, base, model, r, before, after, baseRecords, noLayouts, format);
   problems.push(...switched.problems);
   if (switched.current) plan.current = switched.current;
   plan.swapping = switched.swapping ?? new Set();
@@ -284,8 +320,7 @@ export function planLayouts(
     if (!acad) out.push('the original is not a LAYOUT');
     const space = spaceOf(b, baseRecords);
     if (b.blockRecord !== a.blockRecord) out.push('blockRecord: a layout keeps its block record');
-    if (b.namedUcs !== a.namedUcs)
-      out.push('namedUcs: its named UCS (DXF 345 / 346) is not mapped');
+    out.push(...ucsProblems(b, a, model));
     for (const k of UNSUPPORTED) if (!same(b[k], a[k])) out.push(`${k} changes`);
     if (!same(b.xdata, a.xdata)) out.push(...xdataProblems(r, b.xdata, a.xdata));
     if (b.name !== a.name) out.push(...nameProblems(b, a, space, names, acad, model));
@@ -336,6 +371,7 @@ function planCurrent(
   after: ReadonlyMap<Handle, Layout>,
   baseRecords: ReadonlyMap<Handle, BlockTableRecord>,
   noLayouts: string | undefined,
+  format: CadFormat | undefined,
 ): {
   current?: Handle;
   from?: Handle;
@@ -372,17 +408,8 @@ function planCurrent(
     out.push(
       `the block of the layout that was current takes ${made}, which is no new *Paper_Space<n> name`,
     );
-  // A named UCS of paper space (DXF 345 / 346, $PUCSNAME / $PUCSBASE) is not mapped.
   const baseHeader = new Map(base.header ?? []);
-  for (const l of [was, now]) {
-    const acad = resolve(r, l.handle, AcadLayout);
-    if (acad?.ucs || acad?.baseUCS)
-      out.push(`layout ${l.name} has a named UCS (DXF 345 / 346), which Triya does not map`);
-  }
-  for (const name of ['$PUCSNAME', '$PUCSBASE']) {
-    const v = baseHeader.get(name) ?? '';
-    if (v !== '') out.push(`${name} names a UCS, which Triya does not keep with its layout`);
-  }
+  out.push(...namedUcsProblems(was, now, after, baseHeader, model, format));
   const stated = new Map(paperHeader(was));
   for (const [name, value] of paperHeader(now)) {
     if (states(baseHeader.get(name), stated.get(name)) && !states(model.header.get(name), value))
@@ -396,6 +423,40 @@ function planCurrent(
   }
   if (!resolve(r, now.blockRecord, BlockRecord)) return fail('its block is not a BLOCK_RECORD');
   return { current: now.blockRecord, from: was.handle, swapping, problems: [] };
+}
+
+/**
+ * A switch's named paper UCS and base (M10-31): the header names the new current layout's, and
+ * the layout that was current, unless it goes, keeps the ones the header named in its LAYOUT.
+ */
+function namedUcsProblems(
+  was: Layout,
+  now: Layout,
+  after: ReadonlyMap<Handle, Layout>,
+  baseHeader: ReadonlyMap<string, HeaderValue>,
+  model: DocumentModel,
+  format: CadFormat | undefined,
+): string[] {
+  const kept = after.get(was.handle);
+  const named = UCS_FIELDS.some(
+    ({ key, variable }) =>
+      (baseHeader.get(variable) ?? '') !== '' || [was, now, kept].some((l) => l?.[key]),
+  );
+  if (format === 'dwg' && named)
+    return ['a DWG save does not carry its named UCS (DXF 345 / 346, $PUCSNAME) to its layout'];
+  const out: string[] = [];
+  for (const { key, variable, code } of UCS_FIELDS) {
+    const want = ucsName(model, now[key]);
+    const has = model.header.get(variable);
+    if (String(has ?? '').toUpperCase() !== want.toUpperCase())
+      out.push(`${variable} names the current layout's UCS; set it to ${now.name}'s`);
+    const stated = ucsNamed(model, baseHeader.get(variable));
+    if (kept && stated !== undefined && kept[key] !== stated)
+      out.push(
+        `layout ${was.name} keeps the UCS ${variable} named in its DXF ${code}; set its ${key}`,
+      );
+  }
+  return out;
 }
 
 /** Whether a block the drawing had is named `name` (without regard to case). */
@@ -507,6 +568,7 @@ function additionProblems(
   if (!Number.isInteger(a.tabOrder) || a.tabOrder < 1)
     out.push(`tabOrder: ${JSON.stringify(a.tabOrder)} is not a whole number of 1 or more`);
   for (const k of UNSUPPORTED) if (a[k] !== undefined) out.push(`${k} changes`);
+  out.push(...ucsProblems(undefined, a, model));
   if (a.xdata) out.push(...xdataProblems(r, undefined, a.xdata));
   if (!validFlags(a.flags))
     out.push(
@@ -743,6 +805,7 @@ export function writeLayouts(
     }
     if (changed('plot') && a.plot) writePlot(acad, b.plot, a.plot);
     if (changed('space') && a.space) writeSpace(acad, a.space);
+    if (changed('namedUcs') || changed('baseUcs')) writeUcs(doc, acad, a);
     if (changed('xdata')) writeXdata(r, acad, b.xdata, a.xdata);
   }
   for (const a of plan.added) {
@@ -756,6 +819,7 @@ export function writeLayouts(
     acad.maxLimits = new XY(a.limits!.max.x, a.limits!.max.y);
     writePlot(acad, undefined, a.plot!);
     if (a.space) writeSpace(acad, a.space);
+    writeUcs(doc, acad, a);
     if (a.xdata) writeXdata(r, acad, undefined, a.xdata);
     // planLayouts refuses a new layout where ACAD_LAYOUT is missing (additionProblems).
     dict!.add(acad);
@@ -769,6 +833,18 @@ export function writeLayouts(
     if (!block) throw new Error(`BLOCK_RECORD ${plan.current}: blocks.ts did not make it`);
     doc.blockRecords!.setPaperSpace(block);
   }
+}
+
+/** DXF 345 / 346, after the UCS records (a record the same save adds is in its table). */
+function writeUcs(doc: CadDocument, acad: AcadLayout, a: Layout): void {
+  const record = (h: Handle | undefined): UCS | null => {
+    if (h === undefined) return null;
+    const o = doc.getCadObject(Number.parseInt(h, 16));
+    if (!(o instanceof UCS)) throw new Error(`UCS ${h}: the save did not write it`);
+    return o;
+  };
+  acad.ucs = record(a.namedUcs);
+  acad.baseUCS = record(a.baseUcs);
 }
 
 function writeSpace(acad: AcadLayout, s: LayoutSpace): void {

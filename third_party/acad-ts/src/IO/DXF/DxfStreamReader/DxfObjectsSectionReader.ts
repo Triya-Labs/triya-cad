@@ -665,6 +665,14 @@ export class DxfObjectsSectionReader extends DxfSectionReaderBase {
       case 331:
         tmp.lasActiveViewportHandle = this._reader.valueAsHandle;
         return true;
+      // The named UCS and the base UCS of an orthographic one: the DWG reader sets them, and
+      // the DXF reader had no case for them, so it dropped both.
+      case 345:
+        tmp.namesUcsHandle = this._reader.valueAsHandle;
+        return true;
+      case 346:
+        tmp.baseUcsHandle = this._reader.valueAsHandle;
+        return true;
       case 1:
         // AcDbPlotSettings 1 is the page setup name, AcDbLayout 1 the layout's name: the layout map
         // has no group 1, so its name would otherwise overwrite the page setup name.
