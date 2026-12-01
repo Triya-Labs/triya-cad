@@ -149,8 +149,11 @@ test.describe('start screen', () => {
   test('a sample picture shows a placeholder until it has loaded', async ({ page }) => {
     // Every sample picture held back: each card shows its placeholder, then its picture.
     const held: (() => void)[] = [];
+    // Only the pictures themselves: the dev server also serves each one's URL as a module the
+    // start screen imports.
     await page.route('**/assets/samples/**', (route) => {
-      held.push(() => void route.continue());
+      if (route.request().resourceType() === 'image') held.push(() => void route.continue());
+      else void route.continue();
     });
     // The page's load waits for the pictures held back.
     await page.goto(app.url, { waitUntil: 'domcontentloaded' });
