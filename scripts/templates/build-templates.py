@@ -1,21 +1,23 @@
 """Writes the bundled drawing templates (M5-10, DEC-024, UI_SPEC.md §9, DEC-074):
 
 - assets/templates/triya-iso.dxf, "Triya ISO (mm)": millimetres, ISO-25 dimension styles,
-  A4-A0 landscape layouts;
+  AutoCAD's Layout1 and Layout2 on an A3 sheet, page setups ISO A4-A0;
 - assets/templates/triya-ansi.dxf, "Triya ANSI (inch)": inches, decimal-inch dimension styles,
-  ANSI A-E landscape layouts;
+  Layout1 and Layout2 on a Tabloid (ANSI B) sheet, page setups ANSI A-E;
 - assets/templates/no-template-imperial.dxf and no-template-metric.dxf, the drawings the Select
   Template dialog's "Open with no template - Imperial / Metric" opens (M5-10 part 2): layer 0,
   the Standard text style and the units' default dimension style (Standard; ISO-25 for metric),
   grid limits 12 x 9 in or 420 x 297 mm, and the layouts Layout1 and Layout2 on a letter or A4
   sheet, as AutoCAD's own defaults set a drawing up.
 
-All are authored for Triya (DEC-047: no Autodesk template is copied or asked for). Each has the
-layers, linetypes, text styles and dimension styles UI_SPEC.md §9 lists, and a layout per sheet
-size holding the sheet's border, one viewport at 1:1 on the VIEWPORT layer, the title block (a
+All are authored for Triya (DEC-047: no Autodesk template is copied or asked for). Each template
+has the layers, linetypes, text styles and dimension styles UI_SPEC.md §9 lists, and AutoCAD's
+two layouts, Layout1 and Layout2 (M10-22, DEC-109): each a plain landscape sheet, A3 or
+Tabloid, with one viewport at 1:1 on the VIEWPORT layer and no border. The sheet sizes are named
+page setups (PLOTSETTINGS in ACAD_PLOTSETTINGS) to apply to a layout, and the title block (a
 block of attribute definitions: TITLE, DWGNO, REV, SCALE, DATE, DRAWN, CHECKED, APPROVED,
 PROJECT, CLIENT, SHEET) and the 4-row revision table (a block of attribute definitions REVn,
-DESCn, DATEn, BYn), both inserted with their attributes in the sheet's lower-right corner.
+DESCn, DATEn, BYn) are block definitions to insert, inserted nowhere.
 
 The linetypes are read from the bundled .lin files (DEC-073), millimetre or inch.
 
@@ -50,10 +52,12 @@ class Template:
     # the ANSI blocks are 7.2 in wide with 0.1 in text.
     g: float
     paper_units: str  # page_setup's units
-    # Sheets: (layout name, canonical media name prefix, width, height) in paper units.
+    # The named page setups: (name, canonical media name prefix, width, height) in paper units.
     sheets: tuple[tuple[str, str, float, float], ...]
-    # The border's distance from the sheet's edge: (left, other sides), paper units.
-    border: tuple[float, float]
+    # The page setup Layout1 and Layout2 have.
+    layout_sheet: str
+    # The viewport's distance from the sheet's edge, paper units.
+    viewport_inset: float
     text_height: float  # $TEXTSIZE
     limits: tuple[float, float]  # model space limits ($LIMMAX)
     # Dimension styles: (name, DIMSCALE); the first is current.
@@ -63,7 +67,6 @@ class Template:
     sheet_value: str  # the SHEET attribute's value
 
 
-# ISO 5457: a 20 mm filing margin on the left, 10 mm on the other sides.
 ISO = Template(
     file="triya-iso.dxf",
     insunits=4,
@@ -72,13 +75,14 @@ ISO = Template(
     g=1.0,
     paper_units="mm",
     sheets=(
-        ("A4", "ISO_full_bleed_A4", 297.0, 210.0),
-        ("A3", "ISO_full_bleed_A3", 420.0, 297.0),
-        ("A2", "ISO_full_bleed_A2", 594.0, 420.0),
-        ("A1", "ISO_full_bleed_A1", 841.0, 594.0),
-        ("A0", "ISO_full_bleed_A0", 1189.0, 841.0),
+        ("ISO A4", "ISO_full_bleed_A4", 297.0, 210.0),
+        ("ISO A3", "ISO_full_bleed_A3", 420.0, 297.0),
+        ("ISO A2", "ISO_full_bleed_A2", 594.0, 420.0),
+        ("ISO A1", "ISO_full_bleed_A1", 841.0, 594.0),
+        ("ISO A0", "ISO_full_bleed_A0", 1189.0, 841.0),
     ),
-    border=(20.0, 10.0),
+    layout_sheet="ISO A3",
+    viewport_inset=10.0,
     text_height=2.5,
     limits=(420.0, 297.0),
     dimstyles=(
@@ -116,8 +120,7 @@ ISO = Template(
     sheet_value="1/1",
 )
 
-# ASME Y14.1 sheets A-E, a 0.5 in border all round; decimal-inch dimensions as ASME Y14.5 draws
-# them: 0.125 in text and arrows, text horizontal (unidirectional), three places, no leading zero.
+# ASME Y14.1 sheets A-E; decimal-inch dimensions as ASME Y14.5 draws them: 0.125 in text and arrows, text horizontal (unidirectional), three places, no leading zero.
 ANSI = Template(
     file="triya-ansi.dxf",
     insunits=1,
@@ -126,13 +129,14 @@ ANSI = Template(
     g=0.04,
     paper_units="inch",
     sheets=(
-        ("A", "ANSI_full_bleed_A", 11.0, 8.5),
-        ("B", "ANSI_full_bleed_B", 17.0, 11.0),
-        ("C", "ANSI_full_bleed_C", 22.0, 17.0),
-        ("D", "ANSI_full_bleed_D", 34.0, 22.0),
-        ("E", "ANSI_full_bleed_E", 44.0, 34.0),
+        ("ANSI A", "ANSI_full_bleed_A", 11.0, 8.5),
+        ("ANSI B", "ANSI_full_bleed_B", 17.0, 11.0),
+        ("ANSI C", "ANSI_full_bleed_C", 22.0, 17.0),
+        ("ANSI D", "ANSI_full_bleed_D", 34.0, 22.0),
+        ("ANSI E", "ANSI_full_bleed_E", 44.0, 34.0),
     ),
-    border=(0.5, 0.5),
+    layout_sheet="ANSI B",
+    viewport_inset=0.5,
     text_height=0.125,
     limits=(12.0, 9.0),
     dimstyles=(
@@ -352,25 +356,63 @@ def title_block(doc, t: Template) -> None:
     )
 
 
-def layouts(doc, t: Template) -> None:
-    g = t.g
-    left, other = t.border
-    names = [s[0] for s in t.sheets]
-    doc.layouts.rename("Layout1", names[0])
-    for name in names[1:]:
-        doc.layouts.new(name)
+def page_setups(doc, t: Template) -> None:
+    """The sheet sizes as named page setups, as PAGESETUP's New makes them: a PLOTSETTINGS object
+    per sheet in the ACAD_PLOTSETTINGS dictionary, the layout settings Layout1 and Layout2 have
+    (DWG To PDF.pc3, monochrome.ctb, the layout plotted 1:1) on that sheet."""
+    model = doc.layouts.get("Layout1").dxf_layout.dxf
+    keep = (
+        "plot_configuration_file",
+        "plot_layout_flags",
+        "plot_paper_units",
+        "plot_rotation",
+        "plot_type",
+        "current_style_sheet",
+        "standard_scale_type",
+        "scale_numerator",
+        "scale_denominator",
+        "unit_factor",
+        "shade_plot_mode",
+        "shade_plot_resolution_level",
+        "shade_plot_custom_dpi",
+    )
+    k = 1.0 if t.paper_units == "mm" else 25.4
+    unit = "MM" if t.paper_units == "mm" else "Inches"
+    settings = doc.rootdict.get_required_dict("ACAD_PLOTSETTINGS")
     for name, media, w, h in t.sheets:
-        sheet = doc.layouts.get(name)
+        attribs = {key: model.get(key) for key in keep if model.hasattr(key)}
+        attribs.update(
+            page_setup_name=name,
+            paper_size=f"{media}_({w:.2f}_x_{h:.2f}_{unit})",
+            paper_width=w * k,
+            paper_height=h * k,
+            left_margin=0.0,
+            bottom_margin=0.0,
+            right_margin=0.0,
+            top_margin=0.0,
+            plot_origin_x_offset=0.0,
+            plot_origin_y_offset=0.0,
+        )
+        ps = doc.objects.new_entity("PLOTSETTINGS", dxfattribs=attribs)
+        settings.take_ownership(name, ps)
+
+
+def layouts(doc, t: Template) -> None:
+    """AutoCAD's Layout1 and Layout2, each a plain sheet of the page setup `t.layout_sheet` with
+    one viewport at 1:1 on VIEWPORT, model space's origin at its lower-left corner."""
+    name, media, w, h = next(s for s in t.sheets if s[0] == t.layout_sheet)
+    doc.layouts.new("Layout2")
+    for layout in ("Layout1", "Layout2"):
+        sheet = doc.layouts.get(layout)
         sheet.page_setup(size=(w, h), units=t.paper_units, name=media, device="DWG To PDF.pc3")
         sheet.dxf_layout.dxf.current_style_sheet = "monochrome.ctb"
+        # The layout records the named page setup applied to it, as PAGESETUP's Set Current does.
+        sheet.dxf_layout.dxf.page_setup_name = name
         # The sheet's own viewport (AutoCAD's number 1), which page_setup puts on a layer of
         # ezdxf's, goes on the template's VIEWPORT layer.
         sheet.main_viewport().dxf.layer = "VIEWPORT"
-        x0, y0, x1, y1 = left, other, w - other, h - other
-        sheet.add_lwpolyline(
-            [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={"layer": "TITLE"}
-        )
-        # One viewport filling the border at 1:1, model space's origin at its lower-left corner.
+        i = t.viewport_inset
+        x0, y0, x1, y1 = i, i, w - i, h - i
         fw, fh = x1 - x0, y1 - y0
         sheet.add_viewport(
             center=((x0 + x1) / 2, (y0 + y1) / 2),
@@ -379,14 +421,7 @@ def layouts(doc, t: Template) -> None:
             view_height=fh,
             dxfattribs={"layer": "VIEWPORT"},
         )
-        values = {"SCALE": "1:1", "SHEET": t.sheet_value, "REV": "-"}
-        title = sheet.add_blockref(TITLE_BLOCK, (x1, y0), dxfattribs={"layer": "TITLE"})
-        title.add_auto_attribs(values)
-        rev = sheet.add_blockref(
-            REVISION_TABLE, (x1, y0 + TITLE_H * g), dxfattribs={"layer": "TITLE"}
-        )
-        rev.add_auto_attribs({})
-    doc.layouts.set_active_layout(names[1] if len(names) > 1 else names[0])
+    doc.layouts.set_active_layout("Layout1")
     if doc.layers.has_entry("VIEWPORTS"):
         doc.layers.remove("VIEWPORTS")
 
@@ -397,6 +432,7 @@ def build(t: Template) -> None:
     tables(doc, t)
     title_block(doc, t)
     layouts(doc, t)
+    page_setups(doc, t)
     # Model space shows its limits.
     doc.set_modelspace_vport(height=t.limits[1], center=(t.limits[0] / 2, t.limits[1] / 2))
     model_limits(doc, t.limits)

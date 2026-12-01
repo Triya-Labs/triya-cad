@@ -2,7 +2,8 @@
 // default template (Triya ISO (mm)) as Drawing1.dxf in one click; NEW opens the Select Template
 // dialog (arrow keys and Enter, or a double click), whose "Use as the default template" makes
 // the title bar's New (QNEW) open that template next. Each new drawing has its template's layouts,
-// each a sheet with its border, title block and revision table, and is untitled (DWGTITLED 0).
+// AutoCAD's Layout1 and Layout2 (M10-22: a plain A3 or Tabloid sheet with one viewport), and is
+// untitled (DWGTITLED 0). The layout tabs end with AutoCAD's + tab, which adds Layout3.
 //
 // Part 2: a .dxf added in Settings > Templates is opened to check it, kept on this device and
 // listed in the dialog after the bundled templates; the Open button's arrow opens a drawing with
@@ -23,6 +24,9 @@ test.afterAll(async () => {
 
 const layoutTabs = (page: Page) =>
   page.getByRole('tablist', { name: 'Model and layouts' }).getByRole('tab');
+/** The layout tab row's + (AutoCAD 2024's "New Layout" tab). */
+const plusTab = (page: Page) =>
+  page.getByRole('navigation', { name: 'Layouts' }).getByRole('button', { name: 'New Layout' });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Select Template' });
 const shots = process.env['TRIYA_SCREENSHOTS'];
 
@@ -42,17 +46,36 @@ test.describe('new drawings from templates', () => {
     if (shots) await page.screenshot({ path: `${shots}/1-start-screen.png` });
     await start.getByRole('button', { name: 'New drawing' }).click();
     await expectShown(page, 'Drawing1.dxf');
-    await expect(layoutTabs(page)).toHaveText(['Model', 'A4', 'A3', 'A2', 'A1', 'A0']);
+    await expect(layoutTabs(page)).toHaveText(['Model', 'Layout1', 'Layout2']);
+    await expect(plusTab(page)).toHaveText('+');
     await enterCommand(page, 'DWGTITLED');
     const log = page.getByRole('log', { name: 'Recent command lines' });
     await expect(log).toContainText('DWGTITLED = 0 (read only)');
     await enterCommand(page, 'DWGNAME');
     await expect(log).toContainText('DWGNAME = "Drawing1.dxf" (read only)');
 
-    await layoutTabs(page).filter({ hasText: 'A3' }).click();
+    await layoutTabs(page).filter({ hasText: 'Layout1' }).click();
     await expect(page.getByTestId('space')).toHaveText('PAPER');
     await expectDrawn(page, { timeout: 15_000 });
-    if (shots) await page.screenshot({ path: `${shots}/2-iso-a3-sheet.png` });
+    if (shots) await page.screenshot({ path: `${shots}/2-iso-layout1-a3.png` });
+
+    // + adds Layout3 after the last tab, as LAYOUT New does, and leaves Layout1 shown.
+    await plusTab(page).click();
+    await expect(layoutTabs(page)).toHaveText(['Model', 'Layout1', 'Layout2', 'Layout3']);
+    await expect(layoutTabs(page).filter({ hasText: 'Layout1' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(log).toContainText('Enter name of new layout <Layout3>:');
+    await plusTab(page).click();
+    await expect(layoutTabs(page)).toHaveText([
+      'Model',
+      'Layout1',
+      'Layout2',
+      'Layout3',
+      'Layout4',
+    ]);
+    if (shots) await page.screenshot({ path: `${shots}/3-plus-added-layouts.png` });
 
     // NEW: the dialog opens on the default template; ArrowDown picks ANSI, Enter opens it.
     await enterCommand(page, 'NEW');
@@ -66,19 +89,19 @@ test.describe('new drawings from templates', () => {
     await expect(dialog(page).getByRole('checkbox')).not.toBeChecked();
     // It becomes the default template.
     await dialog(page).getByRole('checkbox').check();
-    if (shots) await dialog(page).screenshot({ path: `${shots}/3-select-template.png` });
+    if (shots) await dialog(page).screenshot({ path: `${shots}/3b-select-template.png` });
     await list.press('Enter');
     await expect(dialog(page)).toBeHidden();
     await expectShown(page, 'Drawing2.dxf');
-    await expect(layoutTabs(page)).toHaveText(['Model', 'A', 'B', 'C', 'D', 'E']);
-    await layoutTabs(page).filter({ hasText: 'B' }).click();
+    await expect(layoutTabs(page)).toHaveText(['Model', 'Layout1', 'Layout2']);
+    await layoutTabs(page).filter({ hasText: 'Layout2' }).click();
     await expectDrawn(page, { timeout: 15_000 });
-    if (shots) await page.screenshot({ path: `${shots}/4-ansi-b-sheet.png` });
+    if (shots) await page.screenshot({ path: `${shots}/4-ansi-layout2-tabloid.png` });
 
     // The title bar's New is QNEW: the default template, now ANSI.
     await page.getByRole('button', { name: 'New', exact: true }).click();
     await expectShown(page, 'Drawing3.dxf');
-    await expect(layoutTabs(page)).toHaveText(['Model', 'A', 'B', 'C', 'D', 'E']);
+    await expect(layoutTabs(page)).toHaveText(['Model', 'Layout1', 'Layout2']);
 
     // Cancel opens nothing.
     await enterCommand(page, 'NEW');
@@ -140,7 +163,7 @@ test.describe('the user templates folder and Open with no template (M5-10 part 2
     await list.getByRole('option', { name: /Shop B/ }).dblclick();
     await expect(dialog(page)).toBeHidden();
     await expectShown(page, 'Drawing1.dxf');
-    await expect(layoutTabs(page)).toHaveText(['Model', 'A', 'B', 'C', 'D', 'E']);
+    await expect(layoutTabs(page)).toHaveText(['Model', 'Layout1', 'Layout2']);
 
     // Open's arrow: Escape closes the menu only; Metric by mouse.
     await enterCommand(page, 'NEW');

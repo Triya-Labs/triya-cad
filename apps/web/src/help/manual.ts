@@ -215,7 +215,7 @@ const WORKFLOWS: ManualTopic = {
       id: 'layouts',
       title: 'Layouts and viewports',
       items: [
-        'A layout is a sheet of paper; its viewports show the model at a scale. The tabs under the drawing switch between Model and the layouts; {LAYOUT} adds, copies, renames and deletes them.',
+        'A layout is a sheet of paper; its viewports show the model at a scale. The tabs under the drawing switch between Model and the layouts; the + after the last tab adds a layout, and {LAYOUT} adds, copies, renames and deletes them. A new drawing from Triya ISO or Triya ANSI has Layout1 and Layout2, each an A3 (or Tabloid) sheet with one viewport; {PAGESETUP} applies another sheet size (ISO A4 to A0, ANSI A to E), and {INSERT} places the TRIYA-TITLE-BLOCK and TRIYA-REVISION-TABLE blocks.',
         '{MVIEW} and {VPORTS} make viewports; double-click inside one (or {MSPACE}) to work in the model through it, outside (or {PSPACE}) to return to the paper. {VPMAX} enlarges the viewport to the drawing area for a while.',
         'Each viewport keeps its scale; the status bar’s annotation scale sets the scale annotative text and dimensions show at.',
         '{PAGESETUP} sets each layout’s paper, plot area, scale and plot style table, kept for every plot.',

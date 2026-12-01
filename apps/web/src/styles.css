@@ -1489,6 +1489,17 @@ button {
   border-color: var(--chrome-border);
 }
 
+/* The + after the last layout tab, AutoCAD's new layout tab (M10-22). */
+.layout-tab-new {
+  min-width: 24px;
+  color: var(--chrome-text);
+  cursor: pointer;
+}
+
+.layout-tab-new:hover {
+  background: var(--chrome-bg-raised);
+}
+
 /* A layout's name edited in place on its tab (M6-01). */
 .layout-tab-rename {
   width: 14ch;
