@@ -5,6 +5,7 @@ import {
   CadDictionary,
   Layout as AcadLayout,
   PlotSettings,
+  UCS,
   type CadDocument,
 } from '@node-projects/acad-ts';
 import type {
@@ -84,11 +85,18 @@ export function mapLayouts(doc: CadDocument): Layout[] {
       limits: { min: vec2(l.minLimits), max: vec2(l.maxLimits) },
       plot: { ...plotOf(l), ...(pageSetupName !== undefined && { pageSetupName }) },
       space: spaceOf(l),
-      // M10-29: what keeps a save from making another layout current (export/layouts.ts).
-      ...((l.ucs || l.baseUCS) && { namedUcs: true as const }),
+      // M10-31: DXF 345 / 346, the UCS records of its named UCS and that UCS's base.
+      ...ucsOf('namedUcs', l.ucs),
+      ...ucsOf('baseUcs', l.baseUCS),
     });
   }
   return out.sort((a, b) => a.tabOrder - b.tabOrder || a.name.localeCompare(b.name));
+}
+
+/** A layout's UCS field, where it names a UCS record (acad-ts takes any object of the handle). */
+function ucsOf<K extends 'namedUcs' | 'baseUcs'>(key: K, u: unknown): { [P in K]?: string } {
+  const h = u instanceof UCS ? ref(u) : undefined;
+  return h === undefined ? {} : ({ [key]: h } as { [P in K]?: string });
 }
 
 /** acad-ts's `pageName` when DXF 1 is absent, a default it borrowed from DXF 2's device name. */

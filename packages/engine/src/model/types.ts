@@ -1841,10 +1841,13 @@ export interface Layout extends ObjectCommon {
    */
   readonly space?: LayoutSpace;
   /**
-   * DXF 345 / 346 name a UCS of the layout's (M10-29), which Triya does not map: a save cannot
-   * make another layout current while this one or the new one has it (M1-75 part 30).
+   * DXF 345: the UCS record of the layout's named UCS (M10-31), absent for an unnamed one. While
+   * the layout is the current one the header's `$PUCSNAME` names it, and making another layout
+   * current swaps it as the space's other values (AutoCAD 2024 Help, "UCSNAME").
    */
-  readonly namedUcs?: true;
+  readonly namedUcs?: Handle;
+  /** DXF 346: the UCS record of that UCS's base (an orthographic UCS's), which `$PUCSBASE` names. */
+  readonly baseUcs?: Handle;
 }
 
 /** DXF 12–17 and 146 of AcDbLayout, with the header variables that hold them for the current layout. */

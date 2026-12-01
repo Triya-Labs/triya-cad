@@ -303,6 +303,16 @@ async function* named(ctx: CommandContext, previous: (u: Remembered) => void): S
     }
     ctx.edit((b) => {
       for (const r of found) b.removeTableRecord('ucs', r.handle);
+      // A layout naming a deleted UCS as its own or as its base (DXF 345 / 346, M10-31) is left
+      // with an unnamed one, as the current UCS is below.
+      const gone = new Set(found.map((r) => r.handle));
+      for (const l of ctx.model.layouts) {
+        const patch = {
+          ...(l.namedUcs !== undefined && gone.has(l.namedUcs) && { namedUcs: undefined }),
+          ...(l.baseUcs !== undefined && gone.has(l.baseUcs) && { baseUcs: undefined }),
+        };
+        if (Object.keys(patch).length > 0) b.updateLayout(l.handle, patch);
+      }
       // A deleted UCS that is current stays current, unnamed (AutoCAD: "*NO NAME*").
       for (const paper of [false, true]) {
         const key = (paper ? UCS_VARIABLES.paper : UCS_VARIABLES.model).name;

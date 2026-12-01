@@ -111,7 +111,15 @@ const PAPER_HEADER = {
   ucsOrg: '$PUCSORG',
   ucsXDir: '$PUCSXDIR',
   ucsYDir: '$PUCSYDIR',
+  ucsName: '$PUCSNAME',
+  ucsBase: '$PUCSBASE',
 } as const;
+
+/** The layout fields of its named UCS and base (DXF 345 / 346) and the header variables naming them. */
+const UCS_NAMES = [
+  ['namedUcs', PAPER_HEADER.ucsName],
+  ['baseUcs', PAPER_HEADER.ucsBase],
+] as const;
 
 /** DXF 70 of AcDbLayout. */
 const PSLTSCALE_FLAG = 1;
@@ -641,7 +649,24 @@ export class ChangeSetBuilder {
       };
       patch.space = space;
     }
+    // The named UCS and its base (M10-31): the records the header names, by name as AutoCAD looks
+    // them up (without regard to case); a header that states neither leaves the layout's own.
+    for (const [key, variable] of UCS_NAMES) {
+      const name = h(variable);
+      if (typeof name !== 'string') continue;
+      const record = this.#ucsNamed(name);
+      // Undefined in a patch takes the field away (an unnamed UCS).
+      if (record !== l[key]) Object.assign(patch, { [key]: record });
+    }
     return patch as RecordPatch<Layout>;
+  }
+
+  /** The UCS record named `name` (without regard to case), or undefined for '' or none. */
+  #ucsNamed(name: string): Handle | undefined {
+    if (name === '') return undefined;
+    const key = name.toUpperCase();
+    for (const r of this.tableRecords('ucs')) if (r.name.toUpperCase() === key) return r.handle;
+    return undefined;
   }
 
   /** Puts the layout's limits, flags and space into the header variables of the current layout. */
@@ -650,6 +675,13 @@ export class ChangeSetBuilder {
     const set = (name: string, value: HeaderValue) => {
       if (!sameValue(this.#headerValue(name), value)) this.setHeader(name, value);
     };
+    // Its named UCS and base by name, '' for none; a header that states neither and a layout
+    // without them leave the header as it is.
+    for (const [key, variable] of UCS_NAMES) {
+      const handle = l[key];
+      const name = handle === undefined ? '' : (this.tableRecord('ucs', handle)?.name ?? '');
+      if (name !== '' || this.#headerValue(variable) !== undefined) set(variable, name);
+    }
     if (l.limits) {
       set(v.limMin, { x: l.limits.min.x, y: l.limits.min.y });
       set(v.limMax, { x: l.limits.max.x, y: l.limits.max.y });

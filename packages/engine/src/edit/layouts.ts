@@ -72,10 +72,9 @@ export function currentSheetLayout(model: DocumentModel): Layout | undefined {
  * round-trips unchanged; empty too for a block that is no tab's.
  *
  * A layout added since the drawing opened is made current too (M10-30: the save writes its new
- * block as `*Paper_Space`). The layout shown stays saved behind the current one where the save
- * cannot make it current: a named paper-space UCS (`$PUCSNAME` / `$PUCSBASE`, or the DXF 345 /
- * 346 of either layout), which Triya does not keep with its layout (M10-31). It then reopens on
- * the layout current before, still on a layout tab.
+ * block as `*Paper_Space`), and a named paper-space UCS goes with its layout (M10-31: the layout
+ * that was current keeps `$PUCSNAME` / `$PUCSBASE` in its DXF 345 / 346, and the header names the
+ * new current layout's).
  */
 export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
   const b = new ChangeSetBuilder(model);
@@ -85,11 +84,7 @@ export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
   const was = model.header.get('$TILEMODE');
   const on = was === undefined || was === true || was === 1;
   const current = currentSheetLayout(model);
-  const ucs =
-    ['$PUCSNAME', '$PUCSBASE'].some((n) => (model.header.get(n) ?? '') !== '') ||
-    layout.namedUcs === true ||
-    current?.namedUcs === true;
-  if (!tile && current && current !== layout && !ucs) b.setCurrentLayout(layout.handle);
+  if (!tile && current && current !== layout) b.setCurrentLayout(layout.handle);
   if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
   return b.build();
 }
