@@ -9,10 +9,11 @@
 // for the insertion point (dragging the table) or the window's corners.
 //
 // The button beside Table style launches the Table Style dialog (TABLESTYLE, M4-05 part 5), the
-// dialog opening again on the style made current there. Left out or shown greyed, for the reasons
-// given: From a data link (data links are passthrough only, FILE_FIDELITY.md)
-// and From object data (Data Extraction is not in Triya), cell styles of the drafter's own in
-// Set cell styles (M1-99), and Help, as Triya's other dialogs leave it.
+// dialog opening again on the style made current there. Left out, for the reasons given: Insert
+// options' From a data link (data links are passthrough only, FILE_FIDELITY.md) and From object
+// data (Data Extraction is not in Triya), which showed greyed until the pre-beta QA run read them
+// as broken (M10-27); cell styles of the drafter's own in Set cell styles (M1-99); and Help, as
+// Triya's other dialogs leave it.
 import type {
   DialogRequest,
   InsertTableSettings,
@@ -271,14 +272,6 @@ export function InsertTableDialog({ doc, request }: { doc: number; request: Requ
             <label className="cad-dialog-check">
               <input type="radio" name="insert-option" checked readOnly />
               Start from empty table
-            </label>
-            <label className="cad-dialog-check">
-              <input type="radio" name="insert-option" disabled />
-              From a data link
-            </label>
-            <label className="cad-dialog-check">
-              <input type="radio" name="insert-option" disabled />
-              From object data in the drawing (Data Extraction)
             </label>
           </fieldset>
           <fieldset className="insert-table-group">

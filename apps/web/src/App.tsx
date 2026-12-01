@@ -4124,6 +4124,9 @@ function StatusBar({
   // COORDS (M7-06 part 3): picked points only (0), the cursor (1), or distance<angle (2).
   const coordsMode = useSyncExternalStore(drafting.subscribe, () => drafting.get().coords);
   const docId = doc?.id;
+  const block = doc?.block;
+  // The space the cursor's point is of (M10-27): another drawing's or space's is not shown.
+  const cursorSpace = useRef<string | undefined>(undefined);
   // The header as the drawing's edits left it (M2-73): units set by SETVAR or UNITS, or undone,
   // show at once. `doc` is a new object, its `revision` one on, with every edit the log takes.
   const header = useMemo(
@@ -4148,6 +4151,12 @@ function StatusBar({
     if (coordsMode === 0 && shownMode.current !== 0 && cursor.current)
       picked.current = { point: cursor.current, ucs: cursorUcs.current };
     shownMode.current = coordsMode;
+    const space = docId === undefined ? undefined : `${docId}:${block}:${paper}`;
+    if (cursorSpace.current !== space) {
+      cursorSpace.current = space;
+      cursor.current = undefined;
+      cursorUcs.current = undefined;
+    }
     const draw = () => {
       if (!coords.current) return;
       // Nothing picked yet: what they showed stays.
@@ -4166,6 +4175,8 @@ function StatusBar({
           : polarCoordinateText(shown.from, shown.to, header, display, line!.units);
     };
     showCursor = (p, ucs) => {
+      // The pointer gone off the drawing: its last point stays shown, as AutoCAD's does (M10-27).
+      if (!p) return;
       cursor.current = p;
       cursorUcs.current = ucs;
       draw();
@@ -4175,11 +4186,25 @@ function StatusBar({
       draw();
     };
     draw();
+    // A drawing or space just shown, the pointer not on it yet (M10-27): the point under the
+    // middle of its drawing area, once it has a view, rather than nothing until the pointer comes.
+    let gone = false;
+    if (!cursor.current && docId !== undefined && block !== undefined) {
+      void whenRegistered(docId, block).then(async (c) => {
+        if (!c || !(await c.whenViewed()) || gone || cursor.current) return;
+        const resting = c.restingPoint;
+        if (!resting) return;
+        cursor.current = resting.point;
+        cursorUcs.current = resting.ucs;
+        draw();
+      });
+    }
     return () => {
+      gone = true;
       showCursor = () => {};
       showPicked = () => {};
     };
-  }, [header, display, paper, coordsMode, docId]);
+  }, [header, display, paper, coordsMode, docId, block]);
   useSyncExternalStore(keymapVersion.subscribe, keymapVersion.get);
   const coordsKeys = keysText(keymap().keysOf('coords'));
   return (
