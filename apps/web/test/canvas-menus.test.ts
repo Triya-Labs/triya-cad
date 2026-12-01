@@ -68,6 +68,8 @@ describe('rightClick', () => {
     if (r.kind !== 'menu') throw new Error(r.kind);
     expect(labels(r.items)[0]).toBe('Recent Input');
     expect(item(r.items, 'Recent Input').disabled).toBe(true);
+    expect(item(r.items, 'Recent Input').submenu).toBe(true);
+    expect(item(r.items, 'Clipboard').submenu).toBe(true);
   });
 
   it("greys Cut and Copy in the Default menu's Clipboard, with nothing to take", () => {

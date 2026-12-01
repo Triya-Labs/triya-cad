@@ -67,6 +67,8 @@ export type CanvasMenuAction =
 
 export interface CanvasMenuItem extends ShortcutMenuItem {
   readonly action: CanvasMenuAction;
+  /** It opens a submenu (shown with an arrow, `aria-haspopup`). */
+  readonly submenu?: true;
 }
 
 export interface RightClickContext {
@@ -126,6 +128,7 @@ function recentItem(c: RightClickContext): CanvasMenuItem {
   }));
   return {
     label: 'Recent Input',
+    submenu: true,
     action: { kind: 'submenu', title: 'Recent Input', items },
     ...(items.length === 0 && { disabled: true }),
   };
@@ -145,6 +148,7 @@ function clipboardItem(selected: boolean): CanvasMenuItem {
   return {
     label: 'Clipboard',
     separatorBefore: true,
+    submenu: true,
     action: { kind: 'submenu', title: 'Clipboard', items },
   };
 }

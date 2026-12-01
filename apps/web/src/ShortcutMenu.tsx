@@ -59,6 +59,7 @@ export function ShortcutMenu() {
           className="snap-menu-item"
           disabled={item.disabled}
           data-separator={item.separatorBefore ? 'before' : undefined}
+          aria-haspopup={item.submenu ? 'menu' : undefined}
           onClick={() => {
             shortcutMenu.close();
             if (state.choose) return state.choose(item);

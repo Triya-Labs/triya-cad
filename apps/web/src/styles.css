@@ -6700,6 +6700,13 @@ button {
   color: var(--chrome-text-muted);
 }
 
+/* M10-20: a shortcut menu's item that opens a submenu (Recent Input, Clipboard). */
+.snap-menu-item[aria-haspopup]::after {
+  content: '›';
+  float: right;
+  margin-left: 16px;
+}
+
 /* M3-05 part 5: a greyed item of the grip right-click menu. */
 .snap-menu-item:disabled {
   opacity: 0.45;

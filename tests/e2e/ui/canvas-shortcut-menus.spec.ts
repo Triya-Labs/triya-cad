@@ -126,6 +126,10 @@ test('the Default, Edit and Command menus on the drawing, never the browser menu
   ]);
   await shot(page, '1-default-menu.png');
   // Recent Input lists the commands typed, Z among them.
+  await expect(defaultMenu.getByRole('menuitem', { name: 'Recent Input' })).toHaveAttribute(
+    'aria-haspopup',
+    'menu',
+  );
   await defaultMenu.getByRole('menuitem', { name: 'Recent Input' }).click();
   await expect(menuItems(page, 'Recent Input')).toHaveText(['Z']);
   await page.keyboard.press('Escape');
