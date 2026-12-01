@@ -36,6 +36,7 @@ parts do.
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
@@ -63,6 +64,11 @@ def new_drawing(layers: tuple[tuple[str, int, str, int], ...]) -> ezdxf.document
     for name, color, linetype, lineweight in layers:
         doc.layers.add(name, color=color, linetype=linetype, lineweight=lineweight)
     doc.header["$LWDISPLAY"] = 1
+    # The template's sheets' limits start at -0.0 (ezdxf's page setup), which a save writes back
+    # as 0: start them at 0, as AutoCAD writes them.
+    doc.header["$PLIMMIN"] = (0.0, 0.0)
+    for name in ("Layout1", "Layout2"):
+        doc.layouts.get(name).dxf_layout.dxf.limmin = (0.0, 0.0)
     return doc
 
 
@@ -194,6 +200,18 @@ def linear(space, p1, p2, base, angle: float = 0.0, text: str = "<>", dimstyle: 
         override=override or None, dxfattribs={"layer": "DIMENSIONS"},
     )
     d.render()
+    # AutoCAD draws the default closed filled arrowhead in a dimension's block as a SOLID, DIMASZ
+    # long and DIMASZ / 3 wide at its base, where ezdxf inserts its own _CLOSEDFILLED block: the
+    # stored block gets AutoCAD's SOLID in place of each such insert.
+    block = space.doc.blocks.get(d.dimension.dxf.geometry)
+    for arrow in block.query("INSERT[name=='_CLOSEDFILLED']"):
+        tip = Vec2(arrow.dxf.insert)
+        size = arrow.dxf.xscale
+        back = Vec2.from_deg_angle(arrow.dxf.rotation + 180.0, size)
+        side = back.orthogonal().normalize(size / 6.0)
+        block.add_solid([tip + back + side, tip + back - side, tip, tip],
+                        dxfattribs={"layer": arrow.dxf.layer, "color": arrow.dxf.color})
+        block.delete_entity(arrow)
     return d
 
 
@@ -1090,7 +1108,15 @@ def single_line_diagram() -> ezdxf.document.Drawing:
 
 def save(doc, name: str) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    doc.saveas(OUT / name)
+    # The arrow block ezdxf made for the dimensions, which their SOLIDs replaced (linear()).
+    if "_CLOSEDFILLED" in doc.blocks:
+        doc.blocks.delete_block("_CLOSEDFILLED", safe=False)
+    # ezdxf rotates a hatch pattern line's base point (0, 0) to -0.0, which Triya writes back as
+    # 0: a value of exactly -0.0 is written as 0.0 so the round trip has nothing to report.
+    stream = io.StringIO()
+    doc.write(stream)
+    body = "\n".join("0.0" if line == "-0.0" else line for line in stream.getvalue().split("\n"))
+    (OUT / name).write_text(body, encoding=doc.output_encoding, errors="dxfreplace")
     print(f"wrote {OUT / name}")
 
 

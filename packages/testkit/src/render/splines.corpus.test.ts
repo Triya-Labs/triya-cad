@@ -41,7 +41,8 @@ const isNurbs = (g: SplineGeometry): boolean => {
 let fitOnly = 0;
 let oracles = 0;
 // Ratchets: what the public corpus holds today.
-const FIT_ONLY = 3;
+// M10-24: + 1, the sine of self-authored/samples/single-line.dxf's SLD-SUPPLY block.
+const FIT_ONLY = 4;
 const ORACLES = 1;
 
 describe('fit-point splines on the public corpus', () => {

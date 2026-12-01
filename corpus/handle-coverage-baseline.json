@@ -9,6 +9,30 @@
       "declared": 70,
       "lost": {}
     },
+    "public/self-authored/samples/flanged-shaft.dxf": {
+      "declared": 392,
+      "lost": {}
+    },
+    "public/self-authored/samples/house-plan.dxf": {
+      "declared": 558,
+      "lost": {}
+    },
+    "public/self-authored/samples/pipe-rack.dxf": {
+      "declared": 337,
+      "lost": {}
+    },
+    "public/self-authored/samples/pressure-vessel.dxf": {
+      "declared": 501,
+      "lost": {}
+    },
+    "public/self-authored/samples/shaft-sheet.dxf": {
+      "declared": 408,
+      "lost": {}
+    },
+    "public/self-authored/samples/single-line.dxf": {
+      "declared": 340,
+      "lost": {}
+    },
     "public/self-authored/traces.dxf": {
       "declared": 64,
       "lost": {}

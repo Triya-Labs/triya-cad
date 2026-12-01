@@ -9,6 +9,30 @@
       "status": "clean",
       "differences": 0
     },
+    "public/self-authored/samples/flanged-shaft.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
+    "public/self-authored/samples/house-plan.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
+    "public/self-authored/samples/pipe-rack.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
+    "public/self-authored/samples/pressure-vessel.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
+    "public/self-authored/samples/shaft-sheet.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
+    "public/self-authored/samples/single-line.dxf": {
+      "status": "clean",
+      "differences": 0
+    },
     "public/self-authored/traces.dxf": {
       "status": "clean",
       "differences": 0

@@ -37,6 +37,17 @@ const LEGACY: Readonly<Record<string, string>> = {
   'public/third-party/acadsharp/sample_AC1014.dwg': 'R14: no DIMDSEP; DIMSTYLE switches misread',
 };
 /**
+ * Files whose dimension blocks ezdxf drew, not AutoCAD (M10-24's sample drawings, made by
+ * scripts/corpus/samples.py): they are no oracle for how AutoCAD draws a dimension, so their
+ * dimensions are regenerated but not counted. ezdxf places DIMTOL tolerances, DIMTFAC heights and
+ * flipped arrows of overridden dimensions otherwise than AutoCAD.
+ */
+const EZDXF_DRAWN = new Set(
+  ['flanged-shaft', 'house-plan', 'pipe-rack', 'pressure-vessel', 'shaft-sheet'].map(
+    (n) => `public/self-authored/samples/${n}.dxf`,
+  ),
+);
+/**
  * Mismatches in the legacy files: may only go down. Part 1 left 25; part 2 added the six
  * ordinate dimensions of these files (drawn in ISO-25 like the rest, read as STANDARD or with
  * the misread switches).
@@ -70,9 +81,10 @@ describe('dimension health over the public corpus (M2-10)', () => {
       console.log(`${results.length - failing.length}/${results.length} match\n${report}`);
     }
     const legacy = (r: { key: string }) => r.key.split(' ')[0]! in LEGACY;
-    const counted = results.filter((r) => !legacy(r));
+    const counted = results.filter((r) => !legacy(r) && !EZDXF_DRAWN.has(r.key.split(' ')[0]!));
     const mismatched = counted.filter((r) => !r.ok);
-    expect(results.length).toBe(261);
+    // 261 → 321 with the 60 dimensions of the sample drawings (M10-24), which are not counted.
+    expect(results.length).toBe(321);
     expect(counted.length).toBe(228);
     expect((counted.length - mismatched.length) / counted.length, report).toBeGreaterThanOrEqual(
       0.99,

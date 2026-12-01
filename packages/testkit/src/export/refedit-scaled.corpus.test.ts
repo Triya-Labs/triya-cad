@@ -88,7 +88,8 @@ async function refedit(b: PromptBus, reference: Entity): Promise<void> {
 /** Readable drawings with no reference the test can edit (as refedit.corpus.test.ts's). */
 const NO_REFERENCE = 88;
 /** Drawings whose edited block has circles or arcs, which ellipses stand in for. */
-const WITH_STAND_INS = 27;
+// 27 → 30 with the sample drawings (M10-24).
+const WITH_STAND_INS = 30;
 
 describe('REFEDIT of a reference scaled differently in X and Y on the public corpus (M5-02 part 8)', () => {
   let edited = 0;

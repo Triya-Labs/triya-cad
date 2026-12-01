@@ -37,7 +37,8 @@ let dashed = 0;
 const styled = createPaint();
 // Ratchets: what the public corpus holds today.
 // M1-111: + 1 wide arc polyline, the _DOT arrowhead block of multileaders.dxf.
-const WIDE = 74;
+// M10-24: + 2, the busbars of self-authored/samples/single-line.dxf.
+const WIDE = 76;
 const ARCS = 24;
 const TAPERED = 45;
 // No public corpus file has a wide polyline with a linetype today; the dashing itself is checked

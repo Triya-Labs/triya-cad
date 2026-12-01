@@ -207,13 +207,16 @@ function drawLayout(
 }
 // 70 → 71 with self-authored/viewport-overrides.dxf (M1-62), whose ezdxf page setup sets limits.
 // 71 → 72 with self-authored/transparency.dxf (M1-108), the same.
-const MATCHING = 72;
+// 72 → 84 with the two template layouts of each of the six sample drawings (M10-24).
+const MATCHING = 84;
 // 74 → 82 with images and wipeouts (M1-19): viewports that show only those now draw.
 // 82 → 84 with R12 paper space (M1-89): the R12 sample's viewport, ASCII and binary, draws in
 // the Layout1 its paper space now reads with.
 // 84 → 88 with the four viewports of self-authored/viewport-overrides.dxf (M1-62).
 // 88 → 90 with the two viewports of self-authored/transparency.dxf (M1-108).
-const VIEWPORTS_DRAWN = 90;
+// 90 → 103 with the sample drawings (M10-24): one per template layout, two on the plotted sheet's
+// Layout1.
+const VIEWPORTS_DRAWN = 103;
 
 describe('layouts on the public corpus', () => {
   it.each(files.map((f) => [f.path]))('%s', (path) => {

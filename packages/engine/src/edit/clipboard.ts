@@ -647,10 +647,14 @@ const ANONYMOUS = 1;
 /** `*D12` → `D`: the letter AutoCAD names an anonymous block's kind by. */
 const anonymousPrefix = (name: string): string => /^\*([A-Z]+)/i.exec(name)?.[1] ?? 'U';
 
-/** The target's record named `name` in `table`, case aside. */
-function byName(model: DocumentModel, table: TableName, name: string): Handle | undefined {
+/**
+ * The target's record named `name` in `table`, case aside, as the change leaves the table so far:
+ * a record an earlier paste in the same change added counts (LAYOUT Template inserting two
+ * layouts that use one layer the drawing lacks adds that layer once).
+ */
+function byName(b: ChangeSetBuilder, table: TableName, name: string): Handle | undefined {
   const upper = name.toUpperCase();
-  for (const r of model.tables[table].values()) {
+  for (const r of b.tableRecords(table)) {
     if ((r as SymbolTableRecord).name.toUpperCase() === upper) return r.handle;
   }
   return undefined;
@@ -835,7 +839,7 @@ function pasteInto(
       const xref = t === 'blockRecords' && isXrefRecord(r as BlockTableRecord);
       const existing = anonymous
         ? undefined
-        : (byName(model, t, name) ?? (xref ? sameFileXref(model, clip, r.handle) : undefined));
+        : (byName(b, t, name) ?? (xref ? sameFileXref(model, clip, r.handle) : undefined));
       if (existing !== undefined) {
         map.set(r.handle, existing);
         if (t === 'blockRecords') kept.add(r.handle);

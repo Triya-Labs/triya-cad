@@ -152,7 +152,8 @@ test.describe('start screen', () => {
     await page.route('**/assets/samples/**', (route) => {
       held.push(() => void route.continue());
     });
-    await page.goto(app.url);
+    // The page's load waits for the pictures held back.
+    await page.goto(app.url, { waitUntil: 'domcontentloaded' });
     const pictures = start(page)
       .getByRole('region', { name: 'Samples' })
       .locator('.sample-picture');
