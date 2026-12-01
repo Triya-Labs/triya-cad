@@ -13,7 +13,15 @@ const { version } = JSON.parse(
 };
 
 export default defineConfig({
-  plugins: [react(), pwa()],
+  plugins: [
+    react(),
+    pwa(),
+    {
+      // The loading splash in index.html (M10-23) shows the version without a script.
+      name: 'triya-version',
+      transformIndexHtml: (html) => html.replaceAll('%TRIYA_VERSION%', version),
+    },
+  ],
   resolve: {
     alias: [
       {
