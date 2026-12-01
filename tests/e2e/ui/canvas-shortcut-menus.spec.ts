@@ -99,6 +99,8 @@ async function open(page: Page) {
   };
 }
 
+// A submenu's item (Recent Input, Clipboard) shows an arrow after its name, hidden from its
+// accessible name.
 const menuItems = (page: Page, name: string) =>
   page.getByRole('menu', { name }).getByRole('menuitem');
 
@@ -114,8 +116,8 @@ test('the Default, Edit and Command menus on the drawing, never the browser menu
   await expect(defaultMenu).toBeVisible();
   await expect(menuItems(page, 'Default shortcut menu')).toHaveText([
     'Repeat ZOOM',
-    'Recent Input',
-    'Clipboard',
+    /^Recent Input/,
+    /^Clipboard/,
     'Undo',
     'Redo',
     'Pan',
@@ -126,11 +128,10 @@ test('the Default, Edit and Command menus on the drawing, never the browser menu
   ]);
   await shot(page, '1-default-menu.png');
   // Recent Input lists the commands typed, Z among them.
-  await expect(defaultMenu.getByRole('menuitem', { name: 'Recent Input' })).toHaveAttribute(
-    'aria-haspopup',
-    'menu',
-  );
-  await defaultMenu.getByRole('menuitem', { name: 'Recent Input' }).click();
+  await expect(
+    defaultMenu.getByRole('menuitem', { name: 'Recent Input', exact: true }),
+  ).toHaveAttribute('aria-haspopup', 'menu');
+  await defaultMenu.getByRole('menuitem', { name: 'Recent Input', exact: true }).click();
   await expect(menuItems(page, 'Recent Input')).toHaveText(['Z']);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
@@ -146,7 +147,7 @@ test('the Default, Edit and Command menus on the drawing, never the browser menu
   await expect(menuItems(page, 'Command shortcut menu')).toHaveText([
     'Enter',
     'Cancel',
-    'Recent Input',
+    /^Recent Input/,
     'Undo',
     'Snap Overrides',
     'Pan',
@@ -168,8 +169,8 @@ test('the Default, Edit and Command menus on the drawing, never the browser menu
   const edit = page.getByRole('menu', { name: 'Edit shortcut menu' });
   await expect(menuItems(page, 'Edit shortcut menu')).toHaveText([
     'Repeat LINE',
-    'Recent Input',
-    'Clipboard',
+    /^Recent Input/,
+    /^Clipboard/,
     'Erase',
     'Move',
     'Copy Selection',
@@ -245,4 +246,35 @@ test('with right-click as Enter, a right-click ends LINE and repeats it at Comma
   const events = await contextMenus(page);
   expect(events.length).toBe(2);
   expect(events.every(Boolean)).toBe(true);
+});
+
+test('time-sensitive right-click: a quick click is Enter, a held one the menu', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { click, right } = await open(page);
+  // SHORTCUTMENU 27: 11 and 16, time-sensitive right-click.
+  await type(page, 'SHORTCUTMENU', 'Enter new value for SHORTCUTMENU <11>:');
+  await type(page, '27', 'Command:');
+
+  await type(page, 'L', 'Specify first point:');
+  await click(0.1, 0.4);
+  await click(0.45, 0.4);
+  await expect(prompt(page)).toHaveText('Specify next point or [Undo]:');
+  // Held past 250 ms: the Command menu, whose Cancel ends LINE.
+  const box = (await activeCanvas(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.7);
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(400);
+  await page.mouse.up({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Command shortcut menu' });
+  await menu.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+  await expect(prompt(page)).toHaveText('Command:');
+  // A quick click at `Command:`: Enter, which repeats LINE, and no menu shows.
+  await right(0.3, 0.7);
+  await expect(prompt(page)).toHaveText('Specify first point:');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(prompt(page)).toHaveText('Command:');
+  expect((await contextMenus(page)).every(Boolean)).toBe(true);
 });

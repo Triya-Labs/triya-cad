@@ -56,7 +56,7 @@ export function ShortcutMenu() {
           key={item.label}
           type="button"
           role="menuitem"
-          className="snap-menu-item"
+          className={item.submenu ? 'snap-menu-item layer-filter-submenu-item' : 'snap-menu-item'}
           disabled={item.disabled}
           data-separator={item.separatorBefore ? 'before' : undefined}
           aria-haspopup={item.submenu ? 'menu' : undefined}
@@ -73,6 +73,12 @@ export function ShortcutMenu() {
           }}
         >
           {item.label}
+          {item.submenu && (
+            // A submenu's arrow (M10-20: Recent Input, Clipboard), as the layer filter menu's.
+            <span aria-hidden className="layer-filter-submenu-arrow">
+              ▸
+            </span>
+          )}
         </button>
       ))}
     </div>
