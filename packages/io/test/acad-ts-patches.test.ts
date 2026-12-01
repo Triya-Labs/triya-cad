@@ -3374,4 +3374,23 @@ describe('acad-ts local patches', () => {
     expect(other.layer.name).toBe('0');
     expect(bare.layers!.tryGetValue('0')).toBe(other.layer);
   });
+
+  it('0197 a new header, and a DXF that leaves $TILEMODE out, is on the Model tab', () => {
+    // AutoCAD's TILEMODE defaults to 1 (AutoCAD 2024 Help, "TILEMODE": "Initial value: 1"), and
+    // a DXF need not state it (the R12 and minimal drawings of the corpus do not). acad-ts's
+    // showModelSpace defaulted to false, so such a drawing, and every drawing written from a new
+    // CadDocument, read as saved on a layout tab (M10-28).
+    expect(new CadHeader().showModelSpace).toBe(true);
+    const doc = new CadDocument(ACadVersion.AC1032);
+    const text = new TextDecoder().decode(writeCadDocument(doc, { format: 'dxf' }));
+    expect(text).toMatch(/\$TILEMODE\r?\n *70\r?\n *1\r?\n/);
+    const without = text.replace(/\$TILEMODE\r?\n *70\r?\n *1\r?\n *9\r?\n/, '');
+    expect(without).not.toMatch(/\$TILEMODE\r?\n/);
+    const read = readCadDocument(new TextEncoder().encode(without), 'dxf');
+    expect(read.header!.showModelSpace).toBe(true);
+    // A drawing that states it keeps what it states.
+    doc.header!.showModelSpace = false;
+    const onLayout = readCadDocument(writeCadDocument(doc, { format: 'dxf' }), 'dxf');
+    expect(onLayout.header!.showModelSpace).toBe(false);
+  });
 });

@@ -696,7 +696,8 @@ export class CadHeader {
 	regenerationMode: number = 0;
 	quickTextMode: boolean = false;
 	showSplineControlPoints: boolean = false;
-	showModelSpace: boolean = false;
+	// AutoCAD's TILEMODE defaults to 1: a DXF that leaves $TILEMODE out is on the Model tab.
+	showModelSpace: boolean = true;
 	retainXRefDependentVisibilitySettings: boolean = false;
 	spatialIndexMaxTreeDepth: number = 0;
 	splineType: number = 0;
