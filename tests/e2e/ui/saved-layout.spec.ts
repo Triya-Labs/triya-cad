@@ -2,10 +2,13 @@
 // layout tab, the drawing's current layout (the one *Paper_Space holds); TILEMODE 1, or a drawing
 // that leaves it out, the Model tab. shaft-sheet.dxf (M10-24) is saved on Layout1; flanged-shaft.dxf
 // and the DXF and DWG every spec opens are saved in model space.
+// M10-29: a save records the tab shown (TILEMODE, and the layout shown made the current one), so
+// the drawing reopens there: shaft-sheet.dxf saved from Model reopens on Model, flanged-shaft.dxf
+// saved from Layout2 on Layout2.
 // TRIYA_SHOTS=<dir> saves the PR's screenshots.
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { DWG, DXF, expectDrawn, expectShown, openWithPicker } from '../app/page';
+import { DWG, DXF, expectDrawn, expectShown, openWithPicker, withFileInput } from '../app/page';
 import { CORPUS, startApp } from '../app/server';
 
 const SAMPLES = path.join(CORPUS, '../self-authored/samples');
@@ -62,4 +65,54 @@ for (const file of [path.join(SAMPLES, 'flanged-shaft.dxf'), DXF, DWG])
       await expectDrawn(page, { timeout: 15_000 });
       await shot(page, '2-flanged-shaft-on-model');
     }
+  });
+
+/**
+ * Saves the drawing shown with Ctrl+S as a download (no File System Access), and returns the
+ * file it wrote.
+ */
+async function saveDownload(page: Page, name: string): Promise<string> {
+  await page.evaluate(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  const downloading = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(name);
+  const file = test.info().outputPath(name);
+  await download.saveAs(file);
+  return file;
+}
+
+for (const [sample, from, to] of [
+  ['shaft-sheet.dxf', 'Layout1', 'Model'],
+  ['flanged-shaft.dxf', 'Model', 'Layout2'],
+] as const)
+  test(`a save records the tab shown: ${sample} saved on ${to}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(app.url);
+    await openWithPicker(page, path.join(SAMPLES, sample));
+    await expectShown(page, sample);
+    await expectTab(page, from);
+    await tabs(page).getByRole('tab', { name: to, exact: true }).click();
+    await expectTab(page, to);
+    await expectDrawn(page, { timeout: 15_000 });
+    await shot(page, `${sample === 'shaft-sheet.dxf' ? 3 : 5}-${sample}-saved-on-${to}`);
+    await withFileInput(page);
+    const saved = await saveDownload(page, sample);
+    // Showing a tab is no edit: the save leaves nothing unsaved.
+    await expect(page.locator('.doc-tab', { hasText: sample })).toHaveAttribute(
+      'data-dirty',
+      'false',
+    );
+
+    await page.goto(app.url);
+    await openWithPicker(page, saved);
+    await expectShown(page, sample);
+    await expectTab(page, to);
+    await expect(page.getByTestId('space')).toHaveText(to === 'Model' ? 'MODEL' : 'PAPER');
+    await expectDrawn(page, { timeout: 15_000 });
+    await shot(page, `${sample === 'shaft-sheet.dxf' ? 4 : 6}-${sample}-reopened-on-${to}`);
+    expect(errors).toEqual([]);
   });

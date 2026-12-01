@@ -84,6 +84,8 @@ export function mapLayouts(doc: CadDocument): Layout[] {
       limits: { min: vec2(l.minLimits), max: vec2(l.maxLimits) },
       plot: { ...plotOf(l), ...(pageSetupName !== undefined && { pageSetupName }) },
       space: spaceOf(l),
+      // M10-29: what keeps a save from making another layout current (export/layouts.ts).
+      ...((l.ucs || l.baseUCS) && { namedUcs: true as const }),
     });
   }
   return out.sort((a, b) => a.tabOrder - b.tabOrder || a.name.localeCompare(b.name));

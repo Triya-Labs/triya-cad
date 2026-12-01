@@ -165,6 +165,17 @@ export class EngineHost {
     });
   }
 
+  /** The tab shown, as a save records it (M10-29: TILEMODE and the current layout). */
+  savedTab(block: Handle): Promise<ChangeSet | undefined> {
+    if (this.#disposed) return Promise.reject(new Error('engine host disposed'));
+    if (this.#session) return Promise.resolve(this.#session.savedTab(block));
+    const id = this.#nextId++;
+    return new Promise((resolve, reject) => {
+      this.#blocks.set(id, { resolve, reject });
+      this.#worker!.postMessage({ type: 'save-tab', id, block });
+    });
+  }
+
   /** What the Health palette's purge card counts (M5-09 part 3), as the drawing is now. */
   purgeHealth(): Promise<PurgeHealth> {
     if (this.#disposed) return Promise.reject(new Error('engine host disposed'));
@@ -268,13 +279,15 @@ export class EngineHost {
     const blocks = m.id === undefined ? undefined : this.#blocks.get(m.id);
     if (blocks) {
       this.#blocks.delete(m.id!);
-      if (m.type === 'save-blocks' || m.type === 'save-views') blocks.resolve(m.change);
+      if (m.type === 'save-blocks' || m.type === 'save-views' || m.type === 'save-tab')
+        blocks.resolve(m.change);
       else blocks.reject(new Error(`engine worker: ${m.type === 'error' ? m.message : m.type}`));
       return;
     }
     if (
       m.type === 'save-blocks' ||
       m.type === 'save-views' ||
+      m.type === 'save-tab' ||
       m.type === 'purge-health' ||
       m.type === 'health-checks' ||
       m.type === 'layers-in-use' ||

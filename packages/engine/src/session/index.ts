@@ -78,6 +78,7 @@ import {
   layoutNameProblem,
   paperLayouts,
   placeLayout,
+  savedTabChange,
   withPlotTransparency,
 } from '../edit/layouts';
 import {
@@ -1217,6 +1218,16 @@ export class EngineSession {
    */
   paperViews(layouts: readonly PaperView[]): ChangeSet | undefined {
     const change = paperViewsChange(this.model, layouts);
+    return Object.keys(change).length > 0 ? change : undefined;
+  }
+
+  /**
+   * The tab shown, `block` its space's, as a save records it (M10-29, `savedTabChange`): a change
+   * set for the saved file only, applied after the drawing's change log; undefined when the
+   * drawing names that tab already.
+   */
+  savedTab(block: Handle): ChangeSet | undefined {
+    const change = savedTabChange(this.model, block);
     return Object.keys(change).length > 0 ? change : undefined;
   }
 

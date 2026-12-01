@@ -1160,9 +1160,9 @@ const saving = new Set<number>();
 
 /**
  * What a save writes: the drawing's change log, then the view each Model tile shows written into
- * its `*Active` VPORT (M2-29) and the view each layout shown shows into its paper-space viewport
- * (M2-47 part 1), so the drawing and each layout reopen where they were left. The views are the
- * save's only: looking around is not an edit.
+ * its `*Active` VPORT (M2-29), the view each layout shown shows into its paper-space viewport
+ * (M2-47 part 1) and the tab shown (M10-29), so the drawing and each layout reopen where they
+ * were left. The views and the tab are the save's only: looking around is not an edit.
  */
 async function savedChanges(doc: OpenDocument): Promise<readonly ChangeSet[]> {
   // The blocks of dimensions that have none (M2-30 part 2) are the saved file's only, as the
@@ -1183,6 +1183,12 @@ async function savedChanges(doc: OpenDocument): Promise<readonly ChangeSet[]> {
     if (Object.keys(views).length > 0) changes.push(views);
   }
   if (papers) changes.push(papers);
+  // The tab shown (M10-29): TILEMODE and the current layout, so the drawing reopens on it as
+  // AutoCAD's does (M10-28); the Block Editor's tab is the space it opened from.
+  const tab = await engines
+    .savedTab(doc.id, doc.blockEditor?.from ?? doc.block)
+    .catch(() => undefined);
+  if (tab) changes.push(tab);
   return changes;
 }
 

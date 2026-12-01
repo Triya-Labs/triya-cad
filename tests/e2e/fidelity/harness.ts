@@ -114,8 +114,19 @@ export async function settled(page: Page): Promise<Buffer> {
  * their fonts; a layout in the paper view it opens in.
  */
 export async function shootSpace(page: Page, i: number): Promise<Buffer> {
-  await spaceTabs(page).nth(i).click();
-  await expect(spaceTabs(page).nth(i)).toHaveAttribute('aria-selected', 'true');
+  const tab = spaceTabs(page).nth(i);
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  // The status bar's GRID is the canvas on screen's, which it takes once that canvas is marked
+  // active, an effect after the tab shows selected. A drawing opened on a layout (M10-28) showed
+  // the layout's GRID off for a moment after Model was clicked, so `gridOff` left Model's grid
+  // on (viewports.dxf in CI): wait for the space's own canvas to be the one active.
+  const shown =
+    i === 0
+      ? 'canvas[data-active="true"]:not([aria-label^="Layout "])'
+      : `canvas[data-active="true"][aria-label=${JSON.stringify(`Layout ${await tab.textContent()}`)}]`;
+  await expect(page.locator(shown)).toHaveCount(1);
+  await expect(activeCanvas(page)).toHaveCount(1);
   // A drawing opens with the grid its viewport saved (M6-02 part 19). The grid is a drafting
   // aid, not part of the drawing, so the golden images are drawn without it.
   await gridOff(page);

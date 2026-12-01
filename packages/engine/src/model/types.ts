@@ -1840,6 +1840,11 @@ export interface Layout extends ObjectCommon {
    * flags, and AutoCAD saves it into the LAYOUT too; making another layout current swaps them.
    */
   readonly space?: LayoutSpace;
+  /**
+   * DXF 345 / 346 name a UCS of the layout's (M10-29), which Triya does not map: a save cannot
+   * make another layout current while this one or the new one has it (M1-75 part 30).
+   */
+  readonly namedUcs?: true;
 }
 
 /** DXF 12–17 and 146 of AcDbLayout, with the header variables that hold them for the current layout. */
