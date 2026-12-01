@@ -1,0 +1,14 @@
+diff --git a/src/Header/CadHeader.ts b/src/Header/CadHeader.ts
+index 487d9d9..cd3bbd7 100644
+--- a/src/Header/CadHeader.ts
++++ b/src/Header/CadHeader.ts
+@@ -696,7 +696,8 @@ export class CadHeader {
+ 	regenerationMode: number = 0;
+ 	quickTextMode: boolean = false;
+ 	showSplineControlPoints: boolean = false;
+-	showModelSpace: boolean = false;
++	// AutoCAD's TILEMODE defaults to 1: a DXF that leaves $TILEMODE out is on the Model tab.
++	showModelSpace: boolean = true;
+ 	retainXRefDependentVisibilitySettings: boolean = false;
+ 	spatialIndexMaxTreeDepth: number = 0;
+ 	splineType: number = 0;

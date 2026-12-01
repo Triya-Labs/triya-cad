@@ -73,6 +73,18 @@ export function tabBlock(
   return (layouts.find((s) => s.block === paper?.handle) ?? layouts[0])?.block;
 }
 
+/**
+ * The space a drawing opens on (M10-28): the tab it was saved on, as AutoCAD opens it. TILEMODE 0
+ * is a layout tab, the drawing's current layout (`tabBlock`'s, the one `*Paper_Space` holds);
+ * TILEMODE 1, or a drawing that leaves it out (its initial value is 1, AutoCAD 2024 Help,
+ * "TILEMODE"), is the Model tab, as is a TILEMODE 0 drawing with no layout to show.
+ */
+export function savedSpace(opened: OpenResult): string | undefined {
+  const tileMode = new Map(opened.init.header ?? []).get('$TILEMODE');
+  if (tileMode !== false && tileMode !== 0) return opened.modelSpace;
+  return tabBlock({ opened }, [], undefined) ?? opened.modelSpace;
+}
+
 /** Whether the space shown is a layout's paper space (not model space, not the Block Editor). */
 export const inLayout = (doc: Pick<OpenDocument, 'opened' | 'block' | 'blockEditor'>): boolean =>
   doc.blockEditor === undefined && doc.block !== doc.opened.modelSpace;

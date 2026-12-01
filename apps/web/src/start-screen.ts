@@ -39,11 +39,6 @@ export interface Sample {
   readonly corpus: string;
   /** Its picture, repository-relative. */
   readonly picturePath: string;
-  /**
-   * The layout it opens on, as AutoCAD opens a drawing saved on a layout tab (TILEMODE 0); model
-   * space when absent.
-   */
-  readonly layout?: string;
   /** The URLs the app serves them at. */
   readonly url: string;
   readonly picture: string;
@@ -57,7 +52,6 @@ const sample = (
   description: string,
   url: string,
   picture: string,
-  layout?: string,
 ): Sample => ({
   id,
   name,
@@ -66,7 +60,6 @@ const sample = (
   source: SAMPLES_SOURCE,
   corpus: `corpus/public/self-authored/samples/${id}.dxf`,
   picturePath: `assets/samples/${id}.png`,
-  ...(layout && { layout }),
   url,
   picture,
 });
@@ -113,7 +106,6 @@ export const SAMPLES: readonly Sample[] = [
     'The shaft on an A3 layout: two viewports at two scales and the title block filled in.',
     shaftSheet,
     shaftSheetPicture,
-    'Layout1',
   ),
 ];
 

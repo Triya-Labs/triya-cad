@@ -37,6 +37,15 @@ import { CORPUS, startApp } from '../app/server';
 import { unzip } from '../app/zip';
 
 const VIEWPORTS = path.join(CORPUS, 'ezdxf/examples_dxf/viewports.dxf');
+
+/** viewports.dxf is saved on a layout, where it opens (M10-28): its Model tab, clicked. */
+async function showModel(page: Page): Promise<void> {
+  await page
+    .getByRole('tablist', { name: 'Model and layouts' })
+    .getByRole('tab', { name: 'Model', exact: true })
+    .click();
+  await expect(page.getByTestId('space')).toHaveText('MODEL');
+}
 const PAGE_SETUPS = path.join(
   import.meta.dirname,
   '../../../packages/testkit/fixtures/page-setups/page-setups.dxf',
@@ -528,6 +537,7 @@ test('Plot transparency, Hide paperspace objects and a custom paper size (M6-04)
   await page.goto(app.url);
   await openWithPicker(page, VIEWPORTS);
   await expectShown(page, path.basename(VIEWPORTS));
+  await showModel(page);
   await activeCanvas(page).click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+p');
   const d = dialog(page);
@@ -596,6 +606,7 @@ test('the View plot area plots a named view and Apply to Layout keeps it (M6-04 
   await page.goto(app.url);
   await openWithPicker(page, VIEWPORTS);
   await expectShown(page, path.basename(VIEWPORTS));
+  await showModel(page);
   await activeCanvas(page).click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+p');
   const d = dialog(page);

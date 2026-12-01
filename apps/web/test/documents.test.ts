@@ -8,6 +8,7 @@ import {
   inLayout,
   inPaperSpace,
   layoutsOf,
+  savedSpace,
   spacesOf,
   tabBlock,
   viewportMaximized,
@@ -263,6 +264,43 @@ describe('tabBlock (M2-59 part 5)', () => {
     // A layout deleted since is not shown again.
     const removed: ChangeSet = { layouts: { removed: [layouts[1]!] } };
     expect(tabBlock(doc(), [removed], undefined)).toBe('1B');
+  });
+});
+
+// M10-28: a drawing opens on the tab it was saved on, as AutoCAD opens it: TILEMODE 0 is a layout
+// tab, the current layout (the one *Paper_Space holds, "last active layout"); TILEMODE 1, or a
+// drawing that leaves it out (its default is 1), is the Model tab.
+describe('savedSpace (M10-28)', () => {
+  const layouts = [
+    { handle: 'A', name: 'Model', tabOrder: 0, blockRecord: '1F' },
+    { handle: 'B', name: 'Layout1', tabOrder: 1, blockRecord: '50' },
+    { handle: 'C', name: 'Layout2', tabOrder: 2, blockRecord: '1B' },
+  ];
+  const blockRecords = [
+    { handle: '1F', name: '*Model_Space' },
+    { handle: '50', name: '*Paper_Space0' },
+    { handle: '1B', name: '*PAPER_SPACE' },
+  ];
+  const drawing = (header?: [string, unknown][], withLayouts = layouts) =>
+    ({
+      modelSpace: '1F',
+      init: { layouts: withLayouts, tables: { blockRecords }, ...(header && { header }) },
+    }) as unknown as OpenResult;
+
+  it('TILEMODE 0 opens on the current layout', () => {
+    expect(savedSpace(drawing([['$TILEMODE', false]]))).toBe('1B');
+    expect(savedSpace(drawing([['$TILEMODE', 0]]))).toBe('1B');
+  });
+
+  it('TILEMODE 1, or none stated, opens on the Model tab', () => {
+    expect(savedSpace(drawing([['$TILEMODE', true]]))).toBe('1F');
+    expect(savedSpace(drawing([['$TILEMODE', 1]]))).toBe('1F');
+    expect(savedSpace(drawing([]))).toBe('1F');
+    expect(savedSpace(drawing())).toBe('1F');
+  });
+
+  it('TILEMODE 0 with no layout to show opens on the Model tab', () => {
+    expect(savedSpace(drawing([['$TILEMODE', false]], [layouts[0]!]))).toBe('1F');
   });
 });
 

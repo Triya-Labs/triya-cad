@@ -3576,3 +3576,20 @@ The text reader parses a decimal from its bytes only when it has at most 15 digi
 `Entity.assignDocument` reads `this.layer` and `this.lineType`, whose getters construct `Layer.default` and `LineType.byLayer` when the entity has none, only for `Table.updateReference` to return the document's existing entry by name. During a read most entities are added before their layer is set, so this allocates two table entries per entity. This looks the default entry up in the document's table first and falls back to the getters when the table lacks it. Behaviour is unchanged.
 
 </details>
+
+### 0197 — a new header, and a DXF that leaves `$TILEMODE` out, is on the Model tab
+
+- **File:** `third_party/acad-ts-patches/0197-header-tilemode-defaults-to-model.patch`
+- **Touches:** `src/Header/CadHeader.ts`
+- **Symptom:** `CadHeader.showModelSpace` (`$TILEMODE`) defaulted to `false`, where AutoCAD's TILEMODE starts at 1 (AutoCAD 2024 Help, "TILEMODE": "Initial value: 1"). A DXF that does not state `$TILEMODE` (the corpus's R12 and minimal drawings) read as saved on a layout tab, and every drawing written from a new `CadDocument` (Triya's WBLOCK, the testkit's fixtures) said so too, so opening drawings on the tab they were saved on (M10-28) would have opened them on a layout.
+- **Fix:** the field starts `true`. A drawing that states `$TILEMODE`, DXF or DWG, keeps what it states.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0197 a new header, and a DXF that leaves $TILEMODE out, is on the Model tab" (a new header, a new document's DXF, the same DXF with `$TILEMODE` taken out, and one stating 0).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Default `CadHeader.showModelSpace` ($TILEMODE) to true
+
+AutoCAD's TILEMODE system variable has an initial value of 1 (the Model tab). `CadHeader.showModelSpace` defaulted to `false`, so a new `CadDocument` is written with `$TILEMODE 0`, and a DXF whose header omits `$TILEMODE` (common in R12 and minimal files) reads as if saved on a layout tab. This sets the default to `true`; files that state the variable are read as before.
+
+</details>

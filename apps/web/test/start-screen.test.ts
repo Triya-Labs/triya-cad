@@ -50,10 +50,14 @@ describe('start screen samples', () => {
     }
   });
 
-  it('open in the space they are pictured in: the plotted sheet on Layout1', () => {
-    expect(SAMPLES.filter((s) => s.layout).map((s) => [s.file, s.layout])).toEqual([
-      ['shaft-sheet.dxf', 'Layout1'],
+  it('open in the space they are pictured in: the plotted sheet saved on a layout', () => {
+    // A drawing opens on the tab it was saved on (M10-28): TILEMODE 0 a layout, 1 Model.
+    const tileMode = (s: (typeof SAMPLES)[number]) =>
+      /\$TILEMODE\r?\n *70\r?\n *(\d)\r?\n/.exec(readFileSync(repo(s.corpus), 'utf8'))?.[1];
+    expect(SAMPLES.filter((s) => tileMode(s) === '0').map((s) => s.file)).toEqual([
+      'shaft-sheet.dxf',
     ]);
+    expect(SAMPLES.filter((s) => tileMode(s) === '1')).toHaveLength(SAMPLES.length - 1);
   });
 
   it('each have a name, a line on what they show and where they come from', () => {
