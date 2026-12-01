@@ -139,9 +139,10 @@ test('a save on a layout added since the drawing opened reopens on it', async ({
     .getByRole('navigation', { name: 'Layouts' })
     .getByRole('button', { name: 'New Layout' })
     .click();
-  const sheet = tabs(page).getByRole('tab').last();
-  const name = (await sheet.textContent())!.trim();
-  expect(name).toMatch(/^Layout\d+$/);
+  // Waits for the new tab: read at once, the last tab can still be Layout2.
+  const name = 'Layout3';
+  await expect(tabs(page).getByRole('tab')).toHaveText(['Model', 'Layout1', 'Layout2', name]);
+  const sheet = tabs(page).getByRole('tab', { name, exact: true });
   await sheet.click();
   await expectTab(page, name);
   await expect(page.getByTestId('space')).toHaveText('PAPER');
