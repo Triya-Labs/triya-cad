@@ -1151,7 +1151,7 @@ async function saveDoc(id: number, mode: SaveMode): Promise<boolean> {
       saveEnv,
     );
     if (r.ok) {
-      store.saved(id, r.name, r.file, edits);
+      store.saved(id, r.name, r.file, edits, r.note);
       layerNotice(id, 'save');
       const handle = r.file.handle;
       if (handle) void recent.add(handle as RecentHandle).then(() => pictureForRecent(id));

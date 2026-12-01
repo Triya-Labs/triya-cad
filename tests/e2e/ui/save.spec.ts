@@ -265,6 +265,54 @@ test('without File System Access, Save downloads the .dxf', async ({ page }) => 
   await expect(tab(page, dxf)).toHaveAttribute('data-dirty', 'false');
 });
 
+// M10-19: Chrome refuses the save picker with SecurityError once the click's user activation
+// has gone ("Must be handling a user gesture to show a file picker"), and with NotAllowedError
+// where a policy blocks it. The save downloads instead, saying so in plain words.
+test('a save picker the browser refuses downloads the .dxf instead, with a plain note', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { refusal: string; showSaveFilePicker: () => Promise<never> };
+    w.refusal = 'SecurityError';
+    w.showSaveFilePicker = () =>
+      Promise.reject(
+        new DOMException('Must be handling a user gesture to show a file picker.', w.refusal),
+      );
+  });
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expectShown(page, 'Drawing1.dxf');
+  await drawLine(page);
+  let download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save As…' }).click();
+  let d = await download;
+  expect(d.suggestedFilename()).toBe('Drawing1.dxf');
+  const file = test.info().outputPath('Drawing1.dxf');
+  await d.saveAs(file);
+  const { readFileSync } = await import('node:fs');
+  const saved = dxfFacts(readFileSync(file, 'latin1'));
+  expect(saved.version).toBe('AC1032');
+  expect(saved.lines).toBe(1);
+  await expect(page.getByRole('status')).toHaveText(
+    /The browser did not open the Save As dialog, so Drawing1\.dxf was downloaded instead\./,
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText(/gesture/)).toHaveCount(0);
+  await expect(tab(page, 'Drawing1.dxf')).toHaveAttribute('data-dirty', 'false');
+  await page.screenshot({ path: test.info().outputPath('1-refused-picker-downloaded.png') });
+
+  // NotAllowedError, from Ctrl+Shift+S, the same.
+  await page.evaluate(
+    () => void ((window as unknown as { refusal: string }).refusal = 'NotAllowedError'),
+  );
+  await drawLine(page);
+  download = page.waitForEvent('download');
+  await page.keyboard.press('Control+Shift+S');
+  d = await download;
+  expect(d.suggestedFilename()).toBe('Drawing1.dxf');
+  await expect(tab(page, 'Drawing1.dxf')).toHaveAttribute('data-dirty', 'false');
+});
+
 /** The names (group 2) of the DXF's `type` records, read as group code / value pairs. */
 function dxfRecordNames(text: string, type: string): string[] {
   const lines = text.split(/\r?\n/);

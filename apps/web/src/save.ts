@@ -9,6 +9,9 @@
 //   picker, suggesting the drawing's name with its extension changed (AutoCAD's Save Drawing As;
 //   its "Files of type" list holds AutoCAD 2018 DXF only, DEC-047).
 // - Without File System Access (Firefox, Safari, PRD §11 degraded mode) both download the file.
+// - A picker or permission prompt the browser refuses (M10-19: SecurityError once the click's
+//   user activation has gone, NotAllowedError under a policy) downloads it too, with a note
+//   saying so: only the user's own cancel saves nothing.
 // The picker and the permission prompt need the user's gesture, so both come before the save is
 // written, while the gesture still counts. The browser's side is save-browser.ts.
 import type { ChangeSet } from '@triya/engine';
@@ -94,10 +97,19 @@ export interface SaveEnv {
 }
 
 export type SaveOutcome =
-  | { readonly ok: true; readonly name: string; readonly file: DrawingFile }
+  | {
+      readonly ok: true;
+      readonly name: string;
+      readonly file: DrawingFile;
+      /** Why it was downloaded instead of saved where asked (M10-19), shown for "Saved …". */
+      readonly note?: string;
+    }
   | { readonly ok: false; readonly cancelled?: true; readonly message: string };
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** The picker's or the permission prompt's rejection when the user dismissed it. */
+const isCancel = (e: unknown): boolean => e instanceof Error && e.name === 'AbortError';
 
 /**
  * Saves the drawing `name`, from `file` with the engine's `changes` (QSAVE or Save As). The
@@ -114,20 +126,35 @@ export async function saveDrawing(
   env: SaveEnv,
 ): Promise<SaveOutcome> {
   let target: SaveHandle | undefined;
+  // Why the save downloads where it was to be saved in place or picked (M10-19).
+  let refused: ((saved: string) => string) | undefined;
   if (mode === 'qsave' && file.inPlace && file.handle) {
-    target = file.handle;
-    if (!(await mayWrite(target))) {
+    const h = file.handle;
+    let allowed: boolean;
+    try {
+      allowed = await mayWrite(h);
+    } catch (e) {
+      // The user's "Don't allow" answers 'denied'; a throw is the browser's own refusal.
+      if (isCancel(e)) return { ok: false, cancelled: true, message: 'Save cancelled.' };
+      allowed = false;
+      refused = (saved) =>
+        `The browser did not let Triya write to ${h.name}, so ${saved} was downloaded instead.`;
+    }
+    if (allowed) target = h;
+    else if (!refused) {
       return { ok: false, message: `${name} was not saved: writing to it was not allowed.` };
     }
   } else if (env.pick) {
     try {
       target = await env.pick(dxfName(name));
+      if (!target) return { ok: false, cancelled: true, message: 'Save cancelled.' };
     } catch (e) {
-      // The picker rejects with AbortError when dismissed.
-      if (e instanceof Error && e.name === 'AbortError') target = undefined;
-      else return { ok: false, message: `${name} was not saved: ${reason(e)}` };
+      // AbortError is the user dismissing the picker. Anything else is the browser refusing to
+      // show it, which must never lose the save.
+      if (isCancel(e)) return { ok: false, cancelled: true, message: 'Save cancelled.' };
+      refused = (saved) =>
+        `The browser did not open the Save As dialog, so ${saved} was downloaded instead.`;
     }
-    if (!target) return { ok: false, cancelled: true, message: 'Save cancelled.' };
   }
   let out: Uint8Array;
   try {
@@ -140,7 +167,12 @@ export async function saveDrawing(
   if (!target) {
     const saved = dxfName(name);
     env.download(saved, out);
-    return { ok: true, name: saved, file: new KeptFile(file.bytes, undefined, false) };
+    return {
+      ok: true,
+      name: saved,
+      file: new KeptFile(file.bytes, undefined, false),
+      ...(refused && { note: refused(saved) }),
+    };
   }
   try {
     const w = await target.createWritable!();
