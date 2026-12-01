@@ -1,9 +1,10 @@
 // The ribbon (M7-01, UI_SPEC.md §2–§3, DEC-017): tabs over panels of items from
 // ribbon/ribbon.config.ts, laid out by ribbon/layout.ts for the viewport's breakpoint. When the
 // unprotected panels do not fit, one more of them gives up its room per render (measured before
-// paint) until they fit or none is left, after which they scroll sideways; Home's Draw, Modify
-// and Annotation panels never compress and never scroll. Double-clicking a tab minimizes the
-// ribbon to its tabs, as in AutoCAD; a tab clicked then pops its panels over the drawing.
+// paint) until they fit or none is left, after which whole panels go under the More Panels
+// button, the last first (M10-25); Home's Draw, Modify and Annotation panels never compress.
+// Double-clicking a tab minimizes the ribbon to its tabs, as in AutoCAD; a tab clicked then pops
+// its panels over the drawing.
 //
 // An item runs as the command typed at the command line would (`invoke`, cancelling a running
 // command unless it is transparent), then types its keywords; a toggle flips the drafting
@@ -51,7 +52,9 @@ import { tooltipOf, type Tooltip } from './ribbon/tooltips';
 import { keymap } from './shortcuts';
 import { appRegistry } from './user-aliases';
 import { ROWS, breakpointOf, layoutTab, type PanelLayout } from './ribbon/layout';
+import { devContextualTab } from './ribbon/dev-contextual';
 import {
+  CONTEXTUAL_TABS,
   RIBBON_TABS,
   contextualTabOf,
   type ItemSize,
@@ -256,12 +259,15 @@ export const Ribbon = memo(function Ribbon({
   const [picked, setPicked] = useState<ReadonlyMap<string, RibbonItem>>(new Map());
   const command = useSyncExternalStore(runningCommands.subscribe, () => runningCommands.get(doc));
   const textEditor = useSyncExternalStore(textEditorBridge.subscribe, textEditorBridge.get);
-  const contextual = contextualTabOf({
-    command,
-    selection: properties?.selection,
-    blockEditor,
-    textEditor: textEditor !== undefined,
-  });
+  const forcedTab = useSyncExternalStore(devContextualTab.subscribe, devContextualTab.get);
+  const contextual =
+    CONTEXTUAL_TABS.find((t) => t.id === forcedTab) ??
+    contextualTabOf({
+      command,
+      selection: properties?.selection,
+      blockEditor,
+      textEditor: textEditor !== undefined,
+    });
   const tabs = contextual ? [...RIBBON_TABS, contextual] : RIBBON_TABS;
   // A contextual tab is brought up as it appears; as it goes, the tab shown before it is back.
   const [shownContextual, setShownContextual] = useState<string | undefined>();
@@ -519,8 +525,14 @@ export const Ribbon = memo(function Ribbon({
           openMenu({ id, label: p.panel.label, items: p.overflow, anchor: e.currentTarget })
         }
       >
-        {icon && <Icon name={icon} />}
-        <span aria-hidden="true">▾</span>
+        {p.state === 'collapsed' ? (
+          <>
+            <span className="ribbon-panel-icon">{icon && <Icon name={icon} />}</span>
+            <span className="ribbon-panel-title">{label} ▾</span>
+          </>
+        ) : (
+          <span aria-hidden="true">▾</span>
+        )}
       </button>
     );
     return (
@@ -532,17 +544,20 @@ export const Ribbon = memo(function Ribbon({
         data-panel={p.panel.id}
         data-state={p.state}
       >
-        <div className="ribbon-panel-items">
-          {p.state === 'collapsed'
-            ? more(p.panel.label, p.panel.items[0]!.icon)
-            : stacked(p)
-              ? stack(p)
-              : p.shown.map(cell)}
-          {p.state === 'compressed' && more(`More ${p.panel.label} tools`)}
-        </div>
-        <div className="ribbon-panel-title" aria-hidden="true">
-          {p.panel.label}
-        </div>
+        {p.state === 'collapsed' ? (
+          // AutoCAD's collapsed panel (M10-25): one button, the panel's icon over its whole name.
+          more(p.panel.label, p.panel.items[0]!.icon)
+        ) : (
+          <>
+            <div className="ribbon-panel-items">
+              {stacked(p) ? stack(p) : p.shown.map(cell)}
+              {p.state === 'compressed' && more(`More ${p.panel.label} tools`)}
+            </div>
+            <div className="ribbon-panel-title" aria-hidden="true">
+              {p.panel.label}
+            </div>
+          </>
+        )}
       </section>
     );
   };
@@ -576,11 +591,50 @@ export const Ribbon = memo(function Ribbon({
     })
     .join('\n');
   const tipItem = tip?.anchor.dataset['item'];
+  /**
+   * The panels that do not fit even compressed (M10-25): one button at the place of the first,
+   * listing each panel's items under its name, so no panel shows half out of sight.
+   */
+  const morePanels = (hidden: readonly PanelLayout[]) => (
+    <button
+      key="more-panels"
+      type="button"
+      className="ribbon-more-panels"
+      aria-label="More Panels"
+      title={`More Panels: ${hidden.map((p) => p.panel.label).join(', ')}`}
+      aria-haspopup="menu"
+      aria-expanded={menu?.id === 'more-panels'}
+      onClick={(e) =>
+        openMenu({
+          id: 'more-panels',
+          label: 'More Panels',
+          // Each panel as a heading over its items (the menu's split-button groups).
+          items: hidden.map((p) => ({
+            id: `panel:${p.panel.id}`,
+            label: p.panel.label,
+            icon: p.panel.items[0]!.icon,
+            run: { action: 'panel' },
+            sizes: p.panel.items[0]!.sizes,
+            // A split button's entries, each its own (the menu shows one level).
+            menu: p.overflow.flatMap((i) => i.menu ?? [i]),
+          })),
+          anchor: e.currentTarget,
+        })
+      }
+    >
+      »
+    </button>
+  );
   const panels = useMemo(
-    () => ({
-      protected: layout.panels.filter((p) => p.protected).map(panel),
-      rest: layout.panels.filter((p) => !p.protected).map(panel),
-    }),
+    () => {
+      const hidden = layout.panels.filter((p) => p.state === 'hidden');
+      return {
+        protected: layout.panels.filter((p) => p.protected).map(panel),
+        rest: layout.panels
+          .filter((p) => !p.protected && (p.state !== 'hidden' || p === hidden[0]))
+          .map((p) => (p.state === 'hidden' ? morePanels(hidden) : panel(p))),
+      };
+    },
     // What the panels show, worked out above (the hooks lint rule is not in use here).
     [layout, controlsShown, tipItem, menu, list, picked, doc, draftingState, textEditor, bp],
   );
@@ -806,7 +860,12 @@ function RibbonMenu({
       className="ribbon-menu"
       role="menu"
       aria-label={menu.label}
-      style={{ left: Math.min(at.left, window.innerWidth - 240), top: at.bottom + 2 }}
+      // A long list (More Panels at 1280 × 720, M10-25) scrolls inside the window.
+      style={{
+        left: Math.min(at.left, window.innerWidth - 240),
+        top: at.bottom + 2,
+        maxHeight: window.innerHeight - at.bottom - 10,
+      }}
       onKeyDown={keys}
     >
       {menu.items.map((item) =>
