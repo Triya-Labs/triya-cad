@@ -252,6 +252,28 @@ describe('layout templates', () => {
     ]);
   });
 
+  it('number the tabs 1 to N where the drawing skips a number (M10-30)', () => {
+    const source = DocumentModel.create(templateInit());
+    const copy = layoutTemplate(
+      source,
+      source.layouts.find((l) => l.name === 'Layout1')!,
+    );
+    const init = sampleInit();
+    const target = DocumentModel.create({
+      ...init,
+      layouts: init.layouts!.map((l) => (l.tabOrder === 1 ? { ...l, tabOrder: 4 } : l)),
+    });
+    const b = new ChangeSetBuilder(target);
+    const made = insertLayoutTemplate(b, target, copy.template, 'Sheet');
+    expect(made.layout.tabOrder).toBe(2);
+    target.apply(b.build());
+    expect(target.layouts.map((l) => `${l.tabOrder}:${l.name}`)).toEqual([
+      '0:Model',
+      '1:Layout1',
+      '2:Sheet',
+    ]);
+  });
+
   it('two layouts inserted in one change share a layer the drawing lacked (M10-24)', () => {
     // LAYOUT Template with * inserts every layout picked in one step: the second must find the
     // TITLE layer the first brought, not add another layer of that name.

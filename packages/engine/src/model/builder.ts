@@ -258,6 +258,14 @@ export class ChangeSetBuilder {
     return this.#layoutDraft().get(handle);
   }
 
+  /** The drawing's layouts as this change leaves them so far, the ones it adds last. */
+  layouts(): Layout[] {
+    const draft = this.#layoutDraft();
+    return this.#layoutHandles()
+      .map((h) => draft.get(h))
+      .filter((l): l is Layout => l !== undefined);
+  }
+
   tableRecord<K extends TableName>(table: K, handle: Handle): TableRecords[K] | undefined {
     return this.#table(table).get(handle) as TableRecords[K] | undefined;
   }

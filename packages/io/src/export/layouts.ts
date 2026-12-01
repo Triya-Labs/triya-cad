@@ -20,11 +20,13 @@
 // header's $P… variables, which hold the current layout's limits, flags and space, take the new
 // current layout's, and the layout that was current keeps them in its LAYOUT. The layout that was
 // current may then be deleted, as AutoCAD deletes the current layout once another is current.
+// A layout the same save adds may be made current (M10-30): its new block is made under the name
+// the block that was current takes, and the same swap gives it *Paper_Space.
 //
 // Refused, before anything changes: removing the Model layout, or the current layout while no
 // other one is made current; a layout removed without its block or added without a new one; a
 // layout moving to another block record; sheet block names changing other than by that swap
-// (blocks.ts), or a layout the same save adds made current; a named paper-space UCS (DXF 345 / 346,
+// (blocks.ts); a named paper-space UCS (DXF 345 / 346,
 // $PUCSNAME, which Triya does not map) on a switch; any layout change before R2000, which
 // introduced layouts; values AutoCAD does not take; and reactor and extension dictionary changes.
 //
@@ -69,8 +71,18 @@ export interface LayoutsPlan {
   /** New layouts, each made on the block record the same save adds. */
   readonly added: Layout[];
   readonly removed: AcadLayout[];
-  /** Another layout made current: its block, which takes the name *Paper_Space (part 30). */
-  readonly current?: BlockRecord;
+  /**
+   * Another layout made current: its block, which takes the name *Paper_Space (part 30); a block
+   * the same save adds (M10-30) is resolved once blocks.ts has made it.
+   */
+  readonly current?: Handle;
+  /**
+   * A layout the same save adds made current (M10-30): the sheet blocks' names before the swap,
+   * which blocks.ts makes and keeps them under. The new block is made under the name the block
+   * that was current takes (or a free `*Paper_Space<n>` when that block goes), so the swap leaves
+   * each block with the name the model gives it.
+   */
+  readonly unswapped: ReadonlyMap<Handle, string>;
   /**
    * The sheet blocks whose names swap as another layout is made current, which this file checks
    * and writes, not blocks.ts (also when the switch is refused: the problems say why here).
@@ -206,6 +218,7 @@ export function planLayouts(
     added: [],
     removed: [],
     swapping: new Set(),
+    unswapped: new Map(),
   };
   const problems: string[] = [];
   const version = doc.header?.version;
@@ -228,6 +241,7 @@ export function planLayouts(
   problems.push(...switched.problems);
   if (switched.current) plan.current = switched.current;
   plan.swapping = switched.swapping ?? new Set();
+  plan.unswapped = switched.unswapped ?? new Map();
   let tabsChange = false;
   for (const [h, b] of before) {
     if (after.has(h)) continue;
@@ -255,6 +269,7 @@ export function planLayouts(
         noLayouts,
         r,
         handleViews,
+        plan.unswapped.get(a.blockRecord),
       );
       if (out.length > 0) problems.push(...out.map((p) => `${label}: ${p}`));
       else plan.added.push(a);
@@ -322,9 +337,10 @@ function planCurrent(
   baseRecords: ReadonlyMap<Handle, BlockTableRecord>,
   noLayouts: string | undefined,
 ): {
-  current?: BlockRecord;
+  current?: Handle;
   from?: Handle;
   swapping?: ReadonlySet<Handle>;
+  unswapped?: ReadonlyMap<Handle, string>;
   problems: string[];
 } {
   const was = [...before.values()].find((l) => spaceOf(l, baseRecords) === 'paper');
@@ -342,14 +358,20 @@ function planCurrent(
   });
   if (noLayouts) return fail(noLayouts);
   const sheet = baseRecords.get(was.blockRecord)!.name;
-  const old = baseRecords.get(now.blockRecord);
-  if (!before.has(now.handle) || !old)
-    return fail('but a layout the same save adds cannot be made current yet');
   const out: string[] = [];
   if (model.tables.blockRecords.get(now.blockRecord)!.name !== sheet)
     out.push(`its block takes the name ${sheet}`);
-  if (kept && kept.name !== old.name)
+  const old = baseRecords.get(now.blockRecord);
+  // A layout the same save adds (M10-30): its block is made under the name the block that was
+  // current takes, or under a free one when that block goes with its layout.
+  const made = old ? undefined : (kept?.name ?? freeSheetName(baseRecords, model));
+  if (old && kept && kept.name !== old.name)
     out.push(`the block of the layout that was current takes ${old.name}, its block's name`);
+  if (!old && before.has(now.handle)) out.push('its block is not one the drawing had');
+  if (made !== undefined && (!SHEET_BLOCK.test(made) || taken(baseRecords, made)))
+    out.push(
+      `the block of the layout that was current takes ${made}, which is no new *Paper_Space<n> name`,
+    );
   // A named UCS of paper space (DXF 345 / 346, $PUCSNAME / $PUCSBASE) is not mapped.
   const baseHeader = new Map(base.header ?? []);
   for (const l of [was, now]) {
@@ -367,9 +389,30 @@ function planCurrent(
       out.push(`${name} states the current layout's; set it to ${now.name}'s`);
   }
   if (out.length > 0) return fail(...out);
-  const block = resolve(r, now.blockRecord, BlockRecord);
-  if (!block) return fail('its block is not a BLOCK_RECORD');
-  return { current: block, from: was.handle, swapping, problems: [] };
+  if (made !== undefined) {
+    const unswapped = new Map([[now.blockRecord, made]]);
+    if (kept) unswapped.set(was.blockRecord, sheet);
+    return { current: now.blockRecord, from: was.handle, swapping, unswapped, problems: [] };
+  }
+  if (!resolve(r, now.blockRecord, BlockRecord)) return fail('its block is not a BLOCK_RECORD');
+  return { current: now.blockRecord, from: was.handle, swapping, problems: [] };
+}
+
+/** Whether a block the drawing had is named `name` (without regard to case). */
+const taken = (records: ReadonlyMap<Handle, BlockTableRecord>, name: string): boolean =>
+  [...records.values()].some((b) => b.name.toUpperCase() === name.toUpperCase());
+
+/** The first `*Paper_Space<n>` no block has, as the drawing was read or as the model has it. */
+function freeSheetName(
+  records: ReadonlyMap<Handle, BlockTableRecord>,
+  model: DocumentModel,
+): string {
+  const now = [...model.tables.blockRecords.values()];
+  for (let n = 0; ; n++) {
+    const name = `*Paper_Space${n}`;
+    if (!taken(records, name) && !now.some((b) => b.name.toUpperCase() === name.toUpperCase()))
+      return name;
+  }
 }
 
 /** A layout's space: every value a number. */
@@ -428,6 +471,8 @@ function additionProblems(
   noLayouts: string | undefined,
   r: Resolver,
   handleViews: boolean,
+  /** The name its block is made under, where the same save makes it current (M10-30). */
+  madeAs: string | undefined,
 ): string[] {
   if (noLayouts) return [noLayouts];
   const baseHandles = new Set(base.keys());
@@ -445,7 +490,7 @@ function additionProblems(
   if (
     baseRecords.has(a.blockRecord) ||
     !record ||
-    !SHEET_BLOCK.test(record.name) ||
+    !SHEET_BLOCK.test(madeAs ?? record.name) ||
     record.layout !== a.handle
   )
     return [
@@ -700,9 +745,6 @@ export function writeLayouts(
     if (changed('space') && a.space) writeSpace(acad, a.space);
     if (changed('xdata')) writeXdata(r, acad, b.xdata, a.xdata);
   }
-  // After the blocks (blocks.ts leaves the two names to this) and before PURGE, which takes the
-  // block of a layout deleted once another was made current under the name it then has.
-  if (plan.current) doc.blockRecords!.setPaperSpace(plan.current);
   for (const a of plan.added) {
     const acad = new AcadLayout(a.name);
     // acad-ts keeps a non-zero handle it has not seen, so the layout keeps Triya's handle.
@@ -718,6 +760,14 @@ export function writeLayouts(
     // planLayouts refuses a new layout where ACAD_LAYOUT is missing (additionProblems).
     dict!.add(acad);
     r.created.set(a.handle, acad);
+  }
+  // After the blocks (blocks.ts leaves the two names to this) and before PURGE, which takes the
+  // block of a layout deleted once another was made current under the name it then has; after
+  // the layouts added, as a new layout's block is a paper layout's once its LAYOUT links it.
+  if (plan.current) {
+    const block = resolve(r, plan.current, BlockRecord);
+    if (!block) throw new Error(`BLOCK_RECORD ${plan.current}: blocks.ts did not make it`);
+    doc.blockRecords!.setPaperSpace(block);
   }
 }
 

@@ -88,17 +88,20 @@ describe('savedTabChange', () => {
     expect(after.header.get('$TILEMODE')).toBe(false);
   });
 
-  it('keeps the current layout where the save cannot make the one shown current yet', () => {
-    // A layout added since the drawing opened: every save starts from the file as opened, which
-    // can make only its own layouts current (M1-75 part 30).
+  it('makes a layout added since the drawing opened the current one (M10-30)', () => {
     const model = DocumentModel.create(twoLayouts(true));
     const add = new ChangeSetBuilder(model);
     const sheet = add.addLayout({ name: 'Layout3' });
     model.apply(add.build());
     const cs = savedTabChange(model, sheet.blockRecord);
-    expect(cs.header).toEqual([{ name: '$TILEMODE', before: true, after: false }]);
-    expect(cs.blocks).toBeUndefined();
-    // A named paper-space UCS, which Triya does not keep with its layout.
+    const expected = new ChangeSetBuilder(model);
+    expected.setCurrentLayout(sheet.handle);
+    expected.setHeader('$TILEMODE', false);
+    expect(cs).toEqual(expected.build());
+  });
+
+  it('keeps the current layout where the save cannot make the one shown current yet', () => {
+    // A named paper-space UCS, which Triya does not keep with its layout (M10-31).
     const named = twoLayouts(true);
     const ucs = DocumentModel.create({
       ...named,

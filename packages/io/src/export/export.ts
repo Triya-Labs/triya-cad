@@ -549,6 +549,7 @@ export function triyaToAcad(
     drawOrder,
     layouts.plan.swapping,
     coded.plan,
+    layouts.plan.unswapped,
   );
   const dimStyles = planDimStyles(original, base, model, r, format);
   const layers = planLayers(original, base, model, r);

@@ -5,10 +5,21 @@
 // M10-29: a save records the tab shown (TILEMODE, and the layout shown made the current one), so
 // the drawing reopens there: shaft-sheet.dxf saved from Model reopens on Model, flanged-shaft.dxf
 // saved from Layout2 on Layout2.
+// M10-30: a layout added since the drawing opened (the + tab) and saved on reopens on it too: the
+// save writes its new block as *Paper_Space, whose entities a DXF holds in ENTITIES.
 // TRIYA_SHOTS=<dir> saves the PR's screenshots.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { DWG, DXF, expectDrawn, expectShown, openWithPicker, withFileInput } from '../app/page';
+import {
+  DWG,
+  DXF,
+  enterCommand,
+  expectDrawn,
+  expectShown,
+  openWithPicker,
+  withFileInput,
+} from '../app/page';
 import { CORPUS, startApp } from '../app/server';
 
 const SAMPLES = path.join(CORPUS, '../self-authored/samples');
@@ -116,3 +127,52 @@ for (const [sample, from, to] of [
     await shot(page, `${sample === 'shaft-sheet.dxf' ? 4 : 6}-${sample}-reopened-on-${to}`);
     expect(errors).toEqual([]);
   });
+
+test('a save on a layout added since the drawing opened reopens on it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(app.url);
+  await openWithPicker(page, path.join(SAMPLES, 'shaft-sheet.dxf'));
+  await expectShown(page, 'shaft-sheet.dxf');
+  await expectTab(page, 'Layout1');
+  await page
+    .getByRole('navigation', { name: 'Layouts' })
+    .getByRole('button', { name: 'New Layout' })
+    .click();
+  // Waits for the new tab: read at once, the last tab can still be Layout2.
+  const name = 'Layout3';
+  await expect(tabs(page).getByRole('tab')).toHaveText(['Model', 'Layout1', 'Layout2', name]);
+  const sheet = tabs(page).getByRole('tab', { name, exact: true });
+  await sheet.click();
+  await expectTab(page, name);
+  await expect(page.getByTestId('space')).toHaveText('PAPER');
+  // A circle on the new sheet, by a radius no other circle in the drawing has.
+  await enterCommand(page, 'CIRCLE');
+  await enterCommand(page, '100,100');
+  await enterCommand(page, '12.345');
+  await expectDrawn(page, { timeout: 15_000 });
+  await shot(page, '7-shaft-sheet-saved-on-new-layout');
+  await withFileInput(page);
+  const saved = await saveDownload(page, 'shaft-sheet.dxf');
+  // The new sheet is the current layout, so its circle is in ENTITIES, not in a block.
+  const dxf = readFileSync(saved, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  const section = (title: string) => {
+    const at = dxf.findIndex(
+      (l, i) => l === title && dxf[i - 1] === '2' && dxf[i - 2] === 'SECTION',
+    );
+    return dxf.slice(at, dxf.indexOf('ENDSEC', at));
+  };
+  expect(section('ENTITIES')).toContain('12.345');
+  expect(section('BLOCKS')).not.toContain('12.345');
+
+  await page.goto(app.url);
+  await openWithPicker(page, saved);
+  await expectShown(page, 'shaft-sheet.dxf');
+  await expectTab(page, name);
+  await expect(page.getByTestId('space')).toHaveText('PAPER');
+  await expectDrawn(page, { timeout: 15_000 });
+  await shot(page, '8-shaft-sheet-reopened-on-new-layout');
+  expect(errors).toEqual([]);
+});
