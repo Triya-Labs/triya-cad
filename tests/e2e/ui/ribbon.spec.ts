@@ -284,7 +284,7 @@ test('a collapsed panel is one button with its name, listing its items (1750 px)
 test('at 1280 px the panels that do not fit are whole under More Panels (M10-25)', async ({
   page,
 }) => {
-  await open(page, 1280);
+  await open(page, 1280, 720);
   // The Layers panel stays, its dropdown naming the layer; the rest go, none half shown.
   await expect(ribbon(page).locator('.ribbon-rest .ribbon-panel')).toHaveCount(1);
   await expect(panel(page, 'Layers')).toHaveAttribute('data-state', 'compressed');
@@ -307,8 +307,19 @@ test('at 1280 px the panels that do not fit are whole under More Panels (M10-25)
     /^Utilities/,
     /^Clipboard/,
   ]);
-  await expect(menu.getByRole('menuitem', { name: 'Clipboard: Copy Clip' })).toBeVisible();
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  // The list is longer than the window is tall: it scrolls inside the window.
+  expect((await menu.boundingBox())!.y + (await menu.boundingBox())!.height).toBeLessThanOrEqual(
+    720,
+  );
+  await page.keyboard.press('End');
+  await expect(
+    menu.getByRole('menuitem', { name: 'Clipboard: Copy with Base Point' }),
+  ).toBeFocused();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Clipboard: Copy with Base Point' }),
+  ).toBeInViewport();
+  await page.keyboard.press('Home');
   await shot(page, '1280-more-panels');
   // A dropdown in it opens its list, as in a compressed panel's.
   await menu.getByRole('menuitem', { name: 'Properties: Object Color' }).click();

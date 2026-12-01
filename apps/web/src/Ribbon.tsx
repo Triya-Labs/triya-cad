@@ -860,7 +860,12 @@ function RibbonMenu({
       className="ribbon-menu"
       role="menu"
       aria-label={menu.label}
-      style={{ left: Math.min(at.left, window.innerWidth - 240), top: at.bottom + 2 }}
+      // A long list (More Panels at 1280 × 720, M10-25) scrolls inside the window.
+      style={{
+        left: Math.min(at.left, window.innerWidth - 240),
+        top: at.bottom + 2,
+        maxHeight: window.innerHeight - at.bottom - 10,
+      }}
       onKeyDown={keys}
     >
       {menu.items.map((item) =>

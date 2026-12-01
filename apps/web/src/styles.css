@@ -991,6 +991,7 @@ button {
   flex-direction: column;
   min-width: 200px;
   padding: 4px;
+  overflow-y: auto;
   font-size: 12px;
   background: var(--chrome-bg-raised);
   border: 1px solid var(--chrome-border);
