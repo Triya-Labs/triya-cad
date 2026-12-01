@@ -1646,8 +1646,16 @@ function MTextBox({
         e.target instanceof Node &&
         !frame.current.contains(e.target) &&
         !(e.target instanceof Element && e.target.closest('[data-keeps-text-editor]'))
-      )
+      ) {
         finish();
+        // On the drawing (the "Enter text:" tip by the cursor lets clicks through to it) that
+        // click only closes the editor, as AutoCAD's does: it reaches the canvas after the
+        // engine is back at `Command:`, where it began a selection window (M10-21, BUG-07).
+        if (e.button === 0 && e.target instanceof Element && e.target.closest('.drawing-canvas')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }
     };
     // What the browser typed itself (IME, word deletes) moves the text past the columns' ends.
     const onInput = () => refit();
