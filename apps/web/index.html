@@ -13,9 +13,100 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!--
+      The loading splash (M10-23): it paints from this page's own bytes while the app's script
+      comes down (a throttled cold load was 3-6 s of blank page), so its style is here, its icon
+      is drawn in the page and it needs no script. It is #root's content, so React's first render
+      (the start screen) replaces it, with no minimum time. The policy allows inline styles
+      (security.ts, M10-05), never inline script.
+    -->
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin: 0;
+        background: #212830;
+        color: #f5f6f8;
+        font:
+          14px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      .splash-icon {
+        width: 72px;
+        height: 72px;
+      }
+      .splash-name {
+        margin: 4px 0 0;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .splash-version {
+        margin: 0;
+        color: #a3aab5;
+        font-size: 12px;
+      }
+      .splash-bar {
+        position: relative;
+        overflow: hidden;
+        width: 160px;
+        height: 2px;
+        margin-top: 12px;
+        border-radius: 1px;
+        background: rgb(255 255 255 / 14%);
+      }
+      .splash-progress {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 40%;
+        background: #4cc2ff;
+        animation: splash-slide 1.2s ease-in-out infinite;
+      }
+      @keyframes splash-slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+      /* The bar stands still: a part-filled track still says "loading". */
+      @media (prefers-reduced-motion: reduce) {
+        .splash-progress {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" data-testid="splash">
+        <svg class="splash-icon" viewBox="0 0 512 512" role="img" aria-label="Triya CAD">
+          <rect width="512" height="512" rx="96" fill="#2b333d" />
+          <path d="M112 400V112l288 288Z" fill="#f5f6f8" />
+          <path d="M164 348V237l111 111Z" fill="#2b333d" />
+          <g stroke="#4cc2ff" stroke-width="20" stroke-linecap="round" fill="none">
+            <path d="M276 176h52M400 176h52M364 88v52M364 212v52" />
+            <rect x="340" y="152" width="48" height="48" stroke-width="14" />
+          </g>
+        </svg>
+        <p class="splash-name">Triya CAD</p>
+        <p class="splash-version">v%TRIYA_VERSION% beta</p>
+        <div class="splash-bar" role="progressbar" aria-label="Loading Triya CAD">
+          <div class="splash-progress"></div>
+        </div>
+        <noscript><p class="splash-version">Triya CAD needs JavaScript turned on.</p></noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
