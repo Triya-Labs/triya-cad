@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { meanTimings, readRuns } from '../../scripts/ci-timings.ts';
 import { unrunFiles } from '../../scripts/vitest-every-file.ts';
 import { blendTimings, reportTimings } from '../../scripts/vitest-timings.ts';
+import { specFile } from '../e2e/timings-reporter.ts';
+import type { Suite, TestCase } from '@playwright/test/reporter';
 
 const result = (name: string, seconds: number) => ({ name, startTime: 0, endTime: seconds * 1000 });
 
@@ -120,5 +122,30 @@ describe('unrunFiles', () => {
     expect(unrunFiles(['tests/c.test.ts', 'packages/a.test.ts'], report, root)).toEqual([
       'tests/c.test.ts',
     ]);
+  });
+});
+
+describe('specFile', () => {
+  // M10-21: tests/e2e/ui/first-30-seconds.spec.ts runs tests that tests/e2e/app/first-30-seconds.ts
+  // registers, so their own location is the module; the UI shard check wants the spec that ran.
+  const suite = (type: Suite['type'], file: string | undefined, parent?: Suite) =>
+    ({ type, ...(file && { location: { file, line: 0, column: 0 } }), parent }) as Suite;
+  const project = suite('project', undefined, suite('root', undefined));
+
+  it('names the spec file a shared module registered the test from', () => {
+    const spec = suite('file', '/repo/tests/e2e/ui/a.spec.ts', project);
+    const test = {
+      location: { file: '/repo/tests/e2e/app/shared.ts', line: 9, column: 3 },
+      parent: suite('describe', '/repo/tests/e2e/app/shared.ts', spec),
+    } as TestCase;
+    expect(specFile(test)).toBe('/repo/tests/e2e/ui/a.spec.ts');
+  });
+
+  it("names the test's own file when it is the spec", () => {
+    const test = {
+      location: { file: '/repo/tests/e2e/ui/b.spec.ts', line: 4, column: 1 },
+      parent: suite('file', '/repo/tests/e2e/ui/b.spec.ts', project),
+    } as TestCase;
+    expect(specFile(test)).toBe('/repo/tests/e2e/ui/b.spec.ts');
   });
 });

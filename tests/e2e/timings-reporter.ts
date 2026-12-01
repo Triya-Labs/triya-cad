@@ -4,16 +4,26 @@
 // artifact, and later runs split by the last green runs' files (scripts/ci-timings.ts).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
+import type { Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter';
 
 const ROOT = path.join(import.meta.dirname, '../..');
+
+/**
+ * The spec file that ran a test. A test registered by a module the spec imports has the module as
+ * its own location (tests/e2e/app/first-30-seconds.ts, M10-21), which the shard check would miss.
+ */
+export function specFile(test: TestCase): string {
+  let suite: Suite | undefined = test.parent;
+  while (suite && suite.type !== 'file') suite = suite.parent;
+  return suite?.location?.file ?? test.location.file;
+}
 
 export default class TimingsReporter implements Reporter {
   readonly #out = process.env['TRIYA_PW_TIMINGS'];
   readonly #seconds = new Map<string, number>();
 
   onTestEnd(test: TestCase, result: TestResult): void {
-    const file = path.relative(ROOT, test.location.file).split(path.sep).join('/');
+    const file = path.relative(ROOT, specFile(test)).split(path.sep).join('/');
     this.#seconds.set(file, (this.#seconds.get(file) ?? 0) + result.duration / 1000);
   }
 
