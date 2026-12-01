@@ -252,10 +252,10 @@ for (const width of [1280, 1366]) {
   });
 }
 
-test('a collapsed panel is one button with its name, listing its items (1750 px)', async ({
+test('a collapsed panel is one button with its name, listing its items (1880 px)', async ({
   page,
 }) => {
-  await open(page, 1750);
+  await open(page, 1880);
   const clipboard = panel(page, 'Clipboard');
   await expect(clipboard).toHaveAttribute('data-state', 'collapsed');
   // AutoCAD's collapsed panel: the panel's whole name on the button, not a title cut short.
@@ -275,7 +275,7 @@ test('a collapsed panel is one button with its name, listing its items (1750 px)
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Paste as Block' })).toBeFocused();
-  await shot(page, '1750-clipboard-overflow');
+  await shot(page, '1880-clipboard-overflow');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(button).toBeFocused();
