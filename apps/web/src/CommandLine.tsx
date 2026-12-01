@@ -40,6 +40,7 @@ import {
   type ShortcutHandler,
 } from './shortcuts';
 import { heldOverrides, takesOverrides } from './temp-overrides';
+import { erasesSelection } from './delete-key';
 
 /** Lines of history the docked window shows above the prompt (AutoCAD's default is 3). */
 const SHOWN_LINES = 2;
@@ -93,6 +94,7 @@ export function CommandLine({
   recent = [],
   ranLast = [],
   onRan,
+  selected,
   onOpenRecent,
   onEditAliases,
   onEditShortcuts,
@@ -118,6 +120,8 @@ export function CommandLine({
   ranLast?: readonly string[];
   /** An item run from the palette, to remember. */
   onRan?: (id: string) => void;
+  /** How many objects and dimensional constraints the drawing shown has selected (M10-18). */
+  selected?: () => number;
 }) {
   useSyncExternalStore(lines.subscribe, lines.version);
   // The user alias file changes completion and the palette's aliases (M3-10).
@@ -147,6 +151,8 @@ export function CommandLine({
   promptRef.current = prompt;
   const docRef = useRef(doc);
   docRef.current = doc;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
 
   /** Sends typed input; `relativeTo`: what its `@` counts from, for Dynamic Input (M2-71). */
   const send = (value: string, relativeTo?: Vec2) => {
@@ -419,6 +425,26 @@ export function CommandLine({
       const empty = e.target === input.current ? input.current?.value === '' : !takesText(e.target);
       if (e.key === 'Tab' && !e.shiftKey && empty && !e.defaultPrevented && cycleSnap()) {
         e.preventDefault();
+        return;
+      }
+      // Delete, and Backspace with nothing typed, erase what is selected at `Command:` (M10-18).
+      const d = docRef.current;
+      const now = d === undefined ? undefined : lines.get(d);
+      if (
+        !e.defaultPrevented &&
+        now !== undefined &&
+        erasesSelection(e, {
+          idle:
+            now.prompt === undefined &&
+            now.promptText === 'Command:' &&
+            !reading(now) &&
+            held.current.length === 0,
+          empty,
+          selected: selectedRef.current?.() ?? 0,
+        })
+      ) {
+        e.preventDefault();
+        invokeRef.current('ERASE');
         return;
       }
       if (e.target === input.current || takesText(e.target)) return;

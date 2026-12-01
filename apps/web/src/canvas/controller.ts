@@ -3216,6 +3216,8 @@ export class CanvasController {
     window.addEventListener('keyup', shiftKey, opts);
     // Delete with the cursor resting on a constraint bar's icon deletes its constraint (M9-05
     // part 4), unless it edits text typed somewhere (the command line's, a palette's field).
+    // Heard first (capture), so the icon under the cursor wins over the command line's Delete,
+    // which erases the objects selected (M10-18).
     window.addEventListener(
       'keydown',
       (e) => {
@@ -3226,7 +3228,7 @@ export class CanvasController {
         this.#hooks.onConstraintDelete?.(bar);
         this.#hoverBar(undefined);
       },
-      opts,
+      { ...opts, capture: true },
     );
     window.addEventListener('blur', () => (this.#shift = false), opts);
     c.addEventListener(
