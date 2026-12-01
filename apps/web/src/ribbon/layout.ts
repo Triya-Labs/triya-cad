@@ -1,8 +1,9 @@
 // The ribbon's responsive layout (M7-01, UI_SPEC.md §3, DEC-017): which breakpoint a viewport
 // width is, how big each item shows there, and which panels give up room, in their order, when
 // the ribbon is still short of it. Pure: the Ribbon component measures whether the panels fit
-// and asks for one more compression step at a time until they do or none is left, after which
-// the unprotected panels scroll sideways (the protected ones never do).
+// and asks for one more compression step at a time until they do or none is left. Past the
+// compression steps, whole panels go, the last first, under one More Panels button (M10-25), so
+// no panel shows half out of sight with its title cut; the protected ones never do.
 import type { ItemSize, RibbonItem, RibbonPanel, RibbonTab } from './ribbon.config';
 
 export type Breakpoint = 'full' | 'wide' | 'laptop' | 'compact';
@@ -42,9 +43,10 @@ export interface PanelLayout {
   readonly protected: boolean;
   /**
    * `compressed`: shows the items its rule keeps and an overflow button listing the rest;
-   * `collapsed`: one button listing the whole panel.
+   * `collapsed`: one button listing the whole panel; `hidden`: not shown, its whole panel
+   * listed under the tab's More Panels button.
    */
-  readonly state: 'expanded' | 'compressed' | 'collapsed';
+  readonly state: 'expanded' | 'compressed' | 'collapsed' | 'hidden';
   readonly shown: readonly { readonly item: RibbonItem; readonly size: ItemSize }[];
   readonly overflow: readonly RibbonItem[];
 }
@@ -55,14 +57,24 @@ export interface TabLayout {
   readonly exhausted: boolean;
 }
 
-/** `tab` at breakpoint `bp` with its first `steps` compressible panels compressed. */
+/**
+ * `tab` at breakpoint `bp` with its first `steps` compressible panels compressed; past those
+ * steps, each further one hides one more of them, the last on the tab first. Only a panel that
+ * compresses ever hides: Home's protected panels and a contextual tab's Close never do.
+ */
 export function layoutTab(tab: RibbonTab, bp: Breakpoint, steps: number): TabLayout {
   const order = compressionOrder(tab);
   const compressed = new Set(order.slice(0, Math.max(steps, 0)));
+  const byPlace = tab.panels.filter((p) => p.compress !== undefined);
+  const hidden = new Set(
+    byPlace.slice(byPlace.length - Math.min(Math.max(steps - order.length, 0), byPlace.length)),
+  );
   return {
-    exhausted: steps >= order.length,
+    exhausted: steps >= order.length * 2,
     panels: tab.panels.map((panel) => {
       const isProtected = panel.items.length > 0 && panel.items.every((i) => i.protected);
+      if (hidden.has(panel))
+        return { panel, protected: false, state: 'hidden', shown: [], overflow: panel.items };
       if (!compressed.has(panel)) {
         return {
           panel,
