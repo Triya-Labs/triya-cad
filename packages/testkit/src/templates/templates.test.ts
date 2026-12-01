@@ -1,11 +1,12 @@
 // M5-10: the bundled drawing templates (assets/templates, written by
-// scripts/templates/build-templates.py; UI_SPEC.md §9, DEC-024, DEC-074). Each opens in acad-ts
-// and in Triya with what §9 lists: the layers, the drafting linetypes from the bundled .lin
-// files, the text styles drawn by bundled fonts, the dimension styles, and a layout per sheet
-// with its border, a 1:1 viewport, the title block and the revision table carrying their
-// attributes. Each round-trips with no structural difference, and CI's ezdxf audit reads the
+// scripts/templates/build-templates.py; UI_SPEC.md §9, DEC-024, DEC-074, DEC-109). Each opens in
+// acad-ts and in Triya with what §9 lists: the layers, the drafting linetypes from the bundled
+// .lin files, the text styles drawn by bundled fonts, the dimension styles, AutoCAD's two layouts
+// Layout1 and Layout2 (M10-22: each a plain A3 or Tabloid sheet with one viewport, no border),
+// the sheet sizes as named page setups, and the title block and revision table as blocks to
+// insert. Each round-trips with no structural difference, and CI's ezdxf audit reads the
 // template as bundled (kind `template`) and a new drawing made from it, drawn in, its title
-// block filled in and saved (kind `new`; audit.py `FIXTURE_SAVES`).
+// block inserted on Layout1 and filled in, and saved (kind `new`; audit.py `FIXTURE_SAVES`).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -13,8 +14,10 @@ import {
   PromptBus,
   builtinCommands,
   modelSpaceOf,
+  namedPageSetups,
   type DocumentModel,
   type InsertGeometry,
+  type ViewportGeometry,
 } from '@triya/engine';
 import { ACadVersion } from '@node-projects/acad-ts';
 import { openDocument, readCadDocument } from '@triya/io';
@@ -31,7 +34,10 @@ interface Expected {
   readonly lin: string;
   readonly insunits: number;
   readonly measurement: number;
-  readonly sheets: readonly (readonly [string, number, number])[];
+  /** Layout1's and Layout2's sheet: its media name, width and height in paper units. */
+  readonly sheet: readonly [string, number, number];
+  /** The named page setups: name, media name, width, height in paper units. */
+  readonly pageSetups: readonly (readonly [string, string, number, number])[];
   readonly paperUnits: 'mm' | 'inches';
   readonly dimstyles: readonly (readonly [string, number])[];
   readonly dimtxt: number;
@@ -45,12 +51,13 @@ const TEMPLATES: readonly Expected[] = [
     lin: 'assets/linetypes/triya-drafting-iso.lin',
     insunits: 4,
     measurement: 1,
-    sheets: [
-      ['A4', 297, 210],
-      ['A3', 420, 297],
-      ['A2', 594, 420],
-      ['A1', 841, 594],
-      ['A0', 1189, 841],
+    sheet: ['ISO_full_bleed_A3_(420.00_x_297.00_MM)', 420, 297],
+    pageSetups: [
+      ['ISO A4', 'ISO_full_bleed_A4_(297.00_x_210.00_MM)', 297, 210],
+      ['ISO A3', 'ISO_full_bleed_A3_(420.00_x_297.00_MM)', 420, 297],
+      ['ISO A2', 'ISO_full_bleed_A2_(594.00_x_420.00_MM)', 594, 420],
+      ['ISO A1', 'ISO_full_bleed_A1_(841.00_x_594.00_MM)', 841, 594],
+      ['ISO A0', 'ISO_full_bleed_A0_(1189.00_x_841.00_MM)', 1189, 841],
     ],
     paperUnits: 'mm',
     dimstyles: [
@@ -68,12 +75,14 @@ const TEMPLATES: readonly Expected[] = [
     lin: 'assets/linetypes/triya-drafting.lin',
     insunits: 1,
     measurement: 0,
-    sheets: [
-      ['A', 11, 8.5],
-      ['B', 17, 11],
-      ['C', 22, 17],
-      ['D', 34, 22],
-      ['E', 44, 34],
+    // Tabloid, ANSI B.
+    sheet: ['ANSI_full_bleed_B_(17.00_x_11.00_Inches)', 17, 11],
+    pageSetups: [
+      ['ANSI A', 'ANSI_full_bleed_A_(11.00_x_8.50_Inches)', 11, 8.5],
+      ['ANSI B', 'ANSI_full_bleed_B_(17.00_x_11.00_Inches)', 17, 11],
+      ['ANSI C', 'ANSI_full_bleed_C_(22.00_x_17.00_Inches)', 22, 17],
+      ['ANSI D', 'ANSI_full_bleed_D_(34.00_x_22.00_Inches)', 34, 22],
+      ['ANSI E', 'ANSI_full_bleed_E_(44.00_x_34.00_Inches)', 44, 34],
     ],
     paperUnits: 'inches',
     dimstyles: [
@@ -200,36 +209,72 @@ describe.each(TEMPLATES)('the bundled template $path (M5-10)', (t) => {
     }
   });
 
-  it('has a layout per sheet: its paper, border, 1:1 viewport, title block and revision table', () => {
+  it('has AutoCAD’s Layout1 and Layout2: a plain sheet with one viewport, no border (M10-22)', () => {
     const model = modelOf(bytes);
     const sheets = model.layouts.filter((l) => l.name !== 'Model');
-    expect(sheets.map((l) => l.name)).toEqual(t.sheets.map(([n]) => n));
+    expect(sheets.map((l) => l.name)).toEqual(['Layout1', 'Layout2']);
     const k = t.paperUnits === 'mm' ? 1 : 25.4;
-    sheets.forEach((layout, i) => {
-      const [, w, h] = t.sheets[i]!;
+    const [media, w, h] = t.sheet;
+    for (const layout of sheets) {
       const plot = layout.plot!;
+      expect(plot.paperSize).toBe(media);
       expect(plot.paperUnits).toBe(t.paperUnits === 'mm' ? 'millimeters' : 'inches');
       expect(plot.paperWidth / k).toBeCloseTo(w, 6);
       expect(plot.paperHeight / k).toBeCloseTo(h, 6);
-      expect(plot.paperSize).toContain(`_full_bleed_${layout.name}_`);
+      expect(plot.styleSheet).toBe('monochrome.ctb');
 
+      // Nothing on the sheet but one floating viewport on VIEWPORT (beside the layout's own
+      // paper-space viewport, AutoCAD's number 1): no border, no title block.
       const geoms = model.blockEntities(layout.blockRecord).map((id) => model.entity(id)!);
-      const viewports = geoms.filter((e) => e.geom.kind === 'VIEWPORT');
-      // The sheet's own viewport and the one AutoCAD numbers 1, the paper itself.
-      const frame = viewports.find((e) => model.tables.layers.get(e.layer)?.name === 'VIEWPORT');
-      expect(frame, layout.name).toBeDefined();
+      const floating = geoms.filter((e) => e.geom.kind === 'VIEWPORT' && e.geom.id !== 1);
+      expect(floating, layout.name).toHaveLength(1);
+      expect(model.tables.layers.get(floating[0]!.layer)?.name).toBe('VIEWPORT');
+      expect(
+        geoms.filter((e) => e.geom.kind !== 'VIEWPORT').map((e) => e.geom.kind),
+        layout.name,
+      ).toEqual([]);
+      // Inside the sheet, at 1:1.
+      const vp = floating[0]!.geom as ViewportGeometry;
+      expect(vp.center.x - vp.width / 2).toBeGreaterThan(0);
+      expect(vp.center.y - vp.height / 2).toBeGreaterThan(0);
+      expect(vp.center.x + vp.width / 2).toBeLessThan(w);
+      expect(vp.center.y + vp.height / 2).toBeLessThan(h);
+      expect(vp.viewHeight).toBeCloseTo(vp.height, 9);
+    }
+  });
 
-      const refs = inserts(model, layout.blockRecord);
-      const title = refs.find((r) => recordName(model, r.geom.block) === 'TRIYA-TITLE-BLOCK')!;
-      const table = refs.find((r) => recordName(model, r.geom.block) === 'TRIYA-REVISION-TABLE')!;
-      expect(title.geom.attributes.map((a) => a.tag)).toEqual(TITLE_TAGS);
-      expect(title.geom.attributes.find((a) => a.tag === 'SCALE')!.value).toBe('1:1');
-      expect(table.geom.attributes.map((a) => a.tag)).toEqual(REVISION_TAGS);
-      // Both in the border's lower-right corner, the table on the title block.
-      expect(title.geom.position.x).toBeCloseTo(w - (t.paperUnits === 'mm' ? 10 : 0.5), 9);
-      expect(table.geom.position.x).toBeCloseTo(title.geom.position.x, 9);
-      expect(table.geom.position.y).toBeGreaterThan(title.geom.position.y);
-    });
+  it('keeps the sheet sizes as named page setups, Layout1 and Layout2 on one of them', () => {
+    const model = modelOf(bytes);
+    const k = t.paperUnits === 'mm' ? 1 : 25.4;
+    const setups = namedPageSetups(model, 'layout').map((p) => [
+      p.name,
+      p.plot.paperSize,
+      +(p.plot.paperWidth / k).toFixed(6),
+      +(p.plot.paperHeight / k).toFixed(6),
+    ]);
+    // namedPageSetups lists them by name.
+    expect(setups).toEqual([...t.pageSetups].sort((a, b) => a[0].localeCompare(b[0])));
+    const applied = t.pageSetups.find(([, m]) => m === t.sheet[0])![0];
+    for (const layout of model.layouts.filter((l) => l.name !== 'Model'))
+      expect(layout.plot!.pageSetupName).toBe(applied);
+  });
+
+  it('has the title block and revision table as blocks to insert, with their attributes', () => {
+    const model = modelOf(bytes);
+    const attdefs = (name: string) => {
+      const block = [...model.blocks.values()].find((b) => b.name === name);
+      expect(block, name).toBeDefined();
+      return model
+        .blockEntities(block!.handle)
+        .map((id) => model.entity(id)!.geom)
+        .filter((g) => g.kind === 'ATTDEF')
+        .map((g) => g.tag);
+    };
+    expect(attdefs('TRIYA-TITLE-BLOCK')).toEqual(TITLE_TAGS);
+    expect(attdefs('TRIYA-REVISION-TABLE')).toEqual(REVISION_TAGS);
+    // Not inserted anywhere.
+    for (const layout of model.layouts)
+      expect(inserts(model, layout.blockRecord), layout.name).toEqual([]);
   });
 
   it('round-trips with no structural difference', () => {
@@ -250,12 +295,30 @@ describe.each(TEMPLATES)('the bundled template $path (M5-10)', (t) => {
     await bus.script(['LINE', '0,0', '100,50', '']);
     await bus.script(['CLAYER', 'CENTER']);
     await bus.script(['CIRCLE', '50,25', '10']);
-    // The title block's TITLE in the first layout, as -ATTEDIT edits one attribute.
-    const first = model.layouts.find((l) => l.name === t.sheets[0]![0])!;
+    // The title block inserted on Layout1's sheet, its TITLE filled in.
+    const first = model.layouts.find((l) => l.name === 'Layout1')!;
+    const corner = `${t.sheet[1] - (t.paperUnits === 'mm' ? 10 : 0.5)},${t.paperUnits === 'mm' ? 10 : 0.5}`;
+    const paper = new PromptBus({
+      model,
+      registry: builtinCommands(),
+      view: { request: () => Promise.resolve({ ok: false, message: '' }) },
+      space: () => first.blockRecord,
+    });
+    await paper.script([
+      '-INSERT',
+      'TRIYA-TITLE-BLOCK',
+      corner,
+      '1',
+      '',
+      '0',
+      ...TITLE_TAGS.map(() => ''),
+    ]);
+    expect(paper.command).toBeUndefined();
     const title = model.blockEntities(first.blockRecord).find((id) => {
       const g = model.entity(id)!.geom;
       return g.kind === 'INSERT' && recordName(model, g.block) === 'TRIYA-TITLE-BLOCK';
     })!;
+    expect(title).toBeDefined();
     const { ChangeSetBuilder } = await import('@triya/engine');
     const b = new ChangeSetBuilder(model);
     const geom = model.entity(title)!.geom as InsertGeometry;
@@ -277,7 +340,7 @@ describe.each(TEMPLATES)('the bundled template $path (M5-10)', (t) => {
     expect(drawn.map((e) => e.geom.kind)).toEqual(['LINE', 'CIRCLE']);
     const layer = back.tables.layers.get(drawn[1]!.layer)!;
     expect(layer.name).toBe('CENTER');
-    const backFirst = back.layouts.find((l) => l.name === t.sheets[0]![0])!;
+    const backFirst = back.layouts.find((l) => l.name === 'Layout1')!;
     const filled = inserts(back, backFirst.blockRecord).find(
       (r) => recordName(back, r.geom.block) === 'TRIYA-TITLE-BLOCK',
     )!;

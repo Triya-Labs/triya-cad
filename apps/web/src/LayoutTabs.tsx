@@ -229,6 +229,16 @@ export function LayoutTabs({
           ),
         )}
       </div>
+      {/* AutoCAD 2024's + after the last layout tab: LAYOUT New, the next LayoutN (M10-22). */}
+      <button
+        type="button"
+        className="layout-tab layout-tab-new"
+        aria-label="New Layout"
+        title="New Layout"
+        onClick={() => layoutCommand(doc.id, 'New', '')}
+      >
+        +
+      </button>
       {menu && (
         <TabMenu
           at={menu}

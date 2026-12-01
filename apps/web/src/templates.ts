@@ -37,7 +37,7 @@ export const BUNDLED_TEMPLATES: readonly DrawingTemplate[] = [
     name: 'Triya ISO (mm)',
     file: 'triya-iso.dxf',
     description:
-      'Millimetres: ISO-25 dimension styles, drafting layers and text styles, A4 to A0 sheets with a title block and revision table.',
+      'Millimetres: ISO-25 dimension styles, drafting layers and text styles, Layout1 and Layout2 on A3 sheets, ISO A4 to A0 page setups, a title block and revision table to insert.',
     load: () => import('../../../assets/templates/triya-iso.dxf?raw').then(encoded),
   },
   {
@@ -45,7 +45,7 @@ export const BUNDLED_TEMPLATES: readonly DrawingTemplate[] = [
     name: 'Triya ANSI (inch)',
     file: 'triya-ansi.dxf',
     description:
-      'Inches: decimal-inch dimension styles, drafting layers and text styles, ANSI A to E sheets with a title block and revision table.',
+      'Inches: decimal-inch dimension styles, drafting layers and text styles, Layout1 and Layout2 on Tabloid sheets, ANSI A to E page setups, a title block and revision table to insert.',
     load: () => import('../../../assets/templates/triya-ansi.dxf?raw').then(encoded),
   },
 ];
