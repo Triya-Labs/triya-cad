@@ -185,6 +185,70 @@ describe('saveDrawing', () => {
     ).toMatchObject({ cancelled: true });
   });
 
+  // M10-19: Chrome rejects the picker with SecurityError ("Must be handling a user gesture to
+  // show a file picker") once the click's user activation has gone, and with NotAllowedError
+  // where a policy blocks it. Neither is the user's cancel, so the save downloads instead.
+  it.each(['SecurityError', 'NotAllowedError'])(
+    'a picker the browser refuses (%s) downloads the .dxf instead, with a plain note',
+    async (name) => {
+      const e = {
+        ...env(),
+        pick: vi.fn(() =>
+          Promise.reject(
+            Object.assign(new Error('Must be handling a user gesture to show a file picker.'), {
+              name,
+            }),
+          ),
+        ),
+      };
+      const changes = vi.fn(() => Promise.resolve(CHANGES));
+      const r = await saveDrawing(
+        'plant.dwg',
+        { bytes: BYTES, inPlace: false },
+        changes,
+        'saveas',
+        e,
+      );
+      expect(e.pick).toHaveBeenCalledWith('plant.dxf');
+      expect(changes).toHaveBeenCalledWith('plant.dxf');
+      expect(e.downloads).toEqual([['plant.dxf', OUT]]);
+      expect(r).toEqual({
+        ok: true,
+        name: 'plant.dxf',
+        file: expect.objectContaining({ bytes: BYTES, inPlace: false }),
+        note: 'The browser did not open the Save As dialog, so plant.dxf was downloaded instead.',
+      });
+      expect(r.ok && r.file.handle).toBeUndefined();
+      // Never the browser's own words.
+      expect(JSON.stringify(r)).not.toMatch(/gesture/);
+    },
+  );
+
+  it('a write permission the browser refuses to ask for downloads the .dxf instead', async () => {
+    const { h, written } = handle('a.dxf', 'prompt');
+    h.requestPermission = vi.fn(() =>
+      Promise.reject(
+        Object.assign(new Error('User activation is required'), { name: 'SecurityError' }),
+      ),
+    );
+    const e = env();
+    const r = await saveDrawing(
+      'a.dxf',
+      { bytes: BYTES, handle: h, inPlace: true },
+      [],
+      'qsave',
+      e,
+    );
+    expect(e.downloads).toEqual([['a.dxf', OUT]]);
+    expect(written).toEqual([]);
+    expect(r).toMatchObject({
+      ok: true,
+      name: 'a.dxf',
+      note: 'The browser did not let Triya write to a.dxf, so a.dxf was downloaded instead.',
+    });
+    // The user's own "Don't allow" stays a refusal (below).
+  });
+
   it('works out the saved file’s own changes once the picker answered (M2-30 part 2)', async () => {
     const order: string[] = [];
     const e = env(handle('b.dxf').h);

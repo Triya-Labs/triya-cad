@@ -364,6 +364,7 @@ const FILES: ManualTopic = {
       items: [
         '{SAVE} ([[Ctrl+S]]) and {SAVEAS} ([[Ctrl+Shift+S]]) save AutoCAD 2018 DXF (AC1032), whatever the drawing was opened from: AutoCAD 2018 and later, and most CAD programs, open it.',
         'In Chrome and Edge the file is saved in place once you have given Triya the file; in Firefox and Safari each save is a download.',
+        'If the browser will not open the Save As dialog or let Triya write to the file, the drawing is downloaded instead, and a note says so: a save is never lost.',
         'A drawing opened from a DWG or an older DXF is saved as a new .dxf; the original is never overwritten.',
         'What Triya does not edit is written back as it was read: objects of other applications, their extended data, and the handles AutoCAD uses to link objects. A drawing opened and saved is the same drawing.',
       ],

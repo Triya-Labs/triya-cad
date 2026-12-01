@@ -261,12 +261,12 @@ export class DocumentStore {
 
   /**
    * The drawing was saved as `name` to `file`, holding its first `edits` edits (those made while
-   * the save ran stay unsaved).
+   * the save ran stay unsaved). `note` says why it was downloaded instead (M10-19).
    */
-  saved(id: number, name: string, file: DrawingFile, edits: number): void {
+  saved(id: number, name: string, file: DrawingFile, edits: number, note?: string): void {
     // A save names a new drawing (M5-10): it is no longer untitled.
     this.#update(id, ({ untitled: _untitled, ...d }) => ({ ...d, name, file, savedEdits: edits }));
-    this.#set({ notice: `Saved ${name}.` });
+    this.#set({ notice: note ?? `Saved ${name}.` });
   }
 
   /** Shows an error that is not about opening a file (a failed save). */
