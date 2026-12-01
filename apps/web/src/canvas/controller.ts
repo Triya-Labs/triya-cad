@@ -723,6 +723,13 @@ export class CanvasController {
     box: undefined,
   };
   #measuring = 0;
+  /**
+   * The last measure answered (or failed), by its number: below `#measuring` while one is in
+   * flight, as after every edit until the renderer, busy drawing it, answers (M10-27).
+   */
+  #answered = 0;
+  /** The latest measure asked for, settling when the renderer answered it. */
+  #latestMeasure: Promise<void> = Promise.resolve();
   /** The PDF page size last sent per PDFDEFINITION, so only a new size re-measures (M1-20). */
   readonly #pages = new Map<Handle, string>();
   /** The PDF page sizes last read from the files for a plot, by PDFDEFINITION (M2-68). */
@@ -975,13 +982,25 @@ export class CanvasController {
     this.#againOnceMeasured(view);
   }
 
-  /** Shows `view()` again once the renderer first measured, if the view shown is still as is. */
+  /**
+   * Shows `view()` again once the renderer has answered every measure asked for, if the view
+   * shown is still as is: its first, and one an edit just asked for. ZOOM Extents typed straight
+   * after an edit, while a renderer busy with a large drawing had not yet measured it, framed the
+   * extents from before the edit and stayed there (M10-27: a new DIMLINEAR's extension lines
+   * left outside the view).
+   */
   #againOnceMeasured(view: () => ViewTransform): void {
-    if (this.#measured.done) return;
+    if (this.#measured.done && this.#answered === this.#measuring) return;
     const shown = this.#view;
-    void this.#firstMeasure.then(() => {
+    void this.#measuresAnswered().then(() => {
       if (shown && this.#view === shown && this.#size.width > 0) this.#setView(view());
     });
+  }
+
+  /** Settles once no measure is in flight: the latest answered, and none asked for since. */
+  async #measuresAnswered(): Promise<void> {
+    await this.#firstMeasure;
+    while (this.#answered < this.#measuring) await this.#latestMeasure;
   }
 
   /** ZOOM Scale nX, about the view's centre. */
@@ -1133,6 +1152,22 @@ export class CanvasController {
   /** The view the cursor works in: model space's through a viewport made current (MSPACE). */
   get view(): ViewTransform | undefined {
     return this.#pointerView();
+  }
+
+  /**
+   * The point the status bar shows while the pointer has not been on this canvas (M10-27): the
+   * one under its middle, where the crosshairs would be, or the middle of a layout viewport made
+   * current; in the UCS the cursor's point there would be in. Undefined before the first view.
+   * AutoCAD's documentation does not say what the coordinates show before the cursor first
+   * reaches the drawing area; a blank read as broken in the pre-beta QA run.
+   */
+  get restingPoint(): { point: Vec2; ucs: PlanUcs | undefined } | undefined {
+    const { width, height } = this.#size;
+    const point =
+      this.viewportView?.center ?? this.#world({ offsetX: width / 2, offsetY: height / 2 });
+    if (!point || width === 0) return undefined;
+    const ucs = this.#current?.geom.ucsPerViewport ? this.#ucs() : undefined;
+    return { point, ucs };
   }
 
   /** The layout viewport made current (MSPACE, M6-02 part 3), if any. */
@@ -2524,12 +2559,18 @@ export class CanvasController {
    */
   #measure(): Promise<void> {
     const n = ++this.#measuring;
-    return this.#host.extents().then(
-      (box) => {
-        if (n === this.#measuring) this.#measured = { done: true, box };
-      },
-      () => undefined,
-    );
+    this.#latestMeasure = this.#host
+      .extents()
+      .then(
+        (box) => {
+          if (n === this.#measuring) this.#measured = { done: true, box };
+        },
+        () => undefined,
+      )
+      .then(() => {
+        this.#answered = Math.max(this.#answered, n);
+      });
+    return this.#latestMeasure;
   }
 
   /**
