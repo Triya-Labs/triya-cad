@@ -646,6 +646,7 @@ button {
   grid-template-rows: repeat(var(--ribbon-rows, 1), 24px);
   gap: 1px 2px;
   align-items: center;
+  justify-content: center;
   justify-items: start;
   padding: 1px 0;
 }
@@ -663,6 +664,7 @@ button {
 .ribbon-panel:not([data-state='expanded']) .ribbon-panel-items {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 2px;
 }
 
@@ -676,15 +678,14 @@ button {
   align-self: stretch;
 }
 
+/* A panel is as wide as its title, never cutting it short (M10-25): items narrower than their
+   title sit in the middle under it. A ribbon short of room compresses and collapses panels, then
+   scrolls the unprotected ones (UI_SPEC §3). */
 .ribbon-panel-title {
-  width: 0;
-  min-width: 100%;
-  overflow: hidden;
   font-size: 10.5px;
   line-height: 15px;
   color: var(--chrome-text-muted);
   text-align: center;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -750,11 +751,51 @@ button {
   color: var(--chrome-text-muted);
 }
 
+/* A collapsed panel (M10-25): one button the panel's height, its icon where the items were and
+   its whole name, with the arrow, where the title was, as AutoCAD collapses a panel. */
 .ribbon-panel-button {
+  flex-direction: column;
+  height: auto;
   padding: 0 2px;
-  gap: 1px;
-  font-size: 9px;
+  gap: 0;
+}
+
+/* The panels that do not fit even compressed, under one button the panels' height (M10-25). */
+.ribbon-more-panels {
+  flex: none;
+  width: 18px;
+  margin: 2px 0 1px;
+  padding: 0;
+  font-size: 15px;
   color: var(--chrome-text-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  transition:
+    background-color var(--motion),
+    border-color var(--motion);
+}
+
+.ribbon-more-panels:hover,
+.ribbon-more-panels[aria-expanded='true'] {
+  color: var(--chrome-text);
+  background: var(--chrome-hover, rgb(0 0 0 / 6%));
+  border-color: var(--chrome-border);
+}
+
+/* At 1280 px a compressed panel's dropdown is narrower, so the Layers panel and the More Panels
+   button fit beside Home's protected panels (M10-25); a long layer name ends in an ellipsis. */
+.ribbon[data-breakpoint='compact']
+  .ribbon-panel[data-state='compressed']
+  .ribbon-item.ribbon-control:not(.icon) {
+  width: 72px;
+}
+
+.ribbon-panel-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--ribbon-rows, 1) * 25px - 1px);
 }
 
 /* A large button: a big glyph over its label, the whole panel's height; a split one keeps its

@@ -380,9 +380,45 @@ describe('layoutTab', () => {
       layers: 'compressed',
     });
     expect(layoutTab(home, 'compact', 5).exhausted).toBe(false);
-    expect(layoutTab(home, 'compact', 6).exhausted).toBe(true);
-    // Steps past the last change nothing more: the rest of the ribbon scrolls instead.
-    expect(layoutTab(home, 'compact', 9)).toEqual(layoutTab(home, 'compact', 6));
+  });
+
+  it('then hides whole panels, the last first, under one More Panels button (M10-25)', () => {
+    // Every compressible panel compressed, the ribbon still short of room: rather than scroll a
+    // panel half out of sight, cutting its title, the panels go whole, from the end.
+    const hidden = (steps: number) =>
+      layoutTab(home, 'compact', steps)
+        .panels.filter((p) => p.state === 'hidden')
+        .map((p) => p.panel.id);
+    expect(hidden(6)).toEqual([]);
+    expect(hidden(7)).toEqual(['clipboard']);
+    expect(hidden(9)).toEqual(['groups', 'utilities', 'clipboard']);
+    expect(hidden(12)).toEqual([
+      'layers',
+      'block',
+      'properties',
+      'groups',
+      'utilities',
+      'clipboard',
+    ]);
+    // A hidden panel lists all its items, as a collapsed one does.
+    const l = layoutTab(home, 'compact', 10);
+    const properties = l.panels.find((p) => p.panel.id === 'properties')!;
+    expect(properties.shown).toEqual([]);
+    expect(properties.overflow).toEqual(properties.panel.items);
+    expect(layoutTab(home, 'compact', 11).exhausted).toBe(false);
+    expect(layoutTab(home, 'compact', 12).exhausted).toBe(true);
+    // Steps past the last change nothing more.
+    expect(layoutTab(home, 'compact', 15)).toEqual(layoutTab(home, 'compact', 12));
+  });
+
+  it('never hides a panel that does not compress, such as a contextual tab’s Close', () => {
+    for (const tab of [...RIBBON_TABS, ...CONTEXTUAL_TABS]) {
+      const l = layoutTab(tab, 'compact', 100);
+      for (const p of l.panels)
+        expect(p.state === 'hidden', `${tab.id} ${p.panel.id}`).toBe(
+          p.panel.compress !== undefined,
+        );
+    }
   });
 
   it('keeps what UI_SPEC §3 keeps when a panel compresses, the rest in its overflow list', () => {
@@ -413,7 +449,7 @@ describe('layoutTab', () => {
 
   it('never compresses or hides an item of a protected panel', () => {
     for (const bp of BREAKPOINTS)
-      for (let steps = 0; steps < 10; steps++)
+      for (let steps = 0; steps < 14; steps++)
         for (const p of layoutTab(home, bp, steps).panels.filter((x) => x.protected)) {
           expect(p.state).toBe('expanded');
           expect(p.shown.map((s) => s.item)).toEqual(p.panel.items);

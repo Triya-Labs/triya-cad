@@ -17,7 +17,7 @@ import type { ChangeSet, MTextGeometry } from '@triya/engine';
 import { DXF, enterCommand, expectDrawn, expectShown, openWithPicker } from '../app/page';
 import { startApp } from '../app/server';
 import { layoutTab, type Breakpoint } from '../../../apps/web/src/ribbon/layout';
-import { RIBBON_TABS } from '../../../apps/web/src/ribbon/ribbon.config';
+import { CONTEXTUAL_TABS, RIBBON_TABS } from '../../../apps/web/src/ribbon/ribbon.config';
 
 let app: { url: string; close(): Promise<void> };
 test.beforeAll(async () => {
@@ -72,12 +72,19 @@ async function expectLayoutOfSnapshot(page: Page, tabId: string) {
     };
   });
   const tab = RIBBON_TABS.find((t) => t.id === tabId)!;
-  const want = layoutTab(tab, got.bp as Breakpoint, got.steps).panels.map((p) => ({
-    panel: p.panel.id,
-    state: p.state,
-    items: p.shown.map((s) => `${s.item.id}:${s.size}:${(s.item.menu?.[0] ?? s.item).icon}`),
-  }));
+  const layout = layoutTab(tab, got.bp as Breakpoint, got.steps);
+  const want = layout.panels
+    .filter((p) => p.state !== 'hidden')
+    .map((p) => ({
+      panel: p.panel.id,
+      state: p.state,
+      items: p.shown.map((s) => `${s.item.id}:${s.size}:${(s.item.menu?.[0] ?? s.item).icon}`),
+    }));
   expect(got.panels).toEqual(want);
+  // The panels hidden whole are under the More Panels button (M10-25).
+  await expect(ribbon(page).getByRole('button', { name: 'More Panels' })).toHaveCount(
+    layout.panels.some((p) => p.state === 'hidden') ? 1 : 0,
+  );
 }
 
 const PROTECTED = ['Draw', 'Modify', 'Annotation'];
@@ -171,11 +178,90 @@ for (const [width, breakpoint] of [
   });
 }
 
-test('at 1280 px the Clipboard panel collapses to a button listing its items', async ({ page }) => {
-  await open(page, 1280);
+/**
+ * The ribbon's text that does not show whole (M10-25): a panel title or a button's label cut off
+ * by its box, or a label running out of its button. A dropdown's value ends in an ellipsis by
+ * design (a long layer name never widens the ribbon) and is left out.
+ */
+async function clippedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const body = document.querySelector('#ribbon-body')!;
+    const out: string[] = [];
+    const textOf = (el: Element) =>
+      [...el.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent ?? '')
+        .join('')
+        .trim();
+    for (const el of body.querySelectorAll<HTMLElement>('*')) {
+      if (el.closest('.ribbon-control-value') || !textOf(el)) continue;
+      const panel = el.closest<HTMLElement>('.ribbon-panel')?.getAttribute('aria-label');
+      const name = `${panel} > ${textOf(el)}`;
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+        out.push(`${name} (cut off)`);
+      // The text's own box inside its button or panel.
+      const box = el.closest('button, .ribbon-panel')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      if (r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1)
+        out.push(`${name} (outside its ${el.closest('button') ? 'button' : 'panel'})`);
+    }
+    return out;
+  });
+}
+
+for (const width of [1280, 1366]) {
+  test(`no group title or button label is cut off on any tab at ${width} px (M10-25)`, async ({
+    page,
+  }) => {
+    await open(page, width, width === 1366 ? 768 : 720);
+    const clipped: Record<string, string[]> = {};
+    for (const t of RIBBON_TABS) {
+      await ribbon(page).getByRole('tab', { name: t.label, exact: true }).click();
+      await expect(ribbon(page).getByRole('tabpanel', { name: t.label })).toBeVisible();
+      clipped[t.label] = await clippedText(page);
+    }
+    // The contextual tabs, shown by the dev hook: some need an image, a PDF underlay or an xref
+    // selected to come up for real (the spec below brings three up that way).
+    for (const t of CONTEXTUAL_TABS) {
+      await page.evaluate((id) => {
+        (
+          window as unknown as { triyaDev: { contextualTab(id?: string): void } }
+        ).triyaDev.contextualTab(id);
+      }, t.id);
+      await expect(ribbon(page).getByRole('tab', { selected: true })).toHaveText(t.label);
+      clipped[`${t.label} (${t.id})`] = await clippedText(page);
+      if (t.id === 'text-editor') await shot(page, `${width}-text-editor`);
+    }
+    expect(Object.entries(clipped).filter(([, texts]) => texts.length > 0)).toEqual([]);
+    // No panel shows half out of sight: the unprotected panels fit, the rest under More Panels.
+    await page.evaluate(() =>
+      (
+        window as unknown as { triyaDev: { contextualTab(id?: string): void } }
+      ).triyaDev.contextualTab(undefined),
+    );
+    for (const t of RIBBON_TABS) {
+      await ribbon(page).getByRole('tab', { name: t.label, exact: true }).click();
+      const over = await page.evaluate(() => {
+        const r = document.querySelector('.ribbon-rest')!;
+        return r.scrollWidth - r.clientWidth;
+      });
+      expect(over, t.label).toBe(0);
+    }
+  });
+}
+
+test('a collapsed panel is one button with its name, listing its items (1750 px)', async ({
+  page,
+}) => {
+  await open(page, 1750);
   const clipboard = panel(page, 'Clipboard');
   await expect(clipboard).toHaveAttribute('data-state', 'collapsed');
-  await clipboard.getByRole('button', { name: 'Clipboard' }).click();
+  // AutoCAD's collapsed panel: the panel's whole name on the button, not a title cut short.
+  const button = clipboard.getByRole('button', { name: 'Clipboard' });
+  await expect(button).toHaveText('Clipboard ▾');
+  await button.click();
   const menu = page.getByRole('menu', { name: 'Clipboard' });
   await expect(menu.locator('.ribbon-menu-label')).toHaveText([
     'Paste',
@@ -189,10 +275,50 @@ test('at 1280 px the Clipboard panel collapses to a button listing its items', a
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Paste as Block' })).toBeFocused();
-  await shot(page, '1280-clipboard-overflow');
+  await shot(page, '1750-clipboard-overflow');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  await expect(clipboard.getByRole('button', { name: 'Clipboard' })).toBeFocused();
+  await expect(button).toBeFocused();
+});
+
+test('at 1280 px the panels that do not fit are whole under More Panels (M10-25)', async ({
+  page,
+}) => {
+  await open(page, 1280);
+  // The Layers panel stays, its dropdown naming the layer; the rest go, none half shown.
+  await expect(ribbon(page).locator('.ribbon-rest .ribbon-panel')).toHaveCount(1);
+  await expect(panel(page, 'Layers')).toHaveAttribute('data-state', 'compressed');
+  await expect(
+    panel(page, 'Layers').getByRole('button', { name: 'Layer: 0', exact: true }),
+  ).toBeVisible();
+  const rest = await page.evaluate(() => {
+    const r = document.querySelector('.ribbon-rest')!;
+    return r.scrollWidth - r.clientWidth;
+  });
+  expect(rest).toBe(0);
+  const more = ribbon(page).getByRole('button', { name: 'More Panels' });
+  await more.click();
+  const menu = page.getByRole('menu', { name: 'More Panels' });
+  // Each panel under its name, with all its items.
+  await expect(menu.getByRole('group')).toHaveText([
+    /^Block/,
+    /^Properties/,
+    /^Groups/,
+    /^Utilities/,
+    /^Clipboard/,
+  ]);
+  await expect(menu.getByRole('menuitem', { name: 'Clipboard: Copy Clip' })).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await shot(page, '1280-more-panels');
+  // A dropdown in it opens its list, as in a compressed panel's.
+  await menu.getByRole('menuitem', { name: 'Properties: Object Color' }).click();
+  await expect(page.getByRole('listbox', { name: 'Object Color' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // An entry runs its command.
+  await more.click();
+  await menu.getByRole('menuitem', { name: 'Utilities: ID Point' }).click();
+  await expect(prompt(page)).toHaveText(/Specify point/);
+  await page.keyboard.press('Escape');
 });
 
 test('a button runs its command; a split button runs the entry picked last', async ({ page }) => {
@@ -446,7 +572,7 @@ test("Home's Layers and Properties dropdowns follow the selection and set it (M7
 test('a compressed Properties panel lists its dropdowns, each opening its list', async ({
   page,
 }) => {
-  await open(page, 1280);
+  await open(page, 1600);
   const properties = panel(page, 'Properties');
   await expect(properties).toHaveAttribute('data-state', 'compressed');
   // The layer dropdown stays, naming the layer, beside Layer Properties.
@@ -462,7 +588,7 @@ test('a compressed Properties panel lists its dropdowns, each opening its list',
     /Transparency\s*ByLayer/,
     'Properties',
   ]);
-  await shot(page, '1280-properties-popover');
+  await shot(page, '1600-properties-popover');
   await menu.getByRole('menuitem', { name: 'Transparency: ByLayer' }).click();
   const list = page.getByRole('listbox', { name: 'Transparency' });
   await list.getByRole('option', { name: '30', exact: true }).click();

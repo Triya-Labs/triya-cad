@@ -240,6 +240,7 @@ import { HELP_TARGET, helpUrl } from './help/reference';
 import { Autosaver, RecoveryOffers } from './recovery';
 import { indexedDbRecovery, webLocks } from './recovery-browser';
 import { Ribbon, type AppWindow } from './Ribbon';
+import { devContextualTab } from './ribbon/dev-contextual';
 import { ribbonPropertiesStore, runningCommands } from './ribbon/ribbon-properties';
 import { RecoveryBanner } from './RecoveryBanner';
 import {
@@ -2699,6 +2700,11 @@ export interface DevHooks {
   entitiesIn(rect: ScreenRect): Promise<DrawnEntity[]>;
   /** The showing drawing's selected objects (M2-03), as its command engine last said. */
   selection(): readonly EntityId[];
+  /**
+   * Shows the contextual ribbon tab with id `id` whatever the context, or with none the one the
+   * context calls for again (M10-25).
+   */
+  contextualTab(id: string | undefined): void;
   /** Raises an uncaught error with `message`, as a bug would (the error report, M7-08). */
   throwUncaught(message: string): void;
   /** Rejects a promise nothing handles with `message` (the error report, M7-08). */
@@ -2728,6 +2734,7 @@ if (import.meta.env.DEV) {
       const doc = showing();
       return (doc && (await controllerOf(doc.id, doc.block)?.entitiesIn(rect))) ?? [];
     },
+    contextualTab: (id) => devContextualTab.set(id),
     throwUncaught: (message) => {
       setTimeout(() => {
         throw new Error(message);
