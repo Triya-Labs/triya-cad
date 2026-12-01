@@ -252,6 +252,26 @@ describe('layout templates', () => {
     ]);
   });
 
+  it('two layouts inserted in one change share a layer the drawing lacked (M10-24)', () => {
+    // LAYOUT Template with * inserts every layout picked in one step: the second must find the
+    // TITLE layer the first brought, not add another layer of that name.
+    const source = DocumentModel.create(templateInit());
+    const { template } = layoutTemplate(
+      source,
+      source.layouts.find((l) => l.name === 'Layout1')!,
+    );
+    const target = targetModel();
+    const b = new ChangeSetBuilder(target);
+    insertLayoutTemplate(b, target, template, 'First');
+    insertLayoutTemplate(b, target, template, 'Second');
+    target.apply(b.build());
+    const titles = [...target.tables.layers.values()].filter((l) => l.name === 'TITLE');
+    expect(titles).toHaveLength(1);
+    expect(sheetOf(target, 'Second').find((e) => e.geom.kind === 'LINE')!.layer).toBe(
+      titles[0]!.handle,
+    );
+  });
+
   it('a page setup of no paper or limits of no rectangle take the units’ own sheet', () => {
     const source = DocumentModel.create(templateInit());
     const [first] = layoutTemplates(source);

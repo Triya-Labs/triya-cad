@@ -83,8 +83,8 @@ function blockToSync(
   return undefined;
 }
 
-/** Drawings with no block ATTSYNC can take. */
-const NO_ATTRIBUTE_BLOCK = 97;
+/** Drawings with no block ATTSYNC can take (97 → 100 with the sample drawings, M10-24). */
+const NO_ATTRIBUTE_BLOCK = 100;
 
 describe('a new block and ATTSYNC on the public corpus (M5-02 part 2)', () => {
   let synced = 0;

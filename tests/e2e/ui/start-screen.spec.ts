@@ -1,7 +1,7 @@
 // M7-07 (UI_SPEC.md §10, PRD FR-Z2): the start screen. Smoke: Start (New drawing, Templates...,
 // Open drawing..., Open PDF...), Learn (links opening the help's Coming from AutoCAD, keyboard
-// card and pages in the help tab, M10-17, and the project's pages), Samples from the public
-// corpus, the privacy statement and the version. A sample opens as a drawing. Open PDF opens the
+// card and pages in the help tab, M10-17, and the project's pages), Samples (six drawings made for
+// Triya, M10-24), the privacy statement and the version. Each sample opens as a drawing. Open PDF opens the
 // PDF in a new drawing, its first page attached at its printed size (the Triya ISO template:
 // millimetres, so 25.4 units a page inch), and offers to calibrate its scale: Calibrate scale runs
 // SCALE Reference on the underlay about the origin up to the two picks, which the drafter gives,
@@ -97,6 +97,7 @@ test.describe('start screen', () => {
           .evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0)),
       )
       .toBe(true);
+    await expect(samples).toContainText('Drawn for Triya CAD, MIT licensed');
     await expect(s.getByText('Drawings never leave this device', { exact: false })).toBeVisible();
     await expect(s.getByText(/v\d+\.\d+\.\d+ beta/)).toBeVisible();
     await shot(page, '1-start-screen');
@@ -117,13 +118,59 @@ test.describe('start screen', () => {
     await help.close();
   });
 
-  test('a sample opens as a drawing', async ({ page }) => {
-    await page.goto(app.url);
-    await start(page).getByRole('button', { name: 'Hatches' }).click();
-    await expectShown(page, 'hatches_2.dxf');
-    await expect(start(page)).toHaveCount(0);
-    await expectDrawn(page, { timeout: 15_000 });
-    await shot(page, '3-sample-opened');
+  // M10-24: the six drawings made for Triya, each opened from its card as a drawing, in the
+  // space its picture shows: the plotted sheet on its layout, the others in model space.
+  for (const [name, file, space] of [
+    ['Flanged shaft', 'flanged-shaft.dxf', 'Model'],
+    ['Pressure vessel', 'pressure-vessel.dxf', 'Model'],
+    ['House plan', 'house-plan.dxf', 'Model'],
+    ['Pipe rack', 'pipe-rack.dxf', 'Model'],
+    ['Single-line diagram', 'single-line.dxf', 'Model'],
+    ['Plotted sheet', 'shaft-sheet.dxf', 'Layout1'],
+  ] as const) {
+    test(`the ${name} sample opens as a drawing`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(app.url);
+      await start(page).getByRole('button', { name, exact: true }).click();
+      await expectShown(page, file);
+      await expect(start(page)).toHaveCount(0);
+      await expect(
+        page
+          .getByRole('tablist', { name: 'Model and layouts' })
+          .getByRole('tab', { name: space, exact: true }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expectDrawn(page, { timeout: 15_000 });
+      await shot(page, `3-sample-${file.replace('.dxf', '')}`);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('a sample picture shows a placeholder until it has loaded', async ({ page }) => {
+    // Every sample picture held back: each card shows its placeholder, then its picture.
+    const held: (() => void)[] = [];
+    // Only the pictures themselves: the dev server also serves each one's URL as a module the
+    // start screen imports.
+    await page.route('**/assets/samples/**', (route) => {
+      if (route.request().resourceType() === 'image') held.push(() => void route.continue());
+      else void route.continue();
+    });
+    // The page's load waits for the pictures held back.
+    await page.goto(app.url, { waitUntil: 'domcontentloaded' });
+    const pictures = start(page)
+      .getByRole('region', { name: 'Samples' })
+      .locator('.sample-picture');
+    await expect(pictures).toHaveCount(6);
+    await expect.poll(() => held.length).toBe(6);
+    for (const p of await pictures.all()) {
+      await expect(p).toHaveAttribute('data-loading', '');
+      await expect(p.locator('img')).toHaveCSS('opacity', '0');
+    }
+    for (const go of held.splice(0)) go();
+    for (const p of await pictures.all()) {
+      await expect(p).not.toHaveAttribute('data-loading');
+      await expect(p.locator('img')).toHaveCSS('opacity', '1');
+    }
   });
 
   test('Open PDF opens it in a new drawing and calibrates its scale with two picks', async ({

@@ -118,9 +118,10 @@ describe('dimension regeneration on touch over the public corpus (M2-10 part 3)'
 
   it('regenerated dimensions on the corpus', () => {
     // Filled in by the cases above (vitest runs a file's tests in order).
-    // Nine dimensions in two files (the AC1032 acadsharp sample and ezdxf's uncommon.dxf);
-    // adding an AC1032 corpus file with linear dimensions raises it.
-    expect(regenerated).toHaveLength(9);
-    expect(new Set(regenerated.map((r) => r.split(' ')[0])).size).toBe(2);
+    // Nine dimensions in two files (the AC1032 acadsharp sample and ezdxf's uncommon.dxf), and
+    // 47 in the five M10-24 sample drawings with dimensions (those whose ezdxf-drawn blocks
+    // match Triya's); adding an AC1032 corpus file with linear dimensions raises it.
+    expect(regenerated).toHaveLength(56);
+    expect(new Set(regenerated.map((r) => r.split(' ')[0])).size).toBe(7);
   });
 });

@@ -2663,9 +2663,16 @@ function exportCompare(as: 'dxf' | 'pdf'): void {
   else engines.command(run.doc, { kind: 'invoke', name: 'EXPORTPDF' });
 }
 
-/** The start screen's Samples (M7-07): a public corpus drawing, opened as a dropped file is. */
-function openSample(sample: Sample): void {
-  void open({ name: sample.file, getFile: () => sampleFile(sample) });
+/**
+ * The start screen's Samples (M7-07): a drawing made for Triya (M10-24), opened as a dropped file
+ * is, on the layout it was saved on when it has one (the plotted sheet), as AutoCAD opens it.
+ */
+async function openSample(sample: Sample): Promise<void> {
+  const id = await open({ name: sample.file, getFile: () => sampleFile(sample) });
+  if (id === undefined || sample.layout === undefined) return;
+  const doc = store.getSnapshot().docs.find((d) => d.id === id);
+  const block = doc && tabBlock(doc, engines.changesOf(id), sample.layout);
+  if (block !== undefined) store.showSpace(id, block);
 }
 
 const fromFile = (f: File): Supplied => {
@@ -3321,7 +3328,7 @@ export function App() {
               onOpen={pick}
               onOpenPdf={(file) => void openPdfToRedline(file)}
               onOpenRecent={(key) => void openRecent(key)}
-              onSample={openSample}
+              onSample={(s) => void openSample(s)}
             />
           )}
         </main>
