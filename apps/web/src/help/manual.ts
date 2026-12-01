@@ -74,7 +74,7 @@ const GETTING_STARTED: ManualTopic = {
       title: 'Selecting',
       items: [
         'Click an object to select it. Drag left to right for a window (objects inside it), right to left for a crossing (objects it touches). Shift+click removes, [[Ctrl+A]] selects everything.',
-        'Selected objects show grips: drag one to stretch or move that point. The Properties palette ([[Ctrl+1]]) edits them.',
+        'Selected objects show grips: drag one to stretch or move that point. The Properties palette ([[Ctrl+1]]) edits them. [[Delete]] erases them, as {ERASE} does; so does [[Backspace]] (a Mac keyboard’s delete key) while the command line is empty.',
         'At a Select objects prompt the AutoCAD options work: `W`, `C`, `F` (fence), `WP`, `CP`, `L` (last), `P` (previous), `ALL` and `R` to remove.',
       ],
     },

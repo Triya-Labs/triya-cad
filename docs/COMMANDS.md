@@ -37,7 +37,7 @@ The Aliases column is the engine's alias table (`ALIASES` in `packages/engine/sr
 
 | Command | Aliases | Tier | Options / notes | Status |
 |---|---|---|---|---|
-| ERASE | E, DEL | 1 | | x (#227: unhooks hatches, DIMASSOCs, groups, XCLIPs, leaders and viewport clips; a viewport's layer overrides go with it, M6-02 part 18; the dimensional constraints selected at `Command:` go too, M9-03 part 10) |
+| ERASE | E, DEL | 1 | | x (#227: unhooks hatches, DIMASSOCs, groups, XCLIPs, leaders and viewport clips; a viewport's layer overrides go with it, M6-02 part 18; the dimensional constraints selected at `Command:` go too, M9-03 part 10; the Delete key, and Backspace on an empty command line, erase the selection at `Command:`, M10-18) |
 | OOPS | — | 1 | | x (#223) |
 | MOVE | M | 1 | Displacement, Base | x (#227, #229: base/second point, Displacement, ↵ as displacement; dragged with the cursor) |
 | COPY | CO, CP | 1 | Displacement, mOde (Single/Multiple), Array | x (#227, #229: all options incl. Array Fit and Undo; dragged with the cursor, an Array is not; a clipped reference's copy keeps its XCLIP, M5-16) |

@@ -3477,6 +3477,12 @@ export function App() {
         onRan={(item) =>
           preferences.update({ paletteRecent: rememberRun(preferences.get().paletteRecent, item) })
         }
+        selected={() =>
+          active === undefined
+            ? 0
+            : (selections.get(active.id)?.length ?? 0) +
+              (constraintSelections.get(active.id)?.length ?? 0)
+        }
       />
       <StatusBar
         doc={active}

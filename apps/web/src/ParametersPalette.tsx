@@ -146,8 +146,12 @@ function ParameterGroup({
               const box = e.currentTarget.getBoundingClientRect();
               onMenu(r, { x: box.left + 24, y: box.bottom });
             }
-            // Delete on a row (not while typing in its cells) deletes it.
-            if (e.key === 'Delete' && e.target === e.currentTarget) onDelete(r);
+            // Delete on a row (not while typing in its cells) deletes it, and not also the
+            // objects selected in the drawing (M10-18).
+            if (e.key === 'Delete' && e.target === e.currentTarget) {
+              e.preventDefault();
+              onDelete(r);
+            }
           }}
           tabIndex={-1}
         >
