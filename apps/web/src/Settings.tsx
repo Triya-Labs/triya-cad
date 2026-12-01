@@ -5,12 +5,15 @@
 // support files. Display: the chrome's theme, the canvas colours, the coordinate display, layout
 // elements and fade control. Open and Save: how Triya saves (DXF only, DEC-047) and keeps recovery
 // copies. Plot and Publish: plot style tables and plot transparency. System: "Clear all local
-// data" (PRD FR-F11). User Preferences: command aliases, shortcut keys and fields. Drafting:
+// data" (PRD FR-F11). User Preferences: the right-click menus, command aliases, shortcut keys
+// and fields. Drafting:
 // AutoSnap, AutoTrack and the drafting aids. Selection: pickbox, grips and selection modes.
 // Settings apply as they change and are kept between sessions, so the dialog has Close where
 // AutoCAD's has OK, Cancel and Apply. One modal <dialog>: focus stays inside and Esc closes it.
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { GripColorsDialog } from './GripColorsDialog';
+import { SHORTCUTMENU_INITIAL } from './canvas-menus';
+import { RightClickDialog } from './RightClickDialog';
 import { useModalDialog } from './modal-dialog';
 import { TooltipAppearanceDialog } from './DraftingSettingsDialog';
 import { OPTIONS_TABS, nextTab, optionsDialog, type OptionsTab } from './options-dialog';
@@ -830,19 +833,52 @@ function ErrorReportSettings({ preferences }: { preferences: PreferencesStore })
   );
 }
 
-/** OPTIONS > User Preferences > Fields (M7-04): FIELDDISPLAY (M4-10 part 3). */
+/**
+ * OPTIONS > User Preferences: Windows Standard Behavior's shortcut menus in the drawing area and
+ * Right-click Customization (SHORTCUTMENU, M10-20); Fields (M7-04), FIELDDISPLAY (M4-10 part 3).
+ */
 function UserPreferenceSettings() {
   const d = useSyncExternalStore(drafting.subscribe, drafting.get);
+  const [rightClick, setRightClick] = useState(false);
   return (
-    <fieldset>
-      <legend>Fields</legend>
-      <Check
-        checked={d.fieldDisplay}
-        onChange={(fieldDisplay) => drafting.configure({ fieldDisplay })}
-      >
-        Display background of fields (FIELDDISPLAY)
-      </Check>
-    </fieldset>
+    <section>
+      <fieldset>
+        <legend>Windows Standard Behavior</legend>
+        {/* AutoCAD: cleared, every right-click is Enter (SHORTCUTMENU 0); checked again, its
+            initial menus come back. */}
+        <Check
+          checked={d.shortcutMenu !== 0}
+          onChange={(on) => drafting.configure({ shortcutMenu: on ? SHORTCUTMENU_INITIAL : 0 })}
+        >
+          Shortcut menus in drawing area (SHORTCUTMENU)
+        </Check>
+        <div className="setting-row">
+          <span>Right-click behavior</span>
+          <button type="button" onClick={() => setRightClick(true)}>
+            Right-click Customization...
+          </button>
+        </div>
+      </fieldset>
+      {rightClick && (
+        <RightClickDialog
+          initial={d.shortcutMenu}
+          onOk={(shortcutMenu) => {
+            drafting.configure({ shortcutMenu });
+            setRightClick(false);
+          }}
+          onCancel={() => setRightClick(false)}
+        />
+      )}
+      <fieldset>
+        <legend>Fields</legend>
+        <Check
+          checked={d.fieldDisplay}
+          onChange={(fieldDisplay) => drafting.configure({ fieldDisplay })}
+        >
+          Display background of fields (FIELDDISPLAY)
+        </Check>
+      </fieldset>
+    </section>
   );
 }
 

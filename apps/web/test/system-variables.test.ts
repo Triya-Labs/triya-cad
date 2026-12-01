@@ -114,6 +114,14 @@ describe('system variables the app keeps', () => {
     expect(systemVariableReply(d, 'ROLLOVERTIPS')).toEqual({ ok: true, value: 0 });
   });
 
+  it('keep SHORTCUTMENU, 11 at first (M10-20)', () => {
+    const d = new Drafting();
+    expect(systemVariableReply(d, 'SHORTCUTMENU')).toEqual({ ok: true, value: 11 });
+    systemVariableReply(d, 'SHORTCUTMENU', 0);
+    expect(d.get().shortcutMenu).toBe(0);
+    expect(systemVariableReply(d, 'SHORTCUTMENU')).toEqual({ ok: true, value: 0 });
+  });
+
   it('keep FIELDDISPLAY, on at first (M4-10 part 3)', () => {
     const d = new Drafting();
     expect(systemVariableReply(d, 'FIELDDISPLAY')).toEqual({ ok: true, value: 1 });

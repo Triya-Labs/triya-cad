@@ -167,6 +167,10 @@ export const APP_VARIABLES: readonly SystemVariable[] = [
   { name: 'ANNOAUTOSCALE', store: 'app', kind: 'integer', choices: [-4, -3, -2, -1, 1, 2, 3, 4] },
   // ROLLOVERTIPS (M2-35 part 21; AutoCAD 2024 Help): rollover tooltips on (1, initially) or off.
   { name: 'ROLLOVERTIPS', store: 'app', kind: 'integer', min: 0, max: 1 },
+  // SHORTCUTMENU (M10-20; AutoCAD 2024 Help, "Saved in: Registry", initially 11): the right-click
+  // menus on the drawing, a bitcode, 1 Default, 2 Edit, 4 Command always, 8 Command where the
+  // prompt has options, 16 time-sensitive right-click; a menu turned off is Enter.
+  { name: 'SHORTCUTMENU', store: 'app', kind: 'integer', min: 0, max: 31 },
   // M2-59 (AutoCAD 2024 Help, each variable's page): AUTOSNAP's bits are 1 the marker, 2 the
   // SnapTip, 4 the magnet, 8 polar tracking (POLAR), 16 object snap tracking (OTRACK) and 32
   // their tooltips; AUTOSNAPSIZE the marker's size in pixels; DYNMODE −3 to 3, a negative value

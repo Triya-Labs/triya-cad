@@ -200,8 +200,11 @@ export type BusEvent =
        */
       readonly ucs: PlanUcs;
     }
-  /** No command runs: the `Command:` prompt. */
-  | { readonly type: 'idle' }
+  /**
+   * No command runs: the `Command:` prompt. `repeat` names what Enter there repeats ("LINE",
+   * "-LAYER"), for the Default and Edit menus' "Repeat LINE" (M10-20).
+   */
+  | { readonly type: 'idle'; readonly repeat?: string }
   /**
    * The running command waits on the app (M2-41): a dialog it opened, such as PLOT's, or the
    * preview. No prompt shows until it asks for one again or ends, as AutoCAD's command line
@@ -1540,7 +1543,13 @@ export class PromptBus {
         angles: this.#angles(turn),
         ucs: this.#ucs(),
       });
-    } else this.#emit({ type: 'idle' });
+    } else {
+      const last = this.#last;
+      this.#emit({
+        type: 'idle',
+        ...(last && { repeat: `${last.dash ? '-' : ''}${last.def.name}` }),
+      });
+    }
   }
 
   #reject(message: string): void {

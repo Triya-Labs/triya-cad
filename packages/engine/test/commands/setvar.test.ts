@@ -522,6 +522,21 @@ describe('SETVAR', () => {
     expect(systemVariable(model, 'rollovertips')).toMatchObject({ store: 'app', kind: 'integer' });
   });
 
+  it('asks the app for SHORTCUTMENU, the right-click menus AutoCAD keeps per user (M10-20)', async () => {
+    // AutoCAD 2024 Help, SHORTCUTMENU: a bitcode, 1 the Default menu, 2 the Edit menu, 4 the
+    // Command menu, 8 the Command menu where options are, 16 time-sensitive right-click; 0 to 31,
+    // initially 11, saved in the registry.
+    const app = appHost({ SHORTCUTMENU: 11 });
+    const s = setup(sampleInit(), app.view);
+    await s.bus.script(['SHORTCUTMENU']);
+    expect(s.bus.promptText).toBe('Enter new value for SHORTCUTMENU <11>:');
+    await s.bus.script(['32']);
+    expect(s.log.at(-1)).toBe('Value must be between 0 and 31.');
+    await s.bus.script(['0']);
+    expect(app.values['SHORTCUTMENU']).toBe(0);
+    expect(s.bus.undo.state.undoable).toBe(0);
+  });
+
   it('asks the app for UOSNAP, the Snap to Underlays toggle, which is PDFOSNAP here (M5-04 part 20)', async () => {
     // AutoCAD 2024 Help, UOSNAP: object snapping to the geometry of DWF, PDF and DGN underlays,
     // 0 off for all, 1 on for all, 2 when the underlay kinds differ, initially 1. Triya attaches

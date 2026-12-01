@@ -18,6 +18,8 @@ export interface CommandLineState {
    * opens its help topic (M10-04).
    */
   readonly command?: string | undefined;
+  /** What Enter at `Command:` repeats ("LINE"), as of the last `Command:` (M10-20). */
+  readonly repeat?: string | undefined;
   /** The prompt the command engine waits at, or undefined at `Command:`. */
   readonly prompt: Prompt | undefined;
   /**
@@ -67,7 +69,13 @@ export function follow(state: CommandLineState, o: CommandOutput): CommandLineSt
         units: { units: o.units, angles: o.angles, ucs: o.ucs },
       };
     case 'idle':
-      return { ...state, command: undefined, prompt: undefined, promptText: 'Command:' };
+      return {
+        ...state,
+        command: undefined,
+        prompt: undefined,
+        promptText: 'Command:',
+        repeat: o.repeat,
+      };
     case 'start':
       return o.transparent ? state : { ...state, command: o.command };
     // A command waits on a dialog of the app's (M2-41): the prompt line is empty, as AutoCAD's.

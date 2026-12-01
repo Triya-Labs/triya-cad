@@ -88,6 +88,8 @@ const VALUES: Readonly<
   GRIPHOT: gripColor('selected'),
   GRIPCONTOUR: gripColor('contour'),
   ROLLOVERTIPS: { get: (s) => bit(s.rolloverTips), set: (v) => ({ rolloverTips: v === 1 }) },
+  // M10-20: the right-click menus (`canvas-menus.ts`).
+  SHORTCUTMENU: { get: (s) => s.shortcutMenu, set: (shortcutMenu) => ({ shortcutMenu }) },
   POLARMODE: { get: (s) => s.polarMode, set: (polarMode) => ({ polarMode }) },
   // M3-06 part 3: PolarSnap's switch and distance (the engine has checked 0–1 and 0 or more).
   SNAPTYPE: { get: (s) => s.snapType, set: (v) => ({ snapType: v === 1 ? 1 : 0 }) },

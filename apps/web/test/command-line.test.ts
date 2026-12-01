@@ -77,6 +77,16 @@ describe('the command line state', () => {
     expect(follow(s, { type: 'idle' }).command).toBeUndefined();
   });
 
+  it("knows what Enter at `Command:` repeats, for the menus' Repeat (M10-20)", () => {
+    expect(IDLE.repeat).toBeUndefined();
+    const s = follow(IDLE, { type: 'idle', repeat: 'LINE' });
+    expect(s.repeat).toBe('LINE');
+    // Kept through the next command, until the engine names another.
+    const next = follow(s, { type: 'start', command: 'CIRCLE', transparent: false });
+    expect(next.repeat).toBe('LINE');
+    expect(follow(next, { type: 'idle', repeat: 'CIRCLE' }).repeat).toBe('CIRCLE');
+  });
+
   it('keeps typed input for recall, without blanks or repeats', () => {
     const s = ['L', 'L', '  ', '0,0'].reduce(typed, IDLE);
     expect(s.recent).toEqual(['L', '0,0']);
