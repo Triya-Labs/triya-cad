@@ -37,6 +37,10 @@ const fileNames = (page: Page) =>
     return out;
   });
 
+/** Where the pixel checks park the cursor: empty drawing area, under the text and left of the
+ * navigation bar. */
+const PARK = [300, 620] as const;
+
 const prompt = (page: Page) => page.getByTestId('command-prompt');
 
 async function type(page: Page, text: string, next: string | RegExp): Promise<void> {
@@ -91,8 +95,10 @@ test('fields are shaded grey on screen until FIELDDISPLAY is 0', async ({ page }
   await type(page, 'H', /Specify height/);
   await type(page, '6', 'Specify start point or [Height/Justify]:');
   await type(page, '1000020,1000050', 'Command:');
-  // Away from the navigation bar, whose menu opens on hover.
-  await page.mouse.move(300, 450);
+  // Away from the navigation bar, whose menu opens on hover, and below the field's text: at
+  // `Command:` SELECTIONPREVIEW outlines the object under the cursor once it has rested there,
+  // so a cursor on the text put that outline in some screenshots and not others.
+  await page.mouse.move(...PARK);
   await expectDrawn(page, { timeout: 15_000 });
   const canvas = activeCanvas(page);
   const shaded = await canvas.screenshot();
@@ -100,13 +106,13 @@ test('fields are shaded grey on screen until FIELDDISPLAY is 0', async ({ page }
 
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <1>:');
   await type(page, '0', 'Command:');
-  await page.mouse.move(300, 450);
+  await page.mouse.move(...PARK);
   await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(false);
   await expectDrawn(page, { timeout: 15_000 });
   await page.screenshot({ path: test.info().outputPath('2-fielddisplay-0.png') });
 
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <0>:');
   await type(page, '1', 'Command:');
-  await page.mouse.move(300, 450);
+  await page.mouse.move(...PARK);
   await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(true);
 });
