@@ -42,6 +42,11 @@ const listed = (page: Page) =>
 const count = (page: Page) => palette(page).locator('.layer-filter-count');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Layer Filter Properties' });
 const filterMenu = (page: Page) => page.getByRole('menu', { name: 'Layer filter' });
+/** The tree opens collapsed (M10-26): expanded, as a user working with filters would. */
+async function expandTree(page: Page) {
+  await palette(page).getByRole('button', { name: 'Expand Layer Filter tree' }).click();
+  await expect(tree(page)).toBeVisible();
+}
 
 test('lists layers by filter: used, property, group, inverted (M5-07 part 5)', async ({ page }) => {
   const shot = (name: string) => page.screenshot({ path: test.info().outputPath(name) });
@@ -53,6 +58,7 @@ test('lists layers by filter: used, property, group, inverted (M5-07 part 5)', a
     .getByRole('button', { name: 'Layers' })
     .click();
   await expect(palette(page)).toBeVisible();
+  await expandTree(page);
 
   // All, and All Used Layers: the hatch's layer is in use, Defpoints is not.
   await expect(tree(page).getByRole('treeitem')).toHaveText(['▾All', 'All Used Layers']);
@@ -164,6 +170,7 @@ test('the filter menu sets a filter’s layers, isolates them and converts (M5-0
     .getByRole('button', { name: 'Layers' })
     .click();
   await expect(palette(page)).toBeVisible();
+  await expandTree(page);
 
   // A group filter holding HATCH.
   await palette(page).getByRole('button', { name: 'New Group Filter' }).click();
@@ -256,6 +263,7 @@ test('the Xref node lists each xref’s layers and takes the menu’s Visibility
     .getByRole('button', { name: 'Layers' })
     .click();
   await expect(palette(page)).toBeVisible();
+  await expandTree(page);
 
   // Before the files are found: the two xrefs, and the layer the host keeps of the title block.
   await expect(tree(page).getByRole('treeitem')).toHaveText([
@@ -323,6 +331,7 @@ test('Unreconciled New Layers lists new xref layers until Reconcile Layer (M5-19
     .getByRole('button', { name: 'Layers' })
     .click();
   await expect(palette(page)).toBeVisible();
+  await expandTree(page);
   await expect(node(page, 'Unreconciled New Layers')).toHaveCount(0);
 
   // The title block's file found: its layers the host had no record of are new.
@@ -390,6 +399,7 @@ test('Select Layers adds or replaces a group’s layers with those of objects se
     .getByRole('button', { name: 'Layers' })
     .click();
   await expect(palette(page)).toBeVisible();
+  await expandTree(page);
 
   // A group filter holding Defpoints, which no object is on.
   await palette(page).getByRole('button', { name: 'New Group Filter' }).click();

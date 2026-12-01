@@ -124,6 +124,8 @@ import {
   type LayerColumnSettings,
 } from './layer-columns';
 import { drafting } from './drafting';
+import { Icon } from './ribbon/Icon';
+import type { IconName } from './ribbon/icons';
 import { unreconciledView } from './layer-notice';
 import { LayerFilterDialog } from './LayerFilterDialog';
 import {
@@ -164,13 +166,37 @@ interface ToggleColumn {
   readonly key: Toggle;
   readonly title: string;
   readonly label: (r: LayerRow) => string;
+  /** M10-26: the toggle is drawn as AutoCAD draws it, an icon for each state, as the ribbon's
+   * layer list draws On, Freeze and Lock (RibbonControls.tsx). */
+  readonly icon: (on: boolean) => IconName;
 }
 
 const TOGGLES: Record<Toggle, ToggleColumn> = {
-  on: { key: 'on', title: 'On', label: (r) => (r.on ? 'On' : 'Off') },
-  frozen: { key: 'frozen', title: 'Freeze', label: (r) => (r.frozen ? 'Frozen' : 'Thawed') },
-  locked: { key: 'locked', title: 'Lock', label: (r) => (r.locked ? 'Locked' : 'Unlocked') },
-  plot: { key: 'plot', title: 'Plot', label: (r) => (r.plot ? 'Plot' : 'No plot') },
+  on: {
+    key: 'on',
+    title: 'On',
+    label: (r) => (r.on ? 'On' : 'Off'),
+    icon: (on) => (on ? 'eye' : 'eye_off'),
+  },
+  frozen: {
+    key: 'frozen',
+    title: 'Freeze',
+    label: (r) => (r.frozen ? 'Frozen' : 'Thawed'),
+    icon: (frozen) => (frozen ? 'weather_snowflake' : 'weather_sunny'),
+  },
+  locked: {
+    key: 'locked',
+    title: 'Lock',
+    label: (r) => (r.locked ? 'Locked' : 'Unlocked'),
+    icon: (locked) => (locked ? 'lock_closed' : 'lock_open'),
+  },
+  // No plot is the printer struck through (styles.css), as AutoCAD's.
+  plot: {
+    key: 'plot',
+    title: 'Plot',
+    label: (r) => (r.plot ? 'Plot' : 'No plot'),
+    icon: () => 'print',
+  },
 };
 
 /** A property cell whose dialog is open, and the row clicked (a VP cell: the viewport's). */
@@ -306,7 +332,7 @@ function cellOf(
         title={t.label(r)}
         onClick={() => act.current.toggle(r, t.key)}
       >
-        {t.label(r)}
+        <Icon name={t.icon(r[t.key])} size={16} />
       </button>
     </td>
   );
@@ -396,7 +422,7 @@ function cellOf(
               title={label}
               onClick={() => act.current.vpFreeze(r)}
             >
-              {r.vp.frozen ? 'Frozen' : 'Thawed'}
+              <Icon name={TOGGLES.frozen.icon(r.vp.frozen)} size={16} />
             </button>
           </td>
         );
@@ -597,12 +623,18 @@ export function LayersPalette({
   // the engine is asked for while a node or the dialog may need them.
   const [choice, setChoice] = useState<FilterChoice>('all');
   const [invert, setInvert] = useState(false);
+  // M10-26: the tree is collapsed until the user expands it (kept with the columns); a node the
+  // palette chooses itself (a filter just made, named in place in the tree, or Unreconciled New
+  // Layers from the alert) shows the tree until the user collapses it again.
+  const [treeOpened, setTreeOpened] = useState(false);
+  const treeShown = columns.treeExpanded === true || treeOpened;
   // View Unreconciled New Layers (M5-19 part 4): the alert opens the manager on that node.
   useEffect(() => {
     const look = () => {
       if (!unreconciledView.take(doc.id)) return;
       setChoice(UNRECONCILED_NODE);
       setInvert(false);
+      setTreeOpened(true);
     };
     look();
     return unreconciledView.subscribe(look);
@@ -904,7 +936,10 @@ export function LayersPalette({
     setMessage(undefined);
     store.edited(doc.id);
     const added = result.change.objects?.added?.find(isLayerFilter);
-    if (added) setChoice(added.handle);
+    if (added) {
+      setChoice(added.handle);
+      setTreeOpened(true);
+    }
     return result;
   };
 
@@ -1283,17 +1318,14 @@ export function LayersPalette({
         </p>
       )}
       <div className="layer-body">
-        {columns.treeCollapsed ? (
+        {!treeShown ? (
           <button
             type="button"
             className="layer-filters-expand"
             aria-label="Expand Layer Filter tree"
             title="Expand Layer Filter tree"
             aria-expanded="false"
-            onClick={() => {
-              const { treeCollapsed: _, ...rest } = columns;
-              onColumns(rest);
-            }}
+            onClick={() => onColumns({ ...columns, treeExpanded: true })}
           >
             »
           </button>
@@ -1318,7 +1350,11 @@ export function LayersPalette({
             }}
             onAction={onFilterAction}
             onDropLayers={(f, layers) => void dropLayers(f, layers)}
-            onCollapse={() => onColumns({ ...columns, treeCollapsed: true })}
+            onCollapse={() => {
+              setTreeOpened(false);
+              const { treeExpanded: _, ...rest } = columns;
+              onColumns(rest);
+            }}
           />
         )}
         <div className="layer-table-wrap">

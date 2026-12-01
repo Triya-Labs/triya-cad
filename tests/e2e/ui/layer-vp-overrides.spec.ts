@@ -151,7 +151,9 @@ test('VP Freeze and VP Color act in the layout viewport made current only (M6-02
   await vpColor.scrollIntoViewIfNeeded();
   await shot('vp-overrides.png');
 
-  // The filter menu's Viewport > Thaw thaws All's layers in this viewport.
+  // The filter menu's Viewport > Thaw thaws All's layers in this viewport. The filter tree opens
+  // collapsed (M10-26).
+  await palette.getByRole('button', { name: 'Expand Layer Filter tree' }).click();
   await palette
     .getByRole('tree', { name: 'Layer filters' })
     .getByRole('treeitem', { name: 'All', exact: true })

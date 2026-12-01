@@ -111,12 +111,17 @@ describe('the manager’s columns (M5-05 part 3)', () => {
     expect(s.sort).toEqual({ key: 'color', descending: false });
   });
 
-  it('keeps the filter tree collapsed (M5-07 part 5)', () => {
-    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, treeCollapsed: true })).toEqual({
+  it('keeps the filter tree expanded once the user expands it, collapsed by default (M10-26)', () => {
+    expect(DEFAULT_LAYER_COLUMNS).not.toHaveProperty('treeExpanded');
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, treeExpanded: true })).toEqual({
       ...DEFAULT_LAYER_COLUMNS,
-      treeCollapsed: true,
+      treeExpanded: true,
     });
-    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, treeCollapsed: 'yes' })).toEqual(
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, treeExpanded: 'yes' })).toEqual(
+      DEFAULT_LAYER_COLUMNS,
+    );
+    // M5-07 part 5 stored the collapsed tree instead; collapsed is now the default.
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, treeCollapsed: true })).toEqual(
       DEFAULT_LAYER_COLUMNS,
     );
   });
@@ -279,7 +284,7 @@ describe('the rows’ column tracks and the columns that cut their contents (M5-
       'plotStyle',
       'description',
     ]);
-    const narrowed = { ...DEFAULT_LAYER_COLUMNS, widths: { on: 40, lineweight: 110, name: 600 } };
+    const narrowed = { ...DEFAULT_LAYER_COLUMNS, widths: { on: 24, lineweight: 110, name: 600 } };
     expect(cutLayerColumns(narrowed, visible)).toEqual([
       'name',
       'on',

@@ -35,7 +35,7 @@ const GETTING_STARTED: ManualTopic = {
       items: [
         'The title bar has New, Open, Save, Save As..., Plot..., Undo and Redo, Report issue and Settings. Under the ribbon, a tab for each drawing open.',
         'The ribbon groups the commands in tabs as AutoCAD does: Home, Insert, Annotate, Parametric, View, Output, Layout and Tools. A narrow window folds panels into menus; the Home tab’s Draw, Modify and Annotation panels always stay whole.',
-        'The drawing area shows the model or a layout; the tabs under it switch between Model and the layouts. Palettes (Properties, Layers, References, Library and more) open as tabs of one stack beside the drawing, from the palette rail or their keys.',
+        'The drawing area shows the model or a layout; the tabs under it switch between Model and the layouts. Palettes (Properties, Layers, References, Library and more) open as tabs of one stack beside the drawing, from the palette rail or their keys; on a short window the rail’s last palettes are under its » button.',
         'The command line is under the drawing and the status bar at the foot of the window, with the coordinates and the drafting aids. [[Ctrl+0]] is Clean Screen: the drawing alone.',
       ],
     },
@@ -183,7 +183,7 @@ const WORKFLOWS: ManualTopic = {
       id: 'layers',
       title: 'Layers and properties',
       items: [
-        '{LAYER} (`LA`) opens the Layers palette: New Layer, Delete Layer and Set Current, and each layer’s On, Freeze, Lock, Plot, Color, Linetype, Lineweight and Transparency, edited in the row. Search and the filters tree narrow a long list.',
+        '{LAYER} (`LA`) opens the Layers palette: New Layer, Delete Layer and Set Current, and each layer’s On, Freeze, Lock, Plot, Color, Linetype, Lineweight and Transparency, edited in the row (On, Freeze, Lock and Plot are icons: a click turns them). Search and the filters tree (» beside the list opens it) narrow a long list.',
         '{LAYISO}, {LAYOFF}, {LAYFRZ}, {LAYLCK} and their opposites act on the layers of objects you pick; {LAYMCUR} makes an object’s layer current; {LAYMRG} and {LAYDEL} merge and delete layers; {LAYWALK} steps through them.',
         '{LAYERSTATE} saves the layers’ settings as layer states, restores them, and imports and exports .las files.',
         '{LINETYPE} loads linetypes and sets {LTSCALE}; {LWEIGHT} sets the lineweights and whether they show (LWT on the status bar).',

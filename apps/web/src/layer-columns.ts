@@ -48,13 +48,16 @@ export const MAX_COLUMN_WIDTH = 1200;
 
 /** AutoCAD's columns in its default order. */
 export const LAYER_COLUMNS: readonly LayerColumn[] = [
-  { key: 'status', title: 'Status', width: 56, fits: true },
-  { key: 'name', title: 'Name', width: 180 },
-  { key: 'on', title: 'On', width: 88, fits: true },
-  { key: 'frozen', title: 'Freeze', width: 88, fits: true },
-  { key: 'locked', title: 'Lock', width: 88, fits: true },
-  { key: 'vpFreeze', title: 'VP Freeze', layoutOnly: true, width: 88, fits: true },
-  { key: 'plot', title: 'Plot', width: 88, fits: true },
+  // M10-26: the toggles are icons, as AutoCAD draws them, so their columns are as wide as their
+  // titles, and Name is narrower: Name, On, Freeze, Lock and Color then show in the palette at its
+  // default 420 px with the filter tree collapsed (1366 × 768 and 1280 × 720 windows).
+  { key: 'status', title: 'Status', width: 52, fits: true },
+  { key: 'name', title: 'Name', width: 120 },
+  { key: 'on', title: 'On', width: 34, fits: true },
+  { key: 'frozen', title: 'Freeze', width: 54, fits: true },
+  { key: 'locked', title: 'Lock', width: 42, fits: true },
+  { key: 'vpFreeze', title: 'VP Freeze', layoutOnly: true, width: 70, fits: true },
+  { key: 'plot', title: 'Plot', width: 40, fits: true },
   { key: 'color', title: 'Color', width: 110 },
   { key: 'linetype', title: 'Linetype', width: 130 },
   { key: 'lineweight', title: 'Lineweight', width: 110, fits: true },
@@ -90,8 +93,11 @@ export interface LayerColumnSettings {
   readonly widths: Readonly<Partial<Record<LayerColumnKey, number>>>;
   /** Freeze Column: this column and the ones before it do not scroll sideways. */
   readonly frozen?: LayerColumnKey;
-  /** The filter tree beside the list collapsed (M5-07 part 5), kept with the columns. */
-  readonly treeCollapsed?: true;
+  /**
+   * The filter tree beside the list shown (M5-07 part 5), kept with the columns. M10-26: it is
+   * collapsed until the user expands it, so that the list has the palette's width.
+   */
+  readonly treeExpanded?: true;
 }
 
 export const DEFAULT_LAYER_COLUMNS: LayerColumnSettings = {
@@ -146,7 +152,7 @@ export function normalizeLayerColumns(raw: unknown): LayerColumnSettings {
     sort,
     widths,
     ...(frozen && { frozen }),
-    ...(r['treeCollapsed'] === true && { treeCollapsed: true as const }),
+    ...(r['treeExpanded'] === true && { treeExpanded: true as const }),
   };
 }
 

@@ -35,6 +35,7 @@ import {
   type DockSide,
   type PaletteName,
 } from './palette-stack';
+import { PaletteRail } from './PaletteRail';
 
 /** Pixels a tab or the stack moves before it drags (a click below that), as the drawing tabs. */
 const DRAG_START = 5;
@@ -427,7 +428,13 @@ export function PaletteDock({
     }
     const p = shown;
     stack.slideAway();
-    if (p) rail.current?.querySelector<HTMLElement>(`[data-palette="${p}"]`)?.focus();
+    // Its rail button, or More Palettes when the button is under it (M10-26).
+    if (p)
+      rail.current
+        ?.querySelector<HTMLElement>(
+          `[data-palette="${p}"]:not([data-overflow]), .palette-rail-more:not([data-overflow])`,
+        )
+        ?.focus();
   };
 
   // Auto-hide: the pointer resting on the stack or the keyboard in it opens it; it closes once
@@ -624,19 +631,12 @@ export function PaletteDock({
         </section>
       )}
       {railShown && (
-        <nav ref={rail} className="palette-rail" aria-label="Palettes">
-          {PALETTES.map(({ name, title }) => (
-            <button
-              key={name}
-              type="button"
-              data-palette={name}
-              aria-expanded={shown === name}
-              onClick={() => stack.toggle(name)}
-            >
-              {title}
-            </button>
-          ))}
-        </nav>
+        <PaletteRail
+          navRef={rail}
+          shown={shown}
+          side={railSide}
+          onToggle={(p) => stack.toggle(p)}
+        />
       )}
     </div>
   );

@@ -207,7 +207,10 @@ test('manages layers: new, rename, a toggle on the rows selected, describe, curr
   }
   await palette.getByRole('button', { name: 'Plot Layer1' }).click();
   for (const n of ['Notes', 'Layer1'])
-    await expect(palette.getByRole('button', { name: `Plot ${n}` })).toHaveText('No plot');
+    await expect(palette.getByRole('button', { name: `Plot ${n}` })).toHaveAttribute(
+      'title',
+      'No plot',
+    );
   await expect(table.locator('tbody tr[aria-selected="true"]')).toHaveCount(2);
 
   // A double-click on a description edits it in place.

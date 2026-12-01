@@ -2225,12 +2225,12 @@ button {
 }
 
 .palette-rail {
+  position: relative;
   display: flex;
   flex-direction: column;
-  /* A short window scrolls the rail's buttons rather than cutting the last ones off. */
+  /* M10-26: a short window puts the buttons that do not fit under More Palettes (PaletteRail). */
   min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: hidden;
   border-left: 1px solid var(--chrome-border);
   background: var(--chrome-bg-raised);
 }
@@ -2249,9 +2249,24 @@ button {
   background: none;
 }
 
-.palette-rail button[aria-expanded='true'] {
+.palette-rail button[aria-expanded='true'],
+.palette-rail .palette-rail-more[data-active] {
   background: var(--chrome-bg);
   color: var(--accent);
+}
+
+/* A button under More Palettes stays in the page, unseen and out of the flow, to be measured. */
+.palette-rail button[data-overflow] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+.palette-rail-menu {
+  position: fixed;
+  top: auto;
+  right: auto;
 }
 
 /* The Command History palette (F2): the drawing's command lines, the latest at the bottom. */
@@ -2682,7 +2697,6 @@ button {
   font: inherit;
 }
 
-.layer-table .toggle,
 .edit-layer-state-list .toggle {
   min-width: 64px;
   padding: 1px 6px;
@@ -2692,10 +2706,47 @@ button {
   transition: background var(--motion);
 }
 
+/* M10-26: the list's toggles are icons, as AutoCAD's manager draws them (LayersPalette.tsx). */
+.layer-table .toggle {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  vertical-align: middle;
+}
+
+.layer-table .toggle:hover,
+.layer-table .toggle:focus-visible {
+  border-color: var(--chrome-border);
+}
+
+/* Off, locked and no plot read as the muted state; a frozen layer's snowflake takes the accent. */
 .layer-table .toggle.on[aria-pressed='false'],
-.layer-table .toggle.frozen[aria-pressed='true'],
-.layer-table .toggle.vp-frozen[aria-pressed='true'],
 .layer-table .toggle.locked[aria-pressed='true'],
+.layer-table .toggle.plot[aria-pressed='false'] {
+  color: var(--chrome-text-muted);
+}
+
+.layer-table .toggle.frozen[aria-pressed='true'],
+.layer-table .toggle.vp-frozen[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* No plot: the printer struck through. */
+.layer-table .toggle.plot[aria-pressed='false']::after {
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: calc(100% - 2px);
+  height: 0;
+  border-top: 1.5px solid var(--danger-text);
+  content: '';
+  transform: rotate(-45deg);
+}
+
 .edit-layer-state-list .toggle.on[aria-pressed='false'],
 .edit-layer-state-list .toggle.frozen[aria-pressed='true'],
 .edit-layer-state-list .toggle.locked[aria-pressed='true'],
