@@ -215,6 +215,16 @@ describe('PromptBus', () => {
     expect(bus.command).toBe('LINE');
   });
 
+  it("names what Enter repeats at `Command:` (M10-20: the menus' Repeat)", async () => {
+    const { bus, events } = setup();
+    await bus.submit('');
+    expect(events.at(-1)).toEqual({ type: 'idle' });
+    await bus.script(['-LAYER', '']);
+    expect(events.at(-1)).toEqual({ type: 'idle', repeat: '-LAYER' });
+    await bus.script(['LINE', '0,0', '10,0', '']);
+    expect(events.at(-1)).toEqual({ type: 'idle', repeat: 'LINE' });
+  });
+
   it('keeps the segments drawn before Esc, as one record', async () => {
     const { bus, commits, lines, events } = setup();
     const before = lines().length;
@@ -225,7 +235,7 @@ describe('PromptBus', () => {
     expect(commits()).toHaveLength(1);
     expect(commits()[0]!.changes).toHaveLength(2);
     expect(bus.history.at(-1)).toBe('Specify next point or [Close/Undo]: *Cancel*');
-    expect(events.at(-1)).toEqual({ type: 'idle' });
+    expect(events.at(-1)).toEqual({ type: 'idle', repeat: 'LINE' });
     expect(events.filter((e) => e.type === 'preview').at(-1)).toEqual({
       type: 'preview',
       geometry: [],

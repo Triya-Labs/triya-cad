@@ -575,7 +575,7 @@ describe('EngineSession view requests', () => {
     expect(view).toEqual([{ type: 'view', id: 1, request: { op: 'extents' } }]);
     // A reply nobody waits for is dropped.
     await session.command({ kind: 'view', id: 99, reply: { ok: true } });
-    expect(out.at(-1)).toEqual({ type: 'idle' });
+    expect(out.at(-1)).toEqual({ type: 'idle', repeat: 'ZOOM' });
   });
 
   it('saves a named view the navigation bar asks for as a VIEW undo step (M2-29)', async () => {

@@ -394,10 +394,14 @@ export interface CanvasHooks {
   /** Shift+right-click at a point prompt (M2-04 part 2): the object snap menu, at client px. */
   readonly onSnapMenu?: (at: { readonly x: number; readonly y: number }) => void;
   /**
-   * A right-click (no Shift) on the canvas (M3-05 part 5): the prompt's shortcut menu, at client
-   * px, if it has one (the grip modes'); true when shown, so the browser's menu is not.
+   * A right-click (no Shift) on the canvas, at client px: the prompt's shortcut menu (the grip
+   * modes', M3-05 part 5), else AutoCAD's Default, Edit or Command menu or Enter (M10-20).
+   * `held`: how long the button was held, given when the right-click is time-sensitive
+   * (`timedRightClick`), whose right-click acts as the button is let go.
    */
-  readonly onShortcutMenu?: (at: { readonly x: number; readonly y: number }) => boolean;
+  readonly onShortcutMenu?: (at: { readonly x: number; readonly y: number }, held?: number) => void;
+  /** SHORTCUTMENU's time-sensitive right-click is on (M10-20): act on the button's release. */
+  readonly timedRightClick?: () => boolean;
   /**
    * A right-click at `Command:` on a constraint bar (M9-05 part 4): its icon's shortcut menu at
    * client px (Delete, Hide, Hide All Constraints, Constraint Bar Settings); true when shown.
@@ -675,6 +679,8 @@ export class CanvasController {
   #lockShown = false;
   /** What of the constraint bars the cursor is on at `Command:` (M9-05 part 4), as answered. */
   #barHit: ConstraintBarHit | undefined;
+  /** When the right button went down on the canvas, for time-sensitive right-click (M10-20). */
+  #rightDown: number | undefined;
   /** The latest constraint bar question asked; older answers are passed over. */
   #barSeq = 0;
   /**
@@ -3513,29 +3519,52 @@ export class CanvasController {
       opts,
     );
     // Shift+right-click: AutoCAD's object snap menu, at a point prompt (M2-04 part 2); a plain
-    // right-click the prompt's shortcut menu, where it has one (M3-05 part 5).
+    // right-click the prompt's shortcut menu, where it has one (M3-05 part 5), else AutoCAD's
+    // Default, Edit or Command menu, or Enter (M10-20). The browser's own menu ("Save image
+    // as") never shows on the drawing.
     c.addEventListener(
       'contextmenu',
       (e) => {
+        e.preventDefault();
         if (this.#mode !== 'none') return;
+        const at = { x: e.clientX, y: e.clientY };
         // A constraint bar's icon at `Command:` (M9-05 part 4): its own shortcut menu.
         const bar = this.#barHit;
+        if (!e.shiftKey && bar && this.#hooks.onConstraintBarMenu?.(at, bar)) return;
+        if (e.shiftKey && this.#precise()) {
+          this.#hooks.onSnapMenu?.(at);
+          return;
+        }
+        // Time-sensitive right-click acts as the button is let go (`pointerup` below).
+        if (this.#hooks.timedRightClick?.()) return;
+        this.#hooks.onShortcutMenu?.(at);
+      },
+      opts,
+    );
+    // Time-sensitive right-click (SHORTCUTMENU 16, M10-20): a click quicker than
+    // SHORTCUTMENUDURATION is Enter, a longer one the menu. The browser fires `contextmenu` as
+    // the button goes down on some systems and as it comes up on others, so the release decides.
+    c.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button === 2) this.#rightDown = e.timeStamp;
+      },
+      opts,
+    );
+    c.addEventListener(
+      'pointerup',
+      (e) => {
+        const down = this.#rightDown;
+        if (e.button !== 2 || down === undefined) return;
+        this.#rightDown = undefined;
         if (
-          !e.shiftKey &&
-          bar &&
-          this.#hooks.onConstraintBarMenu?.({ x: e.clientX, y: e.clientY }, bar)
-        ) {
-          e.preventDefault();
+          (e.shiftKey && this.#precise()) ||
+          this.#mode !== 'none' ||
+          this.#barHit ||
+          !this.#hooks.timedRightClick?.()
+        )
           return;
-        }
-        if (!e.shiftKey) {
-          // The prompt's own menu (M3-05 part 5: the grip modes' right-click menu).
-          if (this.#hooks.onShortcutMenu?.({ x: e.clientX, y: e.clientY })) e.preventDefault();
-          return;
-        }
-        if (!this.#precise()) return;
-        e.preventDefault();
-        this.#hooks.onSnapMenu?.({ x: e.clientX, y: e.clientY });
+        this.#hooks.onShortcutMenu?.({ x: e.clientX, y: e.clientY }, e.timeStamp - down);
       },
       opts,
     );

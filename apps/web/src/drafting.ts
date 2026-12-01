@@ -14,6 +14,7 @@
 // has the session's own, as before.
 import { GRIP_COLORS_DEFAULT, type GripColors } from '@triya/render';
 import { DEFAULT_TOOLTIP, type TooltipAppearance } from './tooltip-appearance';
+import { SHORTCUTMENU_INITIAL } from './canvas-menus';
 import {
   AUTOCONSTRAIN_DEFAULTS,
   GRID_DISPLAY,
@@ -107,6 +108,11 @@ export interface DraftingState {
    * properties. AutoCAD keeps it per user, initially on.
    */
   readonly rolloverTips: boolean;
+  /**
+   * SHORTCUTMENU (M10-20, `canvas-menus.ts`): which right-click menus the drawing shows, a
+   * bitcode. AutoCAD keeps it per user, initially 11; Settings' Right-click Customization.
+   */
+  readonly shortcutMenu: number;
   /**
    * ARRAYASSOCIATIVITY (M3-11): ARRAY makes associative arrays. AutoCAD keeps it per user,
    * initially on; ARRAY's ASsociative option sets it.
@@ -594,6 +600,7 @@ export const INITIAL_DRAFTING: DraftingState = {
   gripSize: 5,
   gripColors: GRIP_COLORS_DEFAULT,
   rolloverTips: true,
+  shortcutMenu: SHORTCUTMENU_INITIAL,
   arrayAssociativity: true,
   fieldDisplay: true,
   dynConstraints: true,

@@ -3,11 +3,14 @@
 // A store outside React, as the canvas is (.claude/rules/ui.md).
 import type { ShortcutMenuItem } from '@triya/engine';
 
+/** An item; `submenu`: choosing it shows another menu in its place (M10-20: Recent Input). */
+export type MenuItem = ShortcutMenuItem & { readonly submenu?: true };
+
 export interface ShortcutMenuState {
   readonly doc: number;
   /** Client pixels: where the right-click was. */
   readonly at: { readonly x: number; readonly y: number };
-  readonly items: readonly ShortcutMenuItem[];
+  readonly items: readonly MenuItem[];
   /** The menu's accessible name (the prompt's `shortcutMenuTitle`). */
   readonly title: string;
   /**
@@ -31,7 +34,7 @@ class ShortcutMenu {
   open(
     doc: number,
     at: { readonly x: number; readonly y: number },
-    items: readonly ShortcutMenuItem[],
+    items: readonly MenuItem[],
     title = 'Grip options',
     choose?: (item: ShortcutMenuItem) => void,
   ): void {

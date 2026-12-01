@@ -6690,6 +6690,16 @@ button {
   border: 1px solid var(--chrome-border);
 }
 
+/* M10-20: the Right-Click Customization dialog's "right-click means" lines. */
+.right-click-customization fieldset {
+  margin: 8px 0 0;
+}
+
+.right-click-when {
+  margin: 0 0 4px;
+  color: var(--chrome-text-muted);
+}
+
 /* M3-05 part 5: a greyed item of the grip right-click menu. */
 .snap-menu-item:disabled {
   opacity: 0.45;

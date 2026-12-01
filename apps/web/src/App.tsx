@@ -17,6 +17,7 @@ import type {
   Layout,
   PdfDefinition,
   GroupGrip,
+  ShortcutMenuItem,
   Vec2,
   ViewReply,
   ViewState,
@@ -132,6 +133,16 @@ import { drafting, type DraftingState } from './drafting';
 import { selectionFilters } from './selection-filters';
 import { drawingVariableReply, systemVariableReply } from './system-variables';
 import { snapMenu } from './snap-menu';
+import {
+  SHORTCUTMENU_COMMAND,
+  SHORTCUTMENU_DEFAULT,
+  SHORTCUTMENU_DURATION_MS,
+  SHORTCUTMENU_EDIT,
+  SHORTCUTMENU_TIMED,
+  rightClick,
+  type CanvasMenuAction,
+  type CanvasMenuItem,
+} from './canvas-menus';
 import { shortcutMenu } from './shortcut-menu';
 import { AppClipboard, browserClipboardEnv, clipboardPicture } from './system-clipboard';
 import { SnapMenu } from './SnapMenu';
@@ -528,6 +539,76 @@ function showNextViewport(): void {
 function atCommand(doc: number): boolean {
   const line = commandLines.get(doc);
   return line.prompt === undefined && line.promptText === 'Command:';
+}
+
+/**
+ * A right-click on drawing `doc`'s canvas that its prompt has no menu of its own for (M10-20):
+ * AutoCAD's Default, Edit or Command menu, or Enter, as SHORTCUTMENU says. `held`: how long the
+ * button was held, with time-sensitive right-click on (a quick click is Enter, a long one the
+ * menu, whatever the other bits say, as AutoCAD's).
+ */
+function canvasRightClick(doc: number, at: { x: number; y: number }, held?: number): void {
+  const line = commandLines.get(doc);
+  const shortcutMenu =
+    held === undefined
+      ? drafting.get().shortcutMenu
+      : held < SHORTCUTMENU_DURATION_MS
+        ? 0
+        : SHORTCUTMENU_DEFAULT | SHORTCUTMENU_EDIT | SHORTCUTMENU_COMMAND;
+  const r = rightClick({
+    shortcutMenu,
+    prompt: line.prompt,
+    atCommand: atCommand(doc),
+    selected: (selections.get(doc)?.length ?? 0) + (constraintSelections.get(doc)?.length ?? 0),
+    repeat: line.repeat,
+    recent: line.recent,
+    isCommand: (text) => appRegistry.resolve(text) !== undefined,
+  });
+  if (r.kind === 'enter') runCanvasMenu(doc, at, { kind: 'enter' });
+  else if (r.kind === 'menu') openCanvasMenu(doc, at, r.title, r.items);
+}
+
+function openCanvasMenu(
+  doc: number,
+  at: { x: number; y: number },
+  title: string,
+  items: readonly CanvasMenuItem[],
+): void {
+  const actions = new Map<ShortcutMenuItem, CanvasMenuAction>(items.map((i) => [i, i.action]));
+  shortcutMenu.open(doc, at, items, title, (item) => {
+    const action = actions.get(item);
+    if (action) runCanvasMenu(doc, at, action);
+  });
+}
+
+/** What a canvas menu's item does: as typed at the command line, or picked from the ribbon. */
+function runCanvasMenu(doc: number, at: { x: number; y: number }, a: CanvasMenuAction): void {
+  const submit = (text: string) => {
+    engines.command(doc, { kind: 'submit', text, seq: commandLines.send(doc) });
+    commandLines.typed(doc, text);
+  };
+  switch (a.kind) {
+    case 'enter':
+      return submit('');
+    case 'submit':
+      return submit(a.text);
+    case 'cancel':
+      return engines.command(doc, { kind: 'cancel', seq: commandLines.send(doc) });
+    case 'keyword':
+      return engines.command(doc, {
+        kind: 'answer',
+        answer: { kind: 'keyword', keyword: a.keyword },
+      });
+    case 'invoke':
+      engines.command(doc, { kind: 'invoke', name: a.name });
+      // ZOOM's `<real time>`, as AutoCAD's menu Zoom goes straight to it.
+      if (a.enter) submit('');
+      return;
+    case 'snap':
+      return snapMenu.open(doc, at);
+    case 'submenu':
+      return openCanvasMenu(doc, at, a.title, a.items);
+  }
 }
 
 /** What a constraint bar's shortcut menu acts through on drawing `doc` (M9-05 part 4). */
@@ -3920,14 +4001,16 @@ function ViewportCanvas({
         if (visibleRef.current && currentTile(id, block) === index) showViewportModes(id, m);
       },
       onSnapMenu: (at) => snapMenu.open(id, at),
-      // A plain right-click (M3-05 part 5): the prompt's shortcut menu, the grip modes' options.
-      onShortcutMenu: (at) => {
+      // A plain right-click: the prompt's shortcut menu, the grip modes' options (M3-05 part 5);
+      // else AutoCAD's Default, Edit or Command menu, or Enter (M10-20).
+      onShortcutMenu: (at, held) => {
         const prompt = commandLines.get(id).prompt;
         const items = prompt?.shortcutMenu;
-        if (!items?.length) return false;
-        shortcutMenu.open(id, at, items, prompt?.shortcutMenuTitle);
-        return true;
+        if (items?.length && (held === undefined || held >= SHORTCUTMENU_DURATION_MS))
+          shortcutMenu.open(id, at, items, prompt?.shortcutMenuTitle);
+        else canvasRightClick(id, at, held);
       },
+      timedRightClick: () => (drafting.get().shortcutMenu & SHORTCUTMENU_TIMED) !== 0,
       // A constraint bar's icon (M9-05 part 4): its shortcut menu, and Delete on it.
       onConstraintBarMenu: (at, hit) => {
         shortcutMenu.open(id, at, constraintBarMenu(hit), 'Constraint bar', (item) =>

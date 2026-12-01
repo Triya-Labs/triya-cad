@@ -294,7 +294,7 @@ describe('while a command waits on a dialog (M2-41)', () => {
     expect(h.bus.promptText).toBe('');
     await h.close();
     expect(h.bus.command).toBeUndefined();
-    expect(h.shown()).toEqual({ type: 'idle' });
+    expect(h.shown()).toEqual({ type: 'idle', repeat: 'PLOT' });
     expect(h.bus.promptText).toBe('Command:');
   });
 
@@ -314,7 +314,7 @@ describe('while a command waits on a dialog (M2-41)', () => {
     expect(h.bus.prompt).toBeUndefined();
     expect(h.bus.promptText).toBe('');
     await h.close();
-    expect(h.shown()).toEqual({ type: 'idle' });
+    expect(h.shown()).toEqual({ type: 'idle', repeat: 'PLOT' });
   });
 
   it('drops the corner prompt of a window started at Command: when Ctrl+P opens the dialog', async () => {

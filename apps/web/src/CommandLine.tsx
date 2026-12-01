@@ -80,7 +80,7 @@ const OPTIONS_FINDS: Readonly<Record<OptionsTab, readonly string[]>> = {
   opensave: ['File Save', 'Automatic save', 'Recently-used files'],
   plot: ['Plot style tables', 'CTB', 'STB', 'Plot transparency'],
   system: ['Clear all local data', 'Local data'],
-  user: ['Command aliases', 'Keyboard shortcuts', 'Fields'],
+  user: ['Command aliases', 'Keyboard shortcuts', 'Fields', 'Right-click', 'Shortcut menus'],
   drafting: ['AutoSnap', 'AutoTrack', 'Object Snap', 'Drafting aids', 'DSETTINGS'],
   selection: ['Selection modes', 'PICKFIRST', 'Grips', 'Selection preview'],
 };

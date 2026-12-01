@@ -25,6 +25,7 @@ import {
   type DraftingState,
   type QpQuadrant,
 } from './drafting';
+import { SHORTCUTMENU_INITIAL } from './canvas-menus';
 import type { DynMode } from './dynamic-input';
 import { normalizePaletteRecent } from './palette';
 import { DEFAULT_LIBRARY, normalizeLibrary, type LibraryPreferences } from './library';
@@ -98,6 +99,7 @@ export type DraftingPreferences = Pick<
   | 'gripSize'
   | 'gripColors'
   | 'rolloverTips'
+  | 'shortcutMenu'
   | 'arrayAssociativity'
   | 'fieldDisplay'
   | 'dynConstraints'
@@ -245,6 +247,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     gripSize: 5,
     gripColors: GRIP_COLORS_DEFAULT,
     rolloverTips: true,
+    shortcutMenu: SHORTCUTMENU_INITIAL,
     arrayAssociativity: true,
     fieldDisplay: true,
     dynConstraints: true,
@@ -436,6 +439,7 @@ export function normalizePreferences(raw: unknown): Preferences {
           : d.drafting.autosnap,
       pickfirst: bool(k['pickfirst'], d.drafting.pickfirst),
       rolloverTips: bool(k['rolloverTips'], d.drafting.rolloverTips),
+      shortcutMenu: within(k['shortcutMenu'], { min: 0, max: 31 }, d.drafting.shortcutMenu),
       arrayAssociativity: bool(k['arrayAssociativity'], d.drafting.arrayAssociativity),
       fieldDisplay: bool(k['fieldDisplay'], d.drafting.fieldDisplay),
       dynConstraints: bool(k['dynConstraints'], d.drafting.dynConstraints),
@@ -642,6 +646,7 @@ export function draftingPreferences(s: DraftingState): DraftingPreferences {
     gripSize: s.gripSize,
     gripColors: s.gripColors,
     rolloverTips: s.rolloverTips,
+    shortcutMenu: s.shortcutMenu,
     arrayAssociativity: s.arrayAssociativity,
     fieldDisplay: s.fieldDisplay,
     dynConstraints: s.dynConstraints,
