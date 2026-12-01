@@ -1,25 +1,28 @@
 // What the start screen offers besides new and recent drawings (M7-07, UI_SPEC.md §10): sample
-// drawings from the public corpus, the "Coming from AutoCAD" guide and the learn links. AutoCAD
+// drawings made for Triya (M10-24), the "Coming from AutoCAD" guide and the learn links. AutoCAD
 // 2024's Start tab ("Start Tab", AutoCAD Help) has Open, New with its templates, Recent Documents
 // with thumbnails and a Learning page; Triya's adds Open PDF (redline.ts), its samples, the guide
 // and the privacy statement.
 //
-// Each sample is a redistributable corpus drawing (MIT, corpus/README.md), served as a file of
+// Each sample is one of six drawings made for Triya (M10-24, scripts/corpus/samples.py; MIT,
+// in the public corpus with round-trip, golden-image and audit coverage), served as a file of
 // its own that the app fetches from itself when the sample is opened (the service worker caches
-// it on first use or by its warm-up, offline-cache.ts), and pictured by its reviewed golden image
-// (M1-24), so the picture is what Triya draws when it opens.
-import dimensionInBlock from '../../../corpus/public/third-party/ezdxf/examples_dxf/dimension_in_block.dxf?url';
-import dimensionInBlockPicture from '../../../corpus/public/refs/golden/ezdxf/examples_dxf/dimension_in_block.dxf/model.png?url';
-import hatches from '../../../corpus/public/third-party/ezdxf/examples_dxf/hatches_2.dxf?url';
-import hatchesPicture from '../../../corpus/public/refs/golden/ezdxf/examples_dxf/hatches_2.dxf/model.png?url';
-import multileaders from '../../../corpus/public/self-authored/multileaders.dxf?url';
-import multileadersPicture from '../../../corpus/public/refs/golden/self-authored/multileaders.dxf/model.png?url';
-import textAlignments from '../../../corpus/public/third-party/ezdxf/examples_dxf/text_alignments.dxf?url';
-import textAlignmentsPicture from '../../../corpus/public/refs/golden/ezdxf/examples_dxf/text_alignments.dxf/model.png?url';
-import viewportOverrides from '../../../corpus/public/self-authored/viewport-overrides.dxf?url';
-import viewportOverridesPicture from '../../../corpus/public/refs/golden/self-authored/viewport-overrides.dxf/layout-Layout1.png?url';
-import wipeoutDoor from '../../../corpus/public/third-party/ezdxf/examples_dxf/wipeout_door.dxf?url';
-import wipeoutDoorPicture from '../../../corpus/public/refs/golden/ezdxf/examples_dxf/wipeout_door.dxf/model.png?url';
+// it on first use or by its warm-up, offline-cache.ts). Each is pictured by its reviewed golden
+// image (M1-24) reduced to 320 x 200 (assets/samples, under 40 KB; the testkit's
+// samples/thumbnails.test.ts keeps each the golden reduced), so the picture is what opens and
+// a cold start screen has it within a second.
+import flangedShaft from '../../../corpus/public/self-authored/samples/flanged-shaft.dxf?url';
+import housePlan from '../../../corpus/public/self-authored/samples/house-plan.dxf?url';
+import pipeRack from '../../../corpus/public/self-authored/samples/pipe-rack.dxf?url';
+import pressureVessel from '../../../corpus/public/self-authored/samples/pressure-vessel.dxf?url';
+import shaftSheet from '../../../corpus/public/self-authored/samples/shaft-sheet.dxf?url';
+import singleLine from '../../../corpus/public/self-authored/samples/single-line.dxf?url';
+import flangedShaftPicture from '../../../assets/samples/flanged-shaft.png?url';
+import housePlanPicture from '../../../assets/samples/house-plan.png?url';
+import pipeRackPicture from '../../../assets/samples/pipe-rack.png?url';
+import pressureVesselPicture from '../../../assets/samples/pressure-vessel.png?url';
+import shaftSheetPicture from '../../../assets/samples/shaft-sheet.png?url';
+import singleLinePicture from '../../../assets/samples/single-line.png?url';
 import { HELP_TARGET } from './help/reference';
 
 export interface Sample {
@@ -36,82 +39,82 @@ export interface Sample {
   readonly corpus: string;
   /** Its picture, repository-relative. */
   readonly picturePath: string;
+  /**
+   * The layout it opens on, as AutoCAD opens a drawing saved on a layout tab (TILEMODE 0); model
+   * space when absent.
+   */
+  readonly layout?: string;
   /** The URLs the app serves them at. */
   readonly url: string;
   readonly picture: string;
 }
 
-const EZDXF = 'ezdxf examples (MIT)';
-const TRIYA = 'Triya test drawings (MIT)';
+export const SAMPLES_SOURCE = 'Drawn for Triya CAD, MIT licensed';
+
+const sample = (
+  id: string,
+  name: string,
+  description: string,
+  url: string,
+  picture: string,
+  layout?: string,
+): Sample => ({
+  id,
+  name,
+  file: `${id}.dxf`,
+  description,
+  source: SAMPLES_SOURCE,
+  corpus: `corpus/public/self-authored/samples/${id}.dxf`,
+  picturePath: `assets/samples/${id}.png`,
+  ...(layout && { layout }),
+  url,
+  picture,
+});
 
 export const SAMPLES: readonly Sample[] = [
-  {
-    id: 'hatches',
-    name: 'Hatches',
-    file: 'hatches_2.dxf',
-    description: 'Solid and pattern hatches with holes, islands and spline edges.',
-    source: EZDXF,
-    corpus: 'corpus/public/third-party/ezdxf/examples_dxf/hatches_2.dxf',
-    picturePath: 'corpus/public/refs/golden/ezdxf/examples_dxf/hatches_2.dxf/model.png',
-    url: hatches,
-    picture: hatchesPicture,
-  },
-  {
-    id: 'wipeouts',
-    name: 'Blocks and wipeouts',
-    file: 'wipeout_door.dxf',
-    description: 'A door block whose wipeout masks the wall behind it, inserted and exploded.',
-    source: EZDXF,
-    corpus: 'corpus/public/third-party/ezdxf/examples_dxf/wipeout_door.dxf',
-    picturePath: 'corpus/public/refs/golden/ezdxf/examples_dxf/wipeout_door.dxf/model.png',
-    url: wipeoutDoor,
-    picture: wipeoutDoorPicture,
-  },
-  {
-    id: 'dimensions',
-    name: 'Dimensions',
-    file: 'dimension_in_block.dxf',
-    description: 'Linear and aligned dimensions, some of them inside blocks.',
-    source: EZDXF,
-    corpus: 'corpus/public/third-party/ezdxf/examples_dxf/dimension_in_block.dxf',
-    picturePath: 'corpus/public/refs/golden/ezdxf/examples_dxf/dimension_in_block.dxf/model.png',
-    url: dimensionInBlock,
-    picture: dimensionInBlockPicture,
-  },
-  {
-    id: 'text',
-    name: 'Text alignments',
-    file: 'text_alignments.dxf',
-    description: 'Single-line text in every justification, fitted and aligned.',
-    source: EZDXF,
-    corpus: 'corpus/public/third-party/ezdxf/examples_dxf/text_alignments.dxf',
-    picturePath: 'corpus/public/refs/golden/ezdxf/examples_dxf/text_alignments.dxf/model.png',
-    url: textAlignments,
-    picture: textAlignmentsPicture,
-  },
-  {
-    id: 'multileaders',
-    name: 'Multileaders',
-    file: 'multileaders.dxf',
-    description: 'Multileaders with blocks, attributes and leader line overrides.',
-    source: TRIYA,
-    corpus: 'corpus/public/self-authored/multileaders.dxf',
-    picturePath: 'corpus/public/refs/golden/self-authored/multileaders.dxf/model.png',
-    url: multileaders,
-    picture: multileadersPicture,
-  },
-  {
-    id: 'viewports',
-    name: 'Layout viewports',
-    file: 'viewport-overrides.dxf',
-    description: 'A layout with clipped viewports, each with its own layer overrides.',
-    source: TRIYA,
-    corpus: 'corpus/public/self-authored/viewport-overrides.dxf',
-    picturePath:
-      'corpus/public/refs/golden/self-authored/viewport-overrides.dxf/layout-Layout1.png',
-    url: viewportOverrides,
-    picture: viewportOverridesPicture,
-  },
+  sample(
+    'flanged-shaft',
+    'Flanged shaft',
+    'A shaft detail in two views: a half section, centre lines, toleranced dimensions and surface texture symbols.',
+    flangedShaft,
+    flangedShaftPicture,
+  ),
+  sample(
+    'pressure-vessel',
+    'Pressure vessel',
+    'A horizontal vessel on saddles, with Library flanges and nozzles, a nozzle schedule and leaders.',
+    pressureVessel,
+    pressureVesselPicture,
+  ),
+  sample(
+    'house-plan',
+    'House plan',
+    'A small floor plan: walls, door and window blocks, room names, hatched wet areas and running dimensions.',
+    housePlan,
+    housePlanPicture,
+  ),
+  sample(
+    'pipe-rack',
+    'Pipe rack',
+    'A pipe rack section: steel on concrete, pipes on a layer per service, line numbers on multileaders.',
+    pipeRack,
+    pipeRackPicture,
+  ),
+  sample(
+    'single-line',
+    'Single-line diagram',
+    'An electrical single-line diagram: breakers, a transformer and loads as blocks with attributes on busbars.',
+    singleLine,
+    singleLinePicture,
+  ),
+  sample(
+    'shaft-sheet',
+    'Plotted sheet',
+    'The shaft on an A3 layout: two viewports at two scales and the title block filled in.',
+    shaftSheet,
+    shaftSheetPicture,
+    'Layout1',
+  ),
 ];
 
 // The guide is its own module (M10-04) so the help pages show it without the samples.

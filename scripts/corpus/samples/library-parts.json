@@ -1,0 +1,2788 @@
+{
+ "blocks": [
+  {
+   "name": "ASME_B16.5_WN_CL150_NPS4_SIDE",
+   "description": "ASME B16.5 Class 150 NPS 4 weld neck flange, side view (standard wall bore)",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": 78.613,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 78.613,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 114.3,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 114.3,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 67.437,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": 57.15,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": -57.15,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -67.437,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -114.3,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -114.3,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -78.613,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": -78.613,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -78.613
+      },
+      "end": {
+       "x": 1.524,
+       "y": 78.613
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 23.876,
+       "y": -67.437
+      },
+      "end": {
+       "x": 23.876,
+       "y": 67.437
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 76.2,
+        "y": 51.1302,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": 51.1302,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": -51.1302,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": -51.1302,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -97.524525472
+      },
+      "end": {
+       "x": 23.876,
+       "y": -97.524525472
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -78.474525472
+      },
+      "end": {
+       "x": 23.876,
+       "y": -78.474525472
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -45.975596933
+      },
+      "end": {
+       "x": 23.876,
+       "y": -45.975596933
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -26.925596933
+      },
+      "end": {
+       "x": 23.876,
+       "y": -26.925596933
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 26.925596933
+      },
+      "end": {
+       "x": 23.876,
+       "y": 26.925596933
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 45.975596933
+      },
+      "end": {
+       "x": 23.876,
+       "y": 45.975596933
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 78.474525472
+      },
+      "end": {
+       "x": 23.876,
+       "y": 78.474525472
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 97.524525472
+      },
+      "end": {
+       "x": 23.876,
+       "y": 97.524525472
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -14.2875,
+       "y": 0
+      },
+      "end": {
+       "x": 90.4875,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -12.7635,
+       "y": 87.999525472
+      },
+      "end": {
+       "x": 38.1635,
+       "y": 87.999525472
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -12.7635,
+       "y": -87.999525472
+      },
+      "end": {
+       "x": 38.1635,
+       "y": -87.999525472
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "ASME_B16.5_WN_CL150_NPS4_SECTION",
+   "description": "ASME B16.5 Class 150 NPS 4 weld neck flange, section view (standard wall bore)",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 1.524,
+        "y": 104.775,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 114.3,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 114.3,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 104.775,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 23.876,
+        "y": -104.775,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -114.3,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -114.3,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -104.775,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": 78.613,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 78.613,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 85.725,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 85.725,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 67.437,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": 57.15,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": 51.1302,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": 51.1302,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": -51.1302,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": -51.1302,
+        "bulge": 0
+       },
+       {
+        "x": 76.2,
+        "y": -57.15,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -67.437,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -85.725,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -85.725,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -78.613,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": -78.613,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 76.2,
+       "y": -51.1302
+      },
+      "end": {
+       "x": 76.2,
+       "y": 51.1302
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": -51.1302
+      },
+      "end": {
+       "x": 0,
+       "y": 51.1302
+      }
+     }
+    },
+    {
+     "role": "hatch",
+     "geom": {
+      "kind": "HATCH",
+      "pattern": "_USER",
+      "solid": false,
+      "associative": false,
+      "style": 0,
+      "patternType": 0,
+      "patternAngle": 0.785398163,
+      "patternScale": 5.715,
+      "double": false,
+      "loops": [
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 1.524,
+           "y": 104.775,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": 114.3,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": 114.3,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": 104.775,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 23.876,
+           "y": -104.775,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": -114.3,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": -114.3,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": -104.775,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 0,
+           "y": 78.613,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": 78.613,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": 85.725,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": 85.725,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": 67.437,
+           "bulge": 0
+          },
+          {
+           "x": 76.2,
+           "y": 57.15,
+           "bulge": 0
+          },
+          {
+           "x": 76.2,
+           "y": 51.1302,
+           "bulge": 0
+          },
+          {
+           "x": 0,
+           "y": 51.1302,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 0,
+           "y": -51.1302,
+           "bulge": 0
+          },
+          {
+           "x": 76.2,
+           "y": -51.1302,
+           "bulge": 0
+          },
+          {
+           "x": 76.2,
+           "y": -57.15,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": -67.437,
+           "bulge": 0
+          },
+          {
+           "x": 23.876,
+           "y": -85.725,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": -85.725,
+           "bulge": 0
+          },
+          {
+           "x": 1.524,
+           "y": -78.613,
+           "bulge": 0
+          },
+          {
+           "x": 0,
+           "y": -78.613,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       }
+      ],
+      "patternLines": [
+       {
+        "angle": 0.785398163,
+        "base": {
+         "x": 0,
+         "y": 0
+        },
+        "offset": {
+         "x": -4.041115254,
+         "y": 4.041115254
+        },
+        "dashes": []
+       }
+      ],
+      "seedPoints": []
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -14.2875,
+       "y": 0
+      },
+      "end": {
+       "x": 90.4875,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -12.7635,
+       "y": 95.25
+      },
+      "end": {
+       "x": 38.1635,
+       "y": 95.25
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -12.7635,
+       "y": -95.25
+      },
+      "end": {
+       "x": 38.1635,
+       "y": -95.25
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "ASME_B16.5_WN_CL150_NPS3_SIDE",
+   "description": "ASME B16.5 Class 150 NPS 3 weld neck flange, side view (standard wall bore)",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": 63.5,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 63.5,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 95.25,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 95.25,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": 53.975,
+        "bulge": 0
+       },
+       {
+        "x": 69.85,
+        "y": 44.45,
+        "bulge": 0
+       },
+       {
+        "x": 69.85,
+        "y": -44.45,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -53.975,
+        "bulge": 0
+       },
+       {
+        "x": 23.876,
+        "y": -95.25,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -95.25,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -63.5,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": -63.5,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -63.5
+      },
+      "end": {
+       "x": 1.524,
+       "y": 63.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 23.876,
+       "y": -53.975
+      },
+      "end": {
+       "x": 23.876,
+       "y": 53.975
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 69.85,
+        "y": 38.9636,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": 38.9636,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": -38.9636,
+        "bulge": 0
+       },
+       {
+        "x": 69.85,
+        "y": -38.9636,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -63.406536726
+      },
+      "end": {
+       "x": 23.876,
+       "y": -63.406536726
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -44.356536726
+      },
+      "end": {
+       "x": 23.876,
+       "y": -44.356536726
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 44.356536726
+      },
+      "end": {
+       "x": 23.876,
+       "y": 44.356536726
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 63.406536726
+      },
+      "end": {
+       "x": 23.876,
+       "y": 63.406536726
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -11.90625,
+       "y": 0
+      },
+      "end": {
+       "x": 81.75625,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -10.38225,
+       "y": 53.881536726
+      },
+      "end": {
+       "x": 35.78225,
+       "y": 53.881536726
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -10.38225,
+       "y": -53.881536726
+      },
+      "end": {
+       "x": 35.78225,
+       "y": -53.881536726
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "ASME_B16.5_WN_CL150_NPS2_SIDE",
+   "description": "ASME B16.5 Class 150 NPS 2 weld neck flange, side view (standard wall bore)",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": 45.974,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 45.974,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 76.2,
+        "bulge": 0
+       },
+       {
+        "x": 19.05,
+        "y": 76.2,
+        "bulge": 0
+       },
+       {
+        "x": 19.05,
+        "y": 38.862,
+        "bulge": 0
+       },
+       {
+        "x": 63.5,
+        "y": 30.226,
+        "bulge": 0
+       },
+       {
+        "x": 63.5,
+        "y": -30.226,
+        "bulge": 0
+       },
+       {
+        "x": 19.05,
+        "y": -38.862,
+        "bulge": 0
+       },
+       {
+        "x": 19.05,
+        "y": -76.2,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -76.2,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -45.974,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": -45.974,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -45.974
+      },
+      "end": {
+       "x": 1.524,
+       "y": 45.974
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 19.05,
+       "y": -38.862
+      },
+      "end": {
+       "x": 19.05,
+       "y": 38.862
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 63.5,
+        "y": 26.2509,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": 26.2509,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": -26.2509,
+        "bulge": 0
+       },
+       {
+        "x": 63.5,
+        "y": -26.2509,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -52.181216575
+      },
+      "end": {
+       "x": 19.05,
+       "y": -52.181216575
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -33.131216575
+      },
+      "end": {
+       "x": 19.05,
+       "y": -33.131216575
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 33.131216575
+      },
+      "end": {
+       "x": 19.05,
+       "y": 33.131216575
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 52.181216575
+      },
+      "end": {
+       "x": 19.05,
+       "y": 52.181216575
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -9.525,
+       "y": 0
+      },
+      "end": {
+       "x": 73.025,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -8.001,
+       "y": 42.656216575
+      },
+      "end": {
+       "x": 28.575,
+       "y": 42.656216575
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -8.001,
+       "y": -42.656216575
+      },
+      "end": {
+       "x": 28.575,
+       "y": -42.656216575
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "ASME_B16.5_WN_CL150_NPS20_SIDE",
+   "description": "ASME B16.5 Class 150 NPS 20 weld neck flange, side view (standard wall bore)",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": 292.1,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 292.1,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": 349.25,
+        "bulge": 0
+       },
+       {
+        "x": 42.672,
+        "y": 349.25,
+        "bulge": 0
+       },
+       {
+        "x": 42.672,
+        "y": 279.4,
+        "bulge": 0
+       },
+       {
+        "x": 144.272,
+        "y": 254,
+        "bulge": 0
+       },
+       {
+        "x": 144.272,
+        "y": -254,
+        "bulge": 0
+       },
+       {
+        "x": 42.672,
+        "y": -279.4,
+        "bulge": 0
+       },
+       {
+        "x": 42.672,
+        "y": -349.25,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -349.25,
+        "bulge": 0
+       },
+       {
+        "x": 1.524,
+        "y": -292.1,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": -292.1,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -292.1
+      },
+      "end": {
+       "x": 1.524,
+       "y": 292.1
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 42.672,
+       "y": -279.4
+      },
+      "end": {
+       "x": 42.672,
+       "y": 279.4
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 144.272,
+        "y": 244.475,
+        "bulge": 0
+       },
+       {
+        "x": 0,
+        "y": 244.475,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 0,
+        "y": -244.475,
+        "bulge": 0
+       },
+       {
+        "x": 144.272,
+        "y": -244.475,
+        "bulge": 0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -329.466048139
+      },
+      "end": {
+       "x": 42.672,
+       "y": -329.466048139
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -297.716048139
+      },
+      "end": {
+       "x": 42.672,
+       "y": -297.716048139
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -298.76957143
+      },
+      "end": {
+       "x": 42.672,
+       "y": -298.76957143
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -267.01957143
+      },
+      "end": {
+       "x": 42.672,
+       "y": -267.01957143
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -240.381403027
+      },
+      "end": {
+       "x": 42.672,
+       "y": -240.381403027
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -208.631403027
+      },
+      "end": {
+       "x": 42.672,
+       "y": -208.631403027
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -160.016983667
+      },
+      "end": {
+       "x": 42.672,
+       "y": -160.016983667
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -128.266983667
+      },
+      "end": {
+       "x": 42.672,
+       "y": -128.266983667
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -65.54294265
+      },
+      "end": {
+       "x": 42.672,
+       "y": -65.54294265
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": -33.79294265
+      },
+      "end": {
+       "x": 42.672,
+       "y": -33.79294265
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 33.79294265
+      },
+      "end": {
+       "x": 42.672,
+       "y": 33.79294265
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 65.54294265
+      },
+      "end": {
+       "x": 42.672,
+       "y": 65.54294265
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 128.266983667
+      },
+      "end": {
+       "x": 42.672,
+       "y": 128.266983667
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 160.016983667
+      },
+      "end": {
+       "x": 42.672,
+       "y": 160.016983667
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 208.631403027
+      },
+      "end": {
+       "x": 42.672,
+       "y": 208.631403027
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 240.381403027
+      },
+      "end": {
+       "x": 42.672,
+       "y": 240.381403027
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 267.01957143
+      },
+      "end": {
+       "x": 42.672,
+       "y": 267.01957143
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 298.76957143
+      },
+      "end": {
+       "x": 42.672,
+       "y": 298.76957143
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 297.716048139
+      },
+      "end": {
+       "x": 42.672,
+       "y": 297.716048139
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 1.524,
+       "y": 329.466048139
+      },
+      "end": {
+       "x": 42.672,
+       "y": 329.466048139
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -43.65625,
+       "y": 0
+      },
+      "end": {
+       "x": 187.92825,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -42.13225,
+       "y": 313.591048139
+      },
+      "end": {
+       "x": 86.32825,
+       "y": 313.591048139
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -42.13225,
+       "y": -313.591048139
+      },
+      "end": {
+       "x": 86.32825,
+       "y": -313.591048139
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "TRIYA_SADDLE_D1200_H900_A120_B1050_TB16_TF12_TW10_AW132_S900_HD28",
+   "description": "Saddle support, end view: vessel OD 1200, height to vessel axis 900, contact angle 120°, base length 1050, base thickness 16, top plate thickness 12, wear plate thickness 10, wear plate angle 132°, bolt spacing 900, hole diameter 28",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -525,
+        "y": -900,
+        "bulge": 0
+       },
+       {
+        "x": 525,
+        "y": -900,
+        "bulge": 0
+       },
+       {
+        "x": 525,
+        "y": -884,
+        "bulge": 0
+       },
+       {
+        "x": -525,
+        "y": -884,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -525,
+        "y": -884,
+        "bulge": 0
+       },
+       {
+        "x": 525,
+        "y": -884,
+        "bulge": 0
+       },
+       {
+        "x": 538.667801154,
+        "y": -311,
+        "bulge": -0.577350269
+       },
+       {
+        "x": -538.667801154,
+        "y": -311,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 538.667801154,
+        "y": -311,
+        "bulge": -0.577350269
+       },
+       {
+        "x": -538.667801154,
+        "y": -311,
+        "bulge": 0
+       },
+       {
+        "x": -528.275496309,
+        "y": -305,
+        "bulge": 0.577350269
+       },
+       {
+        "x": 528.275496309,
+        "y": -305,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 557.262729162,
+        "y": -248.109352276,
+        "bulge": -0.649407593
+       },
+       {
+        "x": -557.262729162,
+        "y": -248.109352276,
+        "bulge": 0
+       },
+       {
+        "x": -548.127274586,
+        "y": -244.041985845,
+        "bulge": 0.649407593
+       },
+       {
+        "x": 548.127274586,
+        "y": -244.041985845,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -675,
+       "y": 0
+      },
+      "end": {
+       "x": 675,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": 675
+      },
+      "end": {
+       "x": 0,
+       "y": -975
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -464,
+       "y": -900
+      },
+      "end": {
+       "x": -464,
+       "y": -884
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -436,
+       "y": -900
+      },
+      "end": {
+       "x": -436,
+       "y": -884
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -450,
+       "y": -928
+      },
+      "end": {
+       "x": -450,
+       "y": -856
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 436,
+       "y": -900
+      },
+      "end": {
+       "x": 436,
+       "y": -884
+      }
+     }
+    },
+    {
+     "role": "hidden",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 464,
+       "y": -900
+      },
+      "end": {
+       "x": 464,
+       "y": -884
+      }
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 450,
+       "y": -928
+      },
+      "end": {
+       "x": 450,
+       "y": -856
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "TRIYA_NOZZLE_SET_ON_OD114.3_T6.02_TS12_P150_PD230_TP12_W8_L400",
+   "description": "Set-on nozzle, section: neck OD 114.3, neck thickness 6.02, shell thickness 12, projection 150, pad diameter 230, pad thickness 12, weld leg 8, shell length shown 400",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 51.13,
+        "y": -12,
+        "bulge": 0
+       },
+       {
+        "x": 200,
+        "y": -12,
+        "bulge": 0
+       },
+       {
+        "x": 200,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 51.13,
+        "y": 0,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -51.13,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": -200,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": -200,
+        "y": -12,
+        "bulge": 0
+       },
+       {
+        "x": -51.13,
+        "y": -12,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 51.13,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 57.15,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 57.15,
+        "y": 150,
+        "bulge": 0
+       },
+       {
+        "x": 51.13,
+        "y": 150,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -51.13,
+        "y": 150,
+        "bulge": 0
+       },
+       {
+        "x": -57.15,
+        "y": 150,
+        "bulge": 0
+       },
+       {
+        "x": -57.15,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": -51.13,
+        "y": 0,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 57.15,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 115,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 115,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": 57.15,
+        "y": 12,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -57.15,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": -115,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": -115,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": -57.15,
+        "y": 0,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 57.15,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": 65.15,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": 57.15,
+        "y": 20,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -57.15,
+        "y": 20,
+        "bulge": 0
+       },
+       {
+        "x": -65.15,
+        "y": 12,
+        "bulge": 0
+       },
+       {
+        "x": -57.15,
+        "y": 12,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": 115,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 123,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": 115,
+        "y": 8,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LWPOLYLINE",
+      "vertices": [
+       {
+        "x": -115,
+        "y": 8,
+        "bulge": 0
+       },
+       {
+        "x": -123,
+        "y": 0,
+        "bulge": 0
+       },
+       {
+        "x": -115,
+        "y": 0,
+        "bulge": 0
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -51.13,
+       "y": -12
+      },
+      "end": {
+       "x": 51.13,
+       "y": -12
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -51.13,
+       "y": 0
+      },
+      "end": {
+       "x": 51.13,
+       "y": 0
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -51.13,
+       "y": 150
+      },
+      "end": {
+       "x": 51.13,
+       "y": 150
+      }
+     }
+    },
+    {
+     "role": "hatch",
+     "geom": {
+      "kind": "HATCH",
+      "pattern": "_USER",
+      "solid": false,
+      "associative": false,
+      "style": 0,
+      "patternType": 0,
+      "patternAngle": 0.785398163,
+      "patternScale": 4,
+      "double": false,
+      "loops": [
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 51.13,
+           "y": -12,
+           "bulge": 0
+          },
+          {
+           "x": 200,
+           "y": -12,
+           "bulge": 0
+          },
+          {
+           "x": 200,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 51.13,
+           "y": 0,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": -51.13,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": -200,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": -200,
+           "y": -12,
+           "bulge": 0
+          },
+          {
+           "x": -51.13,
+           "y": -12,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       }
+      ],
+      "patternLines": [
+       {
+        "angle": 0.785398163,
+        "base": {
+         "x": 0,
+         "y": 0
+        },
+        "offset": {
+         "x": -2.828427125,
+         "y": 2.828427125
+        },
+        "dashes": []
+       }
+      ],
+      "seedPoints": []
+     }
+    },
+    {
+     "role": "hatch",
+     "geom": {
+      "kind": "HATCH",
+      "pattern": "_USER",
+      "solid": false,
+      "associative": false,
+      "style": 0,
+      "patternType": 0,
+      "patternAngle": 2.35619449,
+      "patternScale": 4,
+      "double": false,
+      "loops": [
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 51.13,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 57.15,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 57.15,
+           "y": 150,
+           "bulge": 0
+          },
+          {
+           "x": 51.13,
+           "y": 150,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": -51.13,
+           "y": 150,
+           "bulge": 0
+          },
+          {
+           "x": -57.15,
+           "y": 150,
+           "bulge": 0
+          },
+          {
+           "x": -57.15,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": -51.13,
+           "y": 0,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       }
+      ],
+      "patternLines": [
+       {
+        "angle": 2.35619449,
+        "base": {
+         "x": 0,
+         "y": 0
+        },
+        "offset": {
+         "x": -2.828427125,
+         "y": -2.828427125
+        },
+        "dashes": []
+       }
+      ],
+      "seedPoints": []
+     }
+    },
+    {
+     "role": "hatch",
+     "geom": {
+      "kind": "HATCH",
+      "pattern": "_USER",
+      "solid": false,
+      "associative": false,
+      "style": 0,
+      "patternType": 0,
+      "patternAngle": 1.570796327,
+      "patternScale": 4,
+      "double": false,
+      "loops": [
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 57.15,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 115,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 115,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": 57.15,
+           "y": 12,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": -57.15,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": -115,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": -115,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": -57.15,
+           "y": 0,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       }
+      ],
+      "patternLines": [
+       {
+        "angle": 1.570796327,
+        "base": {
+         "x": 0,
+         "y": 0
+        },
+        "offset": {
+         "x": -4,
+         "y": 0
+        },
+        "dashes": []
+       }
+      ],
+      "seedPoints": []
+     }
+    },
+    {
+     "role": "hatch",
+     "geom": {
+      "kind": "HATCH",
+      "pattern": "SOLID",
+      "solid": true,
+      "associative": false,
+      "style": 0,
+      "patternType": 1,
+      "patternAngle": 0,
+      "patternScale": 1,
+      "double": false,
+      "loops": [
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 57.15,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": 65.15,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": 57.15,
+           "y": 20,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": -57.15,
+           "y": 20,
+           "bulge": 0
+          },
+          {
+           "x": -65.15,
+           "y": 12,
+           "bulge": 0
+          },
+          {
+           "x": -57.15,
+           "y": 12,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": 115,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 123,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": 115,
+           "y": 8,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       },
+       {
+        "flags": 3,
+        "polyline": {
+         "vertices": [
+          {
+           "x": -115,
+           "y": 8,
+           "bulge": 0
+          },
+          {
+           "x": -123,
+           "y": 0,
+           "bulge": 0
+          },
+          {
+           "x": -115,
+           "y": 0,
+           "bulge": 0
+          }
+         ],
+         "closed": true
+        }
+       }
+      ],
+      "patternLines": [],
+      "seedPoints": []
+     }
+    },
+    {
+     "role": "center",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": -26.2875
+      },
+      "end": {
+       "x": 0,
+       "y": 164.2875
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "TRIYA_SURF_ISO_MRR_38BBE39A",
+   "description": "Surface texture, ISO 1302: material removal required; Ra 0.8; method ground; height 2.5, extension 14",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": -2.020725942,
+       "y": 3.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 4.330127019,
+       "y": 7.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -2.020725942,
+       "y": 3.5
+      },
+      "end": {
+       "x": 2.020725942,
+       "y": 3.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 4.330127019,
+       "y": 7.5
+      },
+      "end": {
+       "x": 18.330127019,
+       "y": 7.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "TEXT",
+      "value": "ground",
+      "style": "",
+      "position": {
+       "x": 4.955127019,
+       "y": 8.125
+      },
+      "alignmentPoint": {
+       "x": 4.955127019,
+       "y": 8.125
+      },
+      "height": 2.5,
+      "rotation": 0,
+      "widthFactor": 1,
+      "oblique": 0,
+      "halign": 0,
+      "valign": 1,
+      "backward": false,
+      "upsideDown": false
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "TEXT",
+      "value": "Ra 0.8",
+      "style": "",
+      "position": {
+       "x": 4.594283101,
+       "y": 6.875
+      },
+      "alignmentPoint": {
+       "x": 4.594283101,
+       "y": 6.875
+      },
+      "height": 2.5,
+      "rotation": 0,
+      "widthFactor": 1,
+      "oblique": 0,
+      "halign": 0,
+      "valign": 3,
+      "backward": false,
+      "upsideDown": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "TRIYA_SURF_ISO_MRR_A569745C",
+   "description": "Surface texture, ISO 1302: material removal required; Ra 3.2; height 2.5, extension 14",
+   "parts": [
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": -2.020725942,
+       "y": 3.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 4.330127019,
+       "y": 7.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": -2.020725942,
+       "y": 3.5
+      },
+      "end": {
+       "x": 2.020725942,
+       "y": 3.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "LINE",
+      "start": {
+       "x": 4.330127019,
+       "y": 7.5
+      },
+      "end": {
+       "x": 18.330127019,
+       "y": 7.5
+      }
+     }
+    },
+    {
+     "role": "visible",
+     "geom": {
+      "kind": "TEXT",
+      "value": "Ra 3.2",
+      "style": "",
+      "position": {
+       "x": 4.594283101,
+       "y": 6.875
+      },
+      "alignmentPoint": {
+       "x": 4.594283101,
+       "y": 6.875
+      },
+      "height": 2.5,
+      "rotation": 0,
+      "widthFactor": 1,
+      "oblique": 0,
+      "halign": 0,
+      "valign": 3,
+      "backward": false,
+      "upsideDown": false
+     }
+    }
+   ]
+  }
+ ]
+}

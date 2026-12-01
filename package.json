@@ -50,6 +50,8 @@
     "fixtures:attributes": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/attributes/fixture.test.ts",
     "fixtures:health": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/export/constraint-groups.test.ts",
     "fixtures:library": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/library/fixture.test.ts",
+    "samples:library": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/library/test/samples.test.ts",
+    "samples:thumbnails": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/samples/thumbnails.test.ts",
     "fixtures:mleader": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/mleader/fixture.test.ts",
     "fixtures:page-setups": "TRIYA_UPDATE_FIXTURES=1 vitest run packages/testkit/src/page-setups/fixture.test.ts",
     "plotstyles:build": "TRIYA_UPDATE_PLOTSTYLES=1 vitest run packages/testkit/src/plot",

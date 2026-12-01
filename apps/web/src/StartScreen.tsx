@@ -3,14 +3,14 @@
 // from the default template, Templates..., Open drawing..., and Open PDF..., which opens a PDF
 // in a new drawing to red-line it, redline.ts), Learn (links opening the help's "Coming from
 // AutoCAD" guide, keyboard card and pages in the help tab, never a dialog over the start screen
-// (M10-17), and the project's pages), Recent drawings with their pictures, Samples from the public
-// corpus, and the privacy statement with the version.
-import { useId, useRef } from 'react';
+// (M10-17), and the project's pages), Recent drawings with their pictures, Samples (six drawings
+// made for Triya, M10-24), and the privacy statement with the version.
+import { useEffect, useId, useRef, useState } from 'react';
 import { RecentDrawings } from './RecentDrawings';
 import type { RecentEntry } from './recent';
 import { Icon } from './ribbon/Icon';
 import type { IconName } from './ribbon/icons';
-import { LEARN_LINKS, SAMPLES, type Sample } from './start-screen';
+import { LEARN_LINKS, SAMPLES, SAMPLES_SOURCE, type Sample } from './start-screen';
 
 export function StartScreen({
   recent,
@@ -99,17 +99,13 @@ export function StartScreen({
                       title={`${s.description} ${s.source}`}
                       onClick={() => onSample(s)}
                     >
-                      <span className="sample-picture">
-                        <img src={s.picture} alt="" draggable={false} />
-                      </span>
+                      <SamplePicture src={s.picture} />
                       <span className="sample-name">{s.name}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="start-note">
-                From the ezdxf examples and Triya’s test drawings, MIT licensed.
-              </p>
+              <p className="start-note">{SAMPLES_SOURCE}.</p>
             </section>
           </div>
         </div>
@@ -157,5 +153,24 @@ function Action({
         )}
       </button>
     </li>
+  );
+}
+
+/**
+ * A sample's picture, its placeholder (the card's empty drawing area, styles.css) shown until the
+ * picture is in, so a slow first visit shows six even cards rather than images popping in
+ * (M10-24). A picture that fails to load leaves the placeholder.
+ */
+function SamplePicture({ src }: { src: string }) {
+  const [loading, setLoading] = useState(true);
+  const img = useRef<HTMLImageElement>(null);
+  // A picture the browser already had can be complete before its load event is listened for.
+  useEffect(() => {
+    if (img.current?.complete && img.current.naturalWidth > 0) setLoading(false);
+  }, []);
+  return (
+    <span className="sample-picture" data-loading={loading ? '' : undefined}>
+      <img ref={img} src={src} alt="" draggable={false} onLoad={() => setLoading(false)} />
+    </span>
   );
 }

@@ -89,8 +89,8 @@ test('starts, opens drawings and draws a PDF underlay with no connection', async
   await topic.close();
 
   // A sample from the start screen opens from the cache (M7-07).
-  await page.getByTestId('start').getByRole('button', { name: 'Hatches' }).click();
-  await expectShown(page, 'hatches_2.dxf');
+  await page.getByTestId('start').getByRole('button', { name: 'Flanged shaft' }).click();
+  await expectShown(page, 'flanged-shaft.dxf');
   await openWithPicker(page, DWG);
   await expectShown(page, path.basename(DWG));
   await openWithPicker(page, DXF);

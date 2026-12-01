@@ -3471,6 +3471,180 @@
       "knownIssues": []
     },
     {
+      "path": "public/self-authored/samples/single-line.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "0ad47c450f8518e0e3b08a9daca413796a096dccaa33c0aa401882c4cb89c54e",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "blocks",
+        "attributes",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
+      "path": "public/self-authored/samples/pipe-rack.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "cc4040c69671f4b1fc4c9958422d3d3c4a646f6ec7a65c76db8e61a6a1c7e663",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "dimensions",
+        "hatch",
+        "blocks",
+        "mleader",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
+      "path": "public/self-authored/samples/house-plan.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "23a0c7eebd59a2a7d758792efe62211eceb7b9b57c6ac9d7935eaa0efa1a31d1",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "dimensions",
+        "hatch",
+        "blocks",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
+      "path": "public/self-authored/samples/pressure-vessel.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "8c14735ef72e1b84e798196c4ec28f316615c91d519dffefdb3716cc685f7602",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "dimensions",
+        "hatch",
+        "blocks",
+        "mleader",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
+      "path": "public/self-authored/samples/flanged-shaft.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "4335ab0b4b90f7d82f334036f61beaaba8caf8c3c6c196a670c9f3afef8fa0a2",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "dimensions",
+        "hatch",
+        "blocks",
+        "mleader",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
+      "path": "public/self-authored/samples/shaft-sheet.dxf",
+      "version": "AC1032",
+      "format": "dxf-ascii",
+      "source": "self-authored",
+      "license": "MIT",
+      "sha256": "d6dde07443f85008bb4df67927f33b0f57296977c4ddb0d15f066f70a05d2594",
+      "tags": [
+        "dxf-ascii",
+        "r2018",
+        "dimensions",
+        "hatch",
+        "blocks",
+        "attributes",
+        "layouts",
+        "viewports",
+        "mleader",
+        "samples"
+      ],
+      "references": [],
+      "tolerance": {
+        "pixelMismatch": 2,
+        "ssim": 0.95
+      },
+      "fonts": [
+        "simplex.shx",
+        "isocp.shx",
+        "romans.shx",
+        "arial.ttf"
+      ],
+      "knownIssues": []
+    },
+    {
       "path": "public/self-authored/viewport-overrides.dxf",
       "version": "AC1032",
       "format": "dxf-ascii",
