@@ -1,9 +1,10 @@
 // The ribbon (M7-01, UI_SPEC.md §2–§3, DEC-017): tabs over panels of items from
 // ribbon/ribbon.config.ts, laid out by ribbon/layout.ts for the viewport's breakpoint. When the
 // unprotected panels do not fit, one more of them gives up its room per render (measured before
-// paint) until they fit or none is left, after which they scroll sideways; Home's Draw, Modify
-// and Annotation panels never compress and never scroll. Double-clicking a tab minimizes the
-// ribbon to its tabs, as in AutoCAD; a tab clicked then pops its panels over the drawing.
+// paint) until they fit or none is left, after which whole panels go under the More Panels
+// button, the last first (M10-25); Home's Draw, Modify and Annotation panels never compress.
+// Double-clicking a tab minimizes the ribbon to its tabs, as in AutoCAD; a tab clicked then pops
+// its panels over the drawing.
 //
 // An item runs as the command typed at the command line would (`invoke`, cancelling a running
 // command unless it is transparent), then types its keywords; a toggle flips the drafting
