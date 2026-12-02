@@ -8,7 +8,7 @@ Draw (protected)
   small-label arc<arc> ▾ [arc-3p<arc>, arc-cse<arc-cse>]
   small-label rectangle<rectangle_landscape> ▾ [rectang<rectangle_landscape>, polygon<pentagon>]
   small-label ellipse<ellipse-center> ▾ [ellipse-center<ellipse-center>, ellipse-axis<ellipse-axis>, ellipse-arc<ellipse-arc>]
-  small-label hatch<hatch> ▾ [hatch-hatch<hatch>, gradient<gradient>]
+  small-label hatch<hatch> ▾ [hatch-hatch<hatch>, gradient<gradient>, boundary<boundary>, region<region>]
   small-label spline<spline-fit> ▾ [spline-fit<spline-fit>, spline-cv<spline-cv>]
   icon        xline<xline> ▾ [xline-xline<xline>, ray<ray>]
   icon        point<point> ▾ [point-multiple<point>, divide<divide>, measure<measure>]

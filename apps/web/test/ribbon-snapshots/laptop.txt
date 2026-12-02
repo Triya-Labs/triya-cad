@@ -8,7 +8,7 @@ Draw (protected)
   icon        arc<arc> ▾ [arc-3p<arc>, arc-cse<arc-cse>]
   icon        rectangle<rectangle_landscape> ▾ [rectang<rectangle_landscape>, polygon<pentagon>]
   icon        ellipse<ellipse-center> ▾ [ellipse-center<ellipse-center>, ellipse-axis<ellipse-axis>, ellipse-arc<ellipse-arc>]
-  icon        hatch<hatch> ▾ [hatch-hatch<hatch>, gradient<gradient>]
+  icon        hatch<hatch> ▾ [hatch-hatch<hatch>, gradient<gradient>, boundary<boundary>, region<region>]
   icon        spline<spline-fit> ▾ [spline-fit<spline-fit>, spline-cv<spline-cv>]
   icon        xline<xline> ▾ [xline-xline<xline>, ray<ray>]
   icon        point<point> ▾ [point-multiple<point>, divide<divide>, measure<measure>]
