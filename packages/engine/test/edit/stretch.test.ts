@@ -121,12 +121,12 @@ describe('stretchGeometry', () => {
     expect(g.kind === 'SPLINE' && g.fitPoints).toBeUndefined();
   });
 
-  it('leaves a hatch partly inside, saying why, and moves one wholly inside', () => {
-    const hatch = (x0: number): HatchGeometry => ({
+  it('stretches a non-associative hatch’s boundary points inside, and moves one wholly inside (M11-01, D-005)', () => {
+    const hatch = (x0: number, associative = false): HatchGeometry => ({
       kind: 'HATCH',
       pattern: 'SOLID',
       solid: true,
-      associative: false,
+      associative,
       style: 0,
       patternType: 1,
       patternAngle: 0,
@@ -139,20 +139,80 @@ describe('stretchGeometry', () => {
             closed: true,
             vertices: [
               { x: x0, y: 0, bulge: 0 },
-              { x: 10, y: 0, bulge: 0 },
+              { x: 10, y: 0, bulge: 0.5 },
               { x: 10, y: 5, bulge: 0 },
             ],
           },
+        },
+        {
+          flags: 1,
+          edges: [
+            { type: 'line', start: { x: x0 + 1, y: 1 }, end: { x: 8, y: 1 } },
+            { type: 'line', start: { x: 8, y: 1 }, end: { x: 8, y: 2 } },
+            { type: 'line', start: { x: 8, y: 2 }, end: { x: x0 + 1, y: 1 } },
+          ],
         },
       ],
       patternLines: [],
       seedPoints: [],
     });
-    expect(stretch(hatch(0))).toEqual({
+    // AutoCAD stretches a non-associative hatch's boundary vertices in the window, as a
+    // polyline's (an arc segment keeping its bulge), and the ends of an edge loop's lines.
+    const g = shape(hatch(0)) as HatchGeometry;
+    expect(g.loops[0]!.polyline!.vertices).toEqual([
+      { x: 0, y: 0, bulge: 0 },
+      { x: 12, y: 1, bulge: 0.5 },
+      { x: 12, y: 6, bulge: 0 },
+    ]);
+    expect(g.loops[1]!.edges).toEqual([
+      { type: 'line', start: { x: 1, y: 1 }, end: { x: 10, y: 2 } },
+      { type: 'line', start: { x: 10, y: 2 }, end: { x: 10, y: 3 } },
+      { type: 'line', start: { x: 10, y: 3 }, end: { x: 1, y: 1 } },
+    ]);
+    expect(stretch(hatch(6)).kind).toBe('move');
+    // An associative hatch follows its boundary objects, which Triya cannot regenerate it from
+    // (DEC-015): it moves only whole.
+    expect(stretch(hatch(0, true))).toEqual({
       kind: 'whole',
       reason: 'a hatch is only moved, with all of it in the window',
     });
-    expect(stretch(hatch(6)).kind).toBe('move');
+  });
+
+  it('leaves a hatch whose arc edge the window cuts, saying why', () => {
+    const g: HatchGeometry = {
+      kind: 'HATCH',
+      pattern: 'SOLID',
+      solid: true,
+      associative: false,
+      style: 0,
+      patternType: 1,
+      patternAngle: 0,
+      patternScale: 1,
+      double: false,
+      loops: [
+        {
+          flags: 1,
+          edges: [
+            { type: 'line', start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+            {
+              type: 'arc',
+              center: { x: 10, y: 5 },
+              radius: 5,
+              startAngle: -Math.PI / 2,
+              endAngle: Math.PI / 2,
+              ccw: true,
+            },
+            { type: 'line', start: { x: 10, y: 10 }, end: { x: 0, y: 0 } },
+          ],
+        },
+      ],
+      patternLines: [],
+      seedPoints: [],
+    };
+    expect(stretch(g)).toEqual({
+      kind: 'whole',
+      reason: 'a hatch is only moved, with all of it in the window',
+    });
   });
 });
 

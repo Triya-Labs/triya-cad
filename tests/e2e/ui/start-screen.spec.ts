@@ -148,6 +148,17 @@ test.describe('start screen', () => {
       ).toHaveAttribute('aria-selected', 'true');
       await expectDrawn(page, { timeout: 15_000 });
       await shot(page, `3-sample-${file.replace('.dxf', '')}`);
+      // M11-01 (I-001): the sample has AutoCAD's scale list, so the Model tab's status bar shows
+      // the Annotation Scale at CANNOSCALE 1:1, with Annotation Visibility and AutoScale.
+      if (space !== 'Model') {
+        await page
+          .getByRole('tablist', { name: 'Model and layouts' })
+          .getByRole('tab', { name: 'Model', exact: true })
+          .click();
+        await expectDrawn(page, { timeout: 15_000 });
+      }
+      await expect(page.getByRole('button', { name: 'Annotation Scale' })).toContainText('1:1');
+      await expect(page.getByRole('button', { name: 'Annotation Visibility' })).toBeVisible();
       expect(errors).toEqual([]);
     });
   }

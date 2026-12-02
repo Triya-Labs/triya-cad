@@ -53,6 +53,14 @@ test.describe('new drawings from templates', () => {
     await expect(log).toContainText('DWGTITLED = 0 (read only)');
     await enterCommand(page, 'DWGNAME');
     await expect(log).toContainText('DWGNAME = "Drawing1.dxf" (read only)');
+    // M11-01 (I-001): the template has AutoCAD's scale list, so the status bar shows the
+    // Annotation Scale (CANNOSCALE 1:1), and CANNOSCALE can be typed.
+    await expect(page.getByRole('button', { name: 'Annotation Scale' })).toContainText('1:1');
+    await enterCommand(page, 'CANNOSCALE');
+    await expect(page.getByTestId('command-prompt')).toContainText(
+      'Enter new value for CANNOSCALE',
+    );
+    await page.keyboard.press('Escape');
 
     await layoutTabs(page).filter({ hasText: 'Layout1' }).click();
     await expect(page.getByTestId('space')).toHaveText('PAPER');
