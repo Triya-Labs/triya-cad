@@ -160,9 +160,13 @@ test("the Health palette finds dimension overrides, inline fonts and AutoCAD's c
   await expect(fontRows.getByRole('row', { name: /^Consolas/ })).toContainText(
     'Inline in 1 object',
   );
-  await expect(fontRows.getByRole('row', { name: /^isocp\.shx/ })).toContainText(
-    'Inline in 1 object',
-  );
+  // isocp.shx draws with its bundled equivalent by design (DEC-114): substituted, not missing.
+  await expect(
+    palette
+      .getByRole('table', { name: 'Substituted fonts' })
+      .getByRole('row', { name: /^isocp\.shx/ }),
+  ).toContainText('Inline in 1 object');
+  await expect(fontRows.getByRole('row', { name: /^isocp\.shx/ })).toHaveCount(0);
   await expect(summary(references)).toHaveText('References (0)');
   await expect(references).toContainText('None: the drawing attaches no other files.');
   await expect(summary(overrides)).toHaveText('Dimension overrides (0)');
