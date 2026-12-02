@@ -251,7 +251,7 @@ test('drops fonts and a CTB, edits, saves and plots a PDF with no connection', a
     plot.getByRole('button', { name: 'OK' }).click(),
   ]);
   await expect(plot).toBeHidden();
-  expect(plotted.suggestedFilename()).toBe('hatch_text_box_in_hole-Model.pdf');
+  expect(plotted.suggestedFilename()).toBe('hatch_text_box_in_hole-2018-Model.pdf');
   const bytes = new Uint8Array(readFileSync((await plotted.path())!));
   expect(new TextDecoder().decode(bytes.subarray(0, 8))).toBe('%PDF-1.7');
   const pdf = await pdfSummary(bytes);
