@@ -121,16 +121,19 @@ export function AnnotationScaleControls({
 /**
  * The drawing's annotation scales, the current one checked, then Custom..., which opens the Edit
  * Drawing Scales dialog as AutoCAD's does (M6-02 part 22); Esc or a click elsewhere closes it.
+ * The status bar's Viewport Scale list is the same menu (M11-06), named by `label`.
  */
-function ScaleMenu({
+export function ScaleMenu({
   scales,
   current,
+  label = 'Annotation scales',
   onPick,
   onCustom,
   onClose,
 }: {
   scales: readonly string[];
-  current: string;
+  current: string | undefined;
+  label?: string;
   onPick: (name: string) => void;
   onCustom: () => void;
   onClose: () => void;
@@ -151,7 +154,7 @@ function ScaleMenu({
       ref={ref}
       className="osnap-menu annotation-scale-menu"
       role="menu"
-      aria-label="Annotation scales"
+      aria-label={label}
       onKeyDown={(e) => {
         const list = [...(ref.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
         const i = list.indexOf(document.activeElement as HTMLElement);

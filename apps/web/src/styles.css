@@ -1403,10 +1403,12 @@ button {
   margin-right: 8px;
 }
 
+/* 6 px between items, the toggles' own padding spacing their labels (M11-06: a layout's viewport
+   scale and lock must fit beside VPMAX at 1280 px). */
 .status-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   height: 26px;
   padding: 0 8px;
   background: var(--chrome-bg-raised);
@@ -1426,6 +1428,12 @@ button {
 
 .status-bar .space {
   font-weight: 600;
+}
+
+/* The status bar's items keep to one line (M11-06): a layout's viewport scale joined them. */
+.status-bar > *,
+.status-group > .status-toggle {
+  white-space: nowrap;
 }
 
 .space-canvas {
