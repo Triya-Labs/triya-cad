@@ -609,6 +609,10 @@ def header_dimvars(doc) -> None:
     for key in style.DXFATTRIBS._attribs:
         name = "$" + key.upper()
         value = style.dxf.get(key, style.dxf.get_default(key))
+        # $DIMJOGANG is in radians where ezdxf's DIMSTYLE attribute is not: ezdxf's header
+        # already has AutoCAD's 45°, which the style's own default means too.
+        if key == "dimjogang":
+            continue
         if key.startswith("dim") and name in h and isinstance(value, (int, float)):
             h[name] = value
 
