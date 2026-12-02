@@ -65,8 +65,8 @@ const GETTING_STARTED: ManualTopic = {
       title: 'Drawing precisely',
       items: [
         'Object snaps ([[F3]]), Ortho ([[F8]]), Polar tracking ([[F10]]) and object snap tracking ([[F11]]) are on the status bar. Shift+right-click at a point prompt opens the object snap menu.',
-        'Points are typed as `x,y`, `@dx,dy` relative to the last point or `@distance<angle`. With Dynamic Input on, a second point typed is relative unless it starts with `#`.',
-        'A distance typed alone at a point prompt goes that far towards the cursor: direct distance entry, with Ortho or Polar keeping the direction.',
+        'Points are typed as `x,y`, `@dx,dy` relative to the last point (the last vertex drawn, or the grip picked) or `@distance<angle`. With Dynamic Input on, a second point typed is relative unless it starts with `#`.',
+        'A distance typed alone at a point prompt goes that far towards the cursor: direct distance entry, with Ortho or Polar keeping the direction. On an object snap tracking or Extension path it goes that far along the path from the point acquired, as its tooltip measures.',
         'Snap ([[F9]]) and the grid ([[F7]]) are set in [Drafting Settings](#settings/drafting-settings).',
       ],
     },

@@ -38,6 +38,7 @@ import {
   type FieldEvent,
   type LayerNotifyEvent,
   type PlanUcs,
+  type TrackedPath,
 } from '@triya/engine';
 import {
   decodeRaster,
@@ -1591,6 +1592,8 @@ async function previewSpace(id: number): Promise<ViewReply> {
 
 /** The last world point the cursor was at on a canvas: direct distance entry aims at it. */
 let lastCursor: { x: number; y: number } | undefined;
+/** The tracking path that point was on, which a direct distance goes along (M11-05). */
+let lastAlong: TrackedPath | undefined;
 
 /** The user's .pat files (M1-50), read back from this device and handed to every renderer. */
 const patterns = new PatternStore(indexedDbPatterns());
@@ -3564,6 +3567,7 @@ export function App() {
         variables={variables}
         lines={commandLines}
         cursor={() => lastCursor}
+        along={() => lastAlong}
         onSettings={(tab) => {
           if (tab) optionsDialog.showTab(tab);
           void optionsDialog.show();
@@ -3940,8 +3944,12 @@ function ViewportCanvas({
   useEffect(() => {
     const c = new CanvasController(ref.current!, opened, block, {
       ...drawingHooks(id, opened),
-      onCursor: (p, ucs) => {
-        if (p) lastCursor = p;
+      onCursor: (p, ucs, along) => {
+        // Leaving the canvas for the command line keeps both, for the distance typed there.
+        if (p) {
+          lastCursor = p;
+          lastAlong = along;
+        }
         showCursor(p, ucs);
       },
       onError: (e) => store.failed(name, openError(name, e)),

@@ -4,7 +4,7 @@
 // The document's command engine runs here too (M2-02): the front-ends send `CommandInput`s and
 // hear `CommandOutput`s, each edit a command makes among them as its ChangeSet.
 import { builtinCommands } from '../commands/builtin';
-import { PromptBus, modelSpaceOf, type BusEvent } from '../commands/bus';
+import { PromptBus, modelSpaceOf, type BusEvent, type TrackedPath } from '../commands/bus';
 import type { PromptAnswer } from '../commands/prompt';
 import type { DesignCenterDrop } from '../commands/design-center';
 import type { ReferencePathEdit } from '../commands/reference-path';
@@ -606,6 +606,11 @@ export type CommandInput =
       readonly kind: 'submit';
       readonly text: string;
       readonly cursor?: Vec2;
+      /**
+       * The object snap tracking or Extension path the cursor is on (M11-05): a direct distance
+       * goes along it from where it starts.
+       */
+      readonly along?: TrackedPath;
       readonly seq?: number;
       /** What a relative point (`@`) in it counts from, where not the last point (M2-71). */
       readonly relativeTo?: Vec2;
@@ -1030,7 +1035,7 @@ export class EngineSession {
   command(input: CommandInput): Promise<void> {
     switch (input.kind) {
       case 'submit': {
-        if (input.cursor) this.#bus.pointer(input.cursor);
+        if (input.cursor) this.#bus.pointer(input.cursor, input.along);
         const done = this.#bus.submit(input.text, { relativeTo: input.relativeTo });
         const seq = input.seq;
         if (seq === undefined) return done;

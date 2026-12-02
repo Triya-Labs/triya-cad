@@ -225,6 +225,24 @@ describe('grips', () => {
     expect(bus.selection).toHaveLength(101);
     expect(grips.at(-1) ?? { ids: [] }).toMatchObject({ ids: [] });
   });
+
+  // M11-05 (D-001): picking a grip gives a point, the hot grip, which becomes LASTPOINT, so a
+  // typed `@x,y` counts from it (AutoCAD 2024 grip editing; the "pick grip, type @dx,dy" habit).
+  it('counts a typed @ from the hot grip, whatever LASTPOINT was', async () => {
+    const s = setup();
+    await s.bus.script(['ID', '150,100']);
+    await s.bus.selectAll();
+    await s.bus.pick({ x: 10.2, y: 0.1 }, { grip: 0.5 });
+    expect(s.bus.lastPoint).toEqual({ x: 10, y: 0 });
+    await s.bus.submit('@0,5');
+    expect(s.ends('20')).toEqual([0, 0, 10, 5]);
+    // MOVE by a typed @ from the hot grip too.
+    await s.bus.pick({ x: 0.1, y: 9.9 }, { grip: 0.5 });
+    await s.bus.submit('');
+    expect(s.bus.promptText).toMatch(/^Specify move point/);
+    await s.bus.submit('@3,0');
+    expect(s.ends('23')).toEqual([3, 0, 3, 10]);
+  });
 });
 
 describe('grip dimension input (M3-06 part 8, DYNDIGRIP)', () => {

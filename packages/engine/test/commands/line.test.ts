@@ -160,6 +160,28 @@ describe('LINE', () => {
     await bus.cancel();
     expect(added()).toEqual([]);
   });
+
+  // M11-05 (C-001): LASTPOINT follows the line's last vertex, as in AutoCAD, so a typed `@`
+  // counts from the rubber band's base after Undo and from the close point after Close.
+  it('counts a typed @ from the last vertex after Undo and from the start after Close', async () => {
+    const { bus, ends } = setup();
+    await bus.script(['LINE', '0,0', '100,0', '@0,50', 'U', '@10,0', '']);
+    expect(ends()).toEqual([
+      [0, 0, 100, 0],
+      [100, 0, 110, 0],
+    ]);
+    expect(bus.lastPoint).toEqual({ x: 110, y: 0 });
+    await bus.script(['LINE', '200,0', '300,0', '@0,50', 'C']);
+    expect(bus.lastPoint).toEqual({ x: 200, y: 0 });
+    await bus.script(['LINE', '@5,5', '@1,0', '']);
+    expect(ends().at(-1)).toEqual([205, 5, 206, 5]);
+  });
+
+  it('counts a typed @ from the line continued with Enter', async () => {
+    const { bus, ends } = setup();
+    await bus.script(['LINE', '0,0', '30,40', '', 'ID', '500,500', 'LINE', '', '@10,0', '']);
+    expect(ends().at(-1)).toEqual([30, 40, 40, 40]);
+  });
 });
 
 describe('currentLayer and modelSpaceOf', () => {

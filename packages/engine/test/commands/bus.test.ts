@@ -716,6 +716,34 @@ describe('PromptBus', () => {
     near(lines().slice(before)[0]!.end, { x: 10, y: 30 });
   });
 
+  // M11-05 (E-001): AutoCAD 2024 Help, "Use Object Snap Tracking": with a tracking path shown,
+  // a distance typed locates the point that far along the path from where it starts (the
+  // acquired point), as the tooltip's distance counts, not from the rubber band's base.
+  it('takes a direct distance along the tracking path the cursor is on, from its start', async () => {
+    const { bus, lines } = setup();
+    const before = lines().length;
+    await bus.script(['LINE', '20,40']);
+    // On the vertical path up from an acquired endpoint (100,0): the cursor at 100,30.
+    bus.pointer({ x: 100, y: 30 }, { from: { x: 100, y: 0 }, angle: Math.PI / 2 });
+    await bus.submit('40');
+    // An Extension path from 190,40 (along a line from 130,10), cursor anywhere on it.
+    const a = Math.atan2(30, 60);
+    bus.pointer(
+      { x: 190 + 16.9048 * Math.cos(a), y: 40 + 16.9048 * Math.sin(a) },
+      { from: { x: 190, y: 40 }, angle: a },
+    );
+    await bus.submit(String(Math.sqrt(500)));
+    // Off the paths again: towards the cursor from the base, as before.
+    bus.pointer({ x: 210, y: 80 });
+    await bus.submit('10');
+    bus.pointer(undefined);
+    await bus.submit('');
+    const drawn = lines().slice(before);
+    near(drawn[0]!.end, { x: 100, y: 40 });
+    near(drawn[1]!.end, { x: 210, y: 50 });
+    near(drawn[2]!.end, { x: 210, y: 60 });
+  });
+
   it('ends a command that throws, keeping and committing what it drew', async () => {
     const { bus, commits } = setup();
     await bus.script(['BOOM', '0,0']);

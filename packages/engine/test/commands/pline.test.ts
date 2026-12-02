@@ -465,4 +465,54 @@ describe('PLINE', () => {
     expect(steps.map((s) => s?.kind)).toEqual(['arc', 'keyword', 'enter']);
     expect(steps[1]).toEqual({ kind: 'keyword', keyword: 'Undo' });
   });
+
+  // M11-05 (C-001): LASTPOINT follows the polyline's last vertex, as in AutoCAD, so a typed `@`
+  // counts from the rubber band's base after Length, an arc segment and Undo.
+  it('counts a typed @ from the last vertex after Length, an arc and Undo', async () => {
+    const s = setup();
+    await s.bus.script(['PL', '0,0', '@100,0', 'L', '50', '@0,10', '']);
+    expect(s.vertices(0)).toEqual([
+      [0, 0, 0],
+      [100, 0, 0],
+      [150, 0, 0],
+      [150, 10, 0],
+    ]);
+    await s.bus.script([
+      'PL',
+      '0,100',
+      '@100,0',
+      'A',
+      'CE',
+      '100,150',
+      'A',
+      '90',
+      'L',
+      '@-10,0',
+      '',
+    ]);
+    expect(s.vertices(1).slice(2)).toEqual([
+      [150, 150, 0],
+      [140, 150, 0],
+    ]);
+    await s.bus.script(['PL', '0,300', '@100,0', 'U', '@0,10', '']);
+    expect(s.vertices(2)).toEqual([
+      [0, 300, 0],
+      [0, 310, 0],
+    ]);
+    expect(s.bus.lastPoint).toEqual({ x: 0, y: 310 });
+    // An arc's end typed with @ after a CEnter/Angle arc counts from that arc's end.
+    await s.bus.script(['PL', '0,500', '@100,0', 'A', 'CE', '100,550', 'A', '90', '@-50,50', '']);
+    expect(s.vertices(3).map(([x, y]) => [x, y])).toEqual([
+      [0, 500],
+      [100, 500],
+      [150, 550],
+      [100, 600],
+    ]);
+  });
+
+  it('leaves LASTPOINT at the start point after Close', async () => {
+    const s = setup();
+    await s.bus.script(['PL', '10,10', '@100,0', '@0,50', 'C']);
+    expect(s.bus.lastPoint).toEqual({ x: 10, y: 10 });
+  });
 });

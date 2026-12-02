@@ -103,6 +103,9 @@ export function lineCommand(last: LastDrawn = lastDrawn()): CommandDef {
       }
       for (;;) {
         const from = points.at(-1)!;
+        // LASTPOINT follows the last vertex, so a typed `@` counts from it after Undo or Enter's
+        // continuing as from a point given (M11-05, C-001).
+        ctx.setLastPoint(from);
         // The last line or arc drawn, when this one goes on from its end (POLARMODE 1).
         const segment = last.end && same(last.end.point, from) ? last.end : undefined;
         const a = yield ctx.prompt.point({
@@ -128,7 +131,11 @@ export function lineCommand(last: LastDrawn = lastDrawn()): CommandDef {
         const to = close ? points[0]! : a.kind === 'point' ? a.point : undefined;
         if (!to) return;
         draw(from, to);
-        if (close) return;
+        if (close) {
+          // AutoCAD's LASTPOINT after Close is the point closed to.
+          ctx.setLastPoint(to);
+          return;
+        }
         points.push(to);
       }
     },
