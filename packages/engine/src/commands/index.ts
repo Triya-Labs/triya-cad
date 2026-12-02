@@ -267,7 +267,9 @@ export {
 } from './reference-path';
 export { xbindCommand, type XbindRequest } from './xbind';
 export {
-  BUNDLED_LINETYPE_FILE,
+  DRAFTING_LINETYPE_FILES,
+  ISO_LINETYPE_FILE,
+  defaultLinetypeFile,
   linetypeCommand,
   linetypeRows,
   ltscaleCommand,

@@ -49,6 +49,7 @@ export function SelectLinetypeDialog({
   onOk,
   onCancel,
   files,
+  defaultFile,
   onLoad,
 }: {
   initial: Handle;
@@ -58,6 +59,8 @@ export function SelectLinetypeDialog({
   onCancel: () => void;
   /** The linetype files Load... reads (M5-08); without them Load... is greyed. */
   files?: LinetypeFiles | undefined;
+  /** The file Load... opens on: the drafting file for the drawing's units (M11-12). */
+  defaultFile?: string | undefined;
   /** Loads the linetypes picked; the handles of those loaded, or undefined when refused. */
   onLoad?: (linetypes: LinetypeDefinition[], reload: boolean) => Promise<Handle[] | undefined>;
 }) {
@@ -137,6 +140,7 @@ export function SelectLinetypeDialog({
       {loading && files && onLoad && (
         <LoadLinetypesDialog
           files={files}
+          defaultFile={defaultFile}
           loaded={linetypes.map((l) => l.name)}
           onOk={(defs, reload) => {
             setLoading(false);

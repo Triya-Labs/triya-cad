@@ -360,8 +360,9 @@ export type ViewRequest =
   /**
    * A linetype file (M5-08: -LINETYPE, the Linetype Manager's Set): `file` as the app finds it
    * among the bundled set and the user's .lin files, ignoring case, the extension optional; the
-   * bundled triya-iso.lin without one. Answered as `linetypeFile`, none when there is no such
-   * file.
+   * first bundled file without one (the engine names the file it wants: the drafting file for
+   * the drawing's units by default, M11-12). Answered as `linetypeFile`, none when there is no
+   * such file.
    */
   | { readonly op: 'linetypeFile'; readonly file?: string }
   /**

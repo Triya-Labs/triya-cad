@@ -7,6 +7,7 @@
 // hatch stored without them (`hatchLines`) and for hatches made in Triya (M4).
 
 import type { HatchGeometry, HatchLinesOf, HatchPatternLine } from '@triya/engine';
+import { PATTERN_ALIASES, type PatternAlias } from './aliases';
 import { TRIYA_ISO_PAT } from './bundled';
 import { TRIYA_MATERIALS_PAT } from './materials';
 import { hatchPattern, type HatchPatternOptions } from './pattern';
@@ -14,6 +15,8 @@ import { parsePat, patternLines, userDefinedLines, type PatFile, type PatPattern
 
 export class PatternLibrary {
   readonly #patterns = new Map<string, PatPattern>();
+  /** Other names for patterns (M11-12): AutoCAD's names for the bundled ones. */
+  readonly #aliases = new Map<string, PatternAlias>();
 
   /** A library of the given .pat sources, later ones winning on a shared name. */
   constructor(...sources: string[]) {
@@ -27,27 +30,61 @@ export class PatternLibrary {
     return file;
   }
 
+  /**
+   * Makes `alias.name` another name for the pattern `alias.target`. A pattern a file defines
+   * under that name wins over it, as a later file wins over an earlier one.
+   */
+  alias(alias: PatternAlias): void {
+    this.#aliases.set(alias.name.toUpperCase(), alias);
+  }
+
+  /**
+   * The pattern `name` names: one a file defines, else the one it is an alias of, under the
+   * alias's name, its description naming the pattern it stands for.
+   */
   get(name: string): PatPattern | undefined {
-    return this.#patterns.get(name.toUpperCase());
+    const key = name.toUpperCase();
+    return this.#patterns.get(key) ?? this.#aliased(key);
   }
 
-  /** The pattern names, as their files spell them. */
+  /** The pattern `name` is an alias of, or undefined (no alias, or a file defines `name`). */
+  aliasOf(name: string): string | undefined {
+    const key = name.toUpperCase();
+    if (this.#patterns.has(key)) return undefined;
+    return this.#aliased(key) && this.#aliases.get(key)!.target;
+  }
+
+  /** The pattern names, as their files spell them, then the aliases. */
   names(): string[] {
-    return [...this.#patterns.values()].map((p) => p.name);
+    return this.patterns().map((p) => p.name);
   }
 
-  /** The patterns, a later file's winning on a shared name. */
+  /** The patterns, a later file's winning on a shared name, then the aliases'. */
   patterns(): PatPattern[] {
-    return [...this.#patterns.values()];
+    const aliased: PatPattern[] = [];
+    for (const key of this.#aliases.keys()) {
+      const p = this.#patterns.has(key) ? undefined : this.#aliased(key);
+      if (p) aliased.push(p);
+    }
+    return [...this.#patterns.values(), ...aliased];
+  }
+
+  #aliased(key: string): PatPattern | undefined {
+    const a = this.#aliases.get(key);
+    const p = a && this.#patterns.get(a.target.toUpperCase());
+    return p && { name: a.name, description: `${p.description} (${p.name})`, lines: p.lines };
   }
 }
 
 /**
  * The bundled patterns: `assets/patterns/triya-iso.pat`, then the material and architectural
- * patterns of `triya-materials.pat` (M4-12).
+ * patterns of `triya-materials.pat` (M4-12), and AutoCAD's names for them (M11-12).
  */
-export const bundledPatterns = (): PatternLibrary =>
-  new PatternLibrary(TRIYA_ISO_PAT, TRIYA_MATERIALS_PAT);
+export const bundledPatterns = (): PatternLibrary => {
+  const library = new PatternLibrary(TRIYA_ISO_PAT, TRIYA_MATERIALS_PAT);
+  for (const a of PATTERN_ALIASES) library.alias(a);
+  return library;
+};
 
 /**
  * The pattern lines a pattern hatch draws: the ones it stores, or else its user-defined

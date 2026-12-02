@@ -125,18 +125,26 @@ function listKey(
 
 export function LoadLinetypesDialog({
   files,
+  defaultFile,
   loaded,
   onOk,
   onCancel,
 }: {
   files: LinetypeFiles;
+  /**
+   * The file shown first: the drafting file for the drawing's units (M11-12, H-003), as
+   * AutoCAD opens on acad.lin or acadiso.lin; the first bundled file without one.
+   */
+  defaultFile?: string | undefined;
   /** The names the drawing (or the manager) has loaded already. */
   loaded: readonly string[];
   onOk: (linetypes: LinetypeDefinition[], reload: boolean) => void;
   onCancel: () => void;
 }) {
   const [listed, setListed] = useState<readonly LinetypeFileSource[]>(() => files.list());
-  const [fileName, setFileName] = useState(() => findLinetypeFile(listed)?.name ?? '');
+  const [fileName, setFileName] = useState(
+    () => (findLinetypeFile(listed, defaultFile) ?? findLinetypeFile(listed))?.name ?? '',
+  );
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [anchor, setAnchor] = useState<string>();
   const [asking, setAsking] = useState<readonly string[]>();
@@ -710,6 +718,7 @@ export function LinetypeManagerDialog({
       {loading && (
         <LoadLinetypesDialog
           files={files}
+          defaultFile={request.defaultFile}
           loaded={rows.map((r) => r.name)}
           onOk={loadDone}
           onCancel={() => setLoading(false)}

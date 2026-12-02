@@ -35,10 +35,25 @@ describe('hatch patterns for Properties', () => {
   });
 
   it('says a name the library lacks is not there', () => {
-    expect(hatchPatternReply([], 'ANSI31', [])).toEqual({
+    expect(hatchPatternReply([], 'ANSI38', [])).toEqual({
       ok: false,
-      message: 'Pattern "ANSI31" is not in the pattern library.',
+      message: 'Pattern "ANSI38" is not in the pattern library.',
     });
+  });
+
+  it('places AutoCAD’s ANSI31 as TRIYA_LINES45, named ANSI31 and predefined (M11-12, F-006)', () => {
+    const at = [{ angle: 0, scale: 1, origin: { x: 0, y: 0 } }];
+    const r = hatchPatternReply([], 'ansi31', at);
+    const lines45 = hatchPatternReply([], 'TRIYA_LINES45', at);
+    expect(r).toMatchObject({ ok: true, pattern: { name: 'ANSI31', custom: false } });
+    if (r.ok && lines45.ok) expect(r.pattern!.lines).toEqual(lines45.pattern!.lines);
+    expect(hatchPatternNames([])).toContain('AR-CONC');
+    const list = hatchPatternListReply([]);
+    if (list.ok)
+      expect(list.patterns).toContainEqual({
+        name: 'ANSI31',
+        description: 'Lines at 45 degrees, 3 mm apart (TRIYA_LINES45)',
+      });
   });
 
   it('offers SOLID and the library’s names', () => {

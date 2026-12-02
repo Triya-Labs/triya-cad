@@ -9,9 +9,12 @@
 //     units for scaling PSLTSCALE). OK makes the changes as one LINETYPE undo step.
 //   - -LINETYPE: "Enter an option [?/Create/Load/Set]". ? lists a file's linetypes, Load loads the
 //     names typed (wild cards, commas) from a file, asking "Reload it?" for each one loaded
-//     already, Set makes one current (CELTYPE), loading it from the bundled file when the drawing
-//     lacks it. The file is asked for at the command line ("Enter name of linetype file"), the
-//     bundled triya-iso.lin by default; the app reads it (view request `linetypeFile`).
+//     already, Set makes one current (CELTYPE), loading it from the bundled files when the drawing
+//     lacks it. The file is asked for at the command line ("Enter name of linetype file"), by
+//     default the bundled drafting file for the drawing's units (M11-12, H-003): AutoCAD offers
+//     acadiso.lin or acad.lin as MEASUREMENT says, so Triya offers triya-drafting-iso.lin
+//     (millimetres) or triya-drafting.lin (inches), where DASHED, HIDDEN and CENTER are
+//     (DEC-073). The app reads it (view request `linetypeFile`).
 //   - -LINETYPE Create (M5-08 part 4): "Enter name of linetype to create", the file ("Enter name
 //     of linetype file", one of the user's .lin files, new or kept already; the bundled files are
 //     not changed), "Wish to overwrite it?" when the file defines the name already, "Descriptive
@@ -51,13 +54,31 @@ import {
 } from '../edit/linetypes';
 import type { CommandContext, CommandDef } from './command';
 import type { Prompt, PromptAnswer } from './prompt';
+import { metric } from '../edit/center-settings';
 import { wcmatch } from './modify/attributes';
 import { applyProperty } from './modify/property-edit';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
 
-/** The bundled linetype file, which -LINETYPE offers first (AutoCAD's acad.lin / acadiso.lin). */
-export const BUNDLED_LINETYPE_FILE = 'triya-iso.lin';
+/**
+ * The bundled drafting files (DEC-073), AutoCAD's acad.lin (inches) and acadiso.lin
+ * (millimetres): CENTER, DASHED, HIDDEN and PHANTOM with their 2 and X2 sizes.
+ */
+export const DRAFTING_LINETYPE_FILES = {
+  imperial: 'triya-drafting.lin',
+  metric: 'triya-drafting-iso.lin',
+} as const;
+
+/** The bundled ISO 128-20 file (TRIYA_ISO02W100 …), which acadiso.lin's ISO names stand for. */
+export const ISO_LINETYPE_FILE = 'triya-iso.lin';
+
+/**
+ * The file -LINETYPE and the Load dialog offer first: the drafting file for the drawing's units
+ * ($MEASUREMENT, else how it was opened), as AutoCAD offers acad.lin or acadiso.lin.
+ */
+export function defaultLinetypeFile(model: Parameters<typeof metric>[0]): string {
+  return metric(model) ? DRAFTING_LINETYPE_FILES.metric : DRAFTING_LINETYPE_FILES.imperial;
+}
 
 /** One linetype as the Linetype Manager lists it. */
 export interface LinetypeRow {
@@ -78,6 +99,8 @@ export interface LinetypeRequest {
   readonly linetypes: readonly LinetypeRow[];
   /** CELTYPE: ByLayer, ByBlock or a linetype's name. */
   readonly current: string;
+  /** The file Load... opens on: the drafting file for the drawing's units (M11-12). */
+  readonly defaultFile: string;
   /** LTSCALE, CELTSCALE and PSLTSCALE. */
   readonly ltscale: number;
   readonly celtscale: number;
@@ -215,31 +238,33 @@ function applyManager(ctx: CommandContext, a: LinetypeAnswer): void {
 /** A linetype file read by the app: its name as found and its definitions, or undefined. */
 async function readFile(
   ctx: CommandContext,
-  file: string | undefined,
+  file: string,
+  quiet = false,
 ): Promise<{ name: string; linetypes: readonly LinetypeDefinition[] } | undefined> {
-  const r = await ctx.view.request({ op: 'linetypeFile', ...(file ? { file } : {}) });
+  const r = await ctx.view.request({ op: 'linetypeFile', file });
   if (!r.ok) {
-    ctx.message(r.message);
+    if (!quiet) ctx.message(r.message);
     return undefined;
   }
   if (!r.linetypeFile) {
-    ctx.message(`Linetype file ${file ?? BUNDLED_LINETYPE_FILE} not found.`);
+    if (!quiet) ctx.message(`Linetype file ${file} not found.`);
     return undefined;
   }
   return r.linetypeFile;
 }
 
-/** "Enter name of linetype file <triya-iso.lin>:", read by the app. */
+/** "Enter name of linetype file <triya-drafting-iso.lin>:", read by the app. */
 async function* askFile(
   ctx: CommandContext,
 ): Sub<{ name: string; linetypes: readonly LinetypeDefinition[] } | undefined> {
+  const fallback = defaultLinetypeFile(ctx.model);
   const a = yield ctx.prompt.string({
     message: 'Enter name of linetype file',
-    defaultLabel: BUNDLED_LINETYPE_FILE,
+    defaultLabel: fallback,
     spaces: true,
   });
   if (a.kind !== 'string' && a.kind !== 'enter') return undefined;
-  const name = a.kind === 'string' && a.value.trim() !== '' ? a.value.trim() : undefined;
+  const name = a.kind === 'string' && a.value.trim() !== '' ? a.value.trim() : fallback;
   return readFile(ctx, name);
 }
 
@@ -314,9 +339,15 @@ async function* dashSet(ctx: CommandContext): Sub<void> {
       ctx.edit((b) => setCurrent(b, ctx, name));
       return;
     }
-    // AutoCAD looks for a linetype it lacks in its own file and loads it.
-    const file = await readFile(ctx, undefined);
-    const def = file?.linetypes.find((l) => upper(l.name) === upper(name));
+    // AutoCAD looks for a linetype it lacks in its own file (acad.lin or acadiso.lin, which
+    // hold the drafting and the ISO names) and loads it: Triya's drafting file for the drawing's
+    // units, then its ISO file.
+    let def: LinetypeDefinition | undefined;
+    for (const f of [defaultLinetypeFile(ctx.model), ISO_LINETYPE_FILE]) {
+      const file = await readFile(ctx, f, true);
+      def = file?.linetypes.find((l) => upper(l.name) === upper(name));
+      if (def) break;
+    }
     if (!def) {
       ctx.message(`Linetype ${name} not found.  Use the Load option to load it.`);
       continue;
@@ -418,6 +449,7 @@ function managerRequest(ctx: CommandContext, apply = false): LinetypeRequest {
     type: 'linetype',
     linetypes: linetypeRows(ctx),
     current: currentLinetypeName(ctx.model),
+    defaultFile: defaultLinetypeFile(ctx.model),
     ltscale: numberOf(h.get('$LTSCALE'), 1),
     celtscale: numberOf(h.get('$CELTSCALE'), 1),
     psltscale: h.get('$PSLTSCALE') !== 0,
