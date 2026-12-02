@@ -81,6 +81,7 @@ import { modelTiles, type ModelTile } from './canvas/views';
 import { CommandLine } from './CommandLine';
 import { TextEditor } from './TextEditor';
 import { AnnotationScaleControls } from './AnnotationScale';
+import { ViewportScaleControls, viewportScales } from './ViewportScale';
 import { AttributeDialogs } from './AttributeDialogs';
 import type { XrefFiles } from './XrefAttachDialog';
 import type { PdfAttachFiles } from './PdfAttachDialog';
@@ -693,6 +694,7 @@ engines.onCommand((doc, o) => {
   if (o.type === 'properties') propertySheets.set(doc, o.sheet);
   if (o.type === 'parameters') parameterRows.set(doc, o.rows, o.groups);
   if (o.type === 'ribbon-properties') ribbonPropertiesStore.set(doc, o.properties);
+  if (o.type === 'viewport-scale') viewportScales.set(doc, o.status);
   // A rollover tooltip's answer shows; a command starting takes it away (M2-35 part 21).
   if (o.type === 'rollover') rollovers.answer(doc, o.id, o.sheet);
   if (o.type === 'command-preview') {
@@ -1352,6 +1354,7 @@ async function closeDoc(id: number): Promise<boolean> {
   commandLines.forget(id);
   undoStates.forget(id);
   ribbonPropertiesStore.forget(id);
+  viewportScales.forget(id);
   parameterRows.forget(id);
   constraintBarStates.forget(id);
   runningCommands.forget(id);
@@ -4330,6 +4333,7 @@ function StatusBar({
             {inPaperSpace(doc) ? 'PAPER' : 'MODEL'}
           </span>
           {inLayout(doc) && <MaximizeViewportToggle doc={doc} />}
+          <ViewportScaleControls doc={doc} />
           <AnnotationScaleControls doc={doc} header={header} />
         </>
       )}

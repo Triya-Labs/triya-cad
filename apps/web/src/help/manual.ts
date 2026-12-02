@@ -218,7 +218,7 @@ const WORKFLOWS: ManualTopic = {
       items: [
         'A layout is a sheet of paper; its viewports show the model at a scale. The tabs under the drawing switch between Model and the layouts, and a drawing saved on a layout opens on it, as in AutoCAD; the + after the last tab adds a layout, and {LAYOUT} adds, copies, renames and deletes them. A new drawing from Triya ISO or Triya ANSI has Layout1 and Layout2, each an A3 (or Tabloid) sheet with one viewport, which zooms to the drawing the first time the layout is shown once something is drawn; {PAGESETUP} applies another sheet size (ISO A4 to A0, ANSI A to E), and {INSERT} places the TRIYA-TITLE-BLOCK and TRIYA-REVISION-TABLE blocks.',
         '{MVIEW} and {VPORTS} make viewports; double-click inside one (or {MSPACE}) to work in the model through it, outside (or {PSPACE}) to return to the paper. {VPMAX} enlarges the viewport to the drawing area for a while.',
-        'Each viewport keeps its scale; the status bar’s annotation scale sets the scale annotative text and dimensions show at.',
+        'Each viewport keeps its scale. With a viewport made current, or selected on the paper, the status bar shows its scale: pick one of the drawing’s scales from its list, and the padlock beside it locks the viewport’s display so the scale cannot change by accident (a locked viewport’s list is greyed until it is unlocked). The Properties palette ([[Ctrl+1]]) shows the same as Standard scale, Custom scale (paper units per model unit, or typed as 1:75) and Display locked, with On and Clipped. On the Model tab the status bar’s annotation scale sets the scale annotative text and dimensions show at.',
         '{PAGESETUP} sets each layout’s paper, plot area, scale and plot style table, kept for every plot.',
       ],
     },
@@ -303,7 +303,7 @@ const SETTINGS: ManualTopic = {
       items: [
         'The drafting aids are buttons, lit while on: SNAP ([[F9]]), GRID ([[F7]]), ORTHO ([[F8]]), POLAR ([[F10]]), OTRACK ([[F11]]), OSNAP ([[F3]]), DYN ([[F12]]), LWT (lineweights), TPY (transparency), QP (Quick Properties) and SC (selection cycling).',
         'OSNAP’s arrow lists the object snap modes to turn on and off one by one.',
-        'On the Model tab the annotation scale and its visibility; on a layout MODEL or PAPER, the viewport’s scale and VPMAX. PREVIEW shows the plot; the last button is Clean Screen.',
+        'On the Model tab the annotation scale and its visibility; on a layout MODEL or PAPER, VPMAX, and the scale and padlock of the viewport made current or selected. PREVIEW shows the plot; the last button is Clean Screen.',
         'The coordinates show where the cursor is; [[Ctrl+I]] turns them off and on, and `COORDS` chooses what they show.',
       ],
     },

@@ -106,6 +106,7 @@ import {
 } from '../properties/sheet';
 import { quickPropertySheet, rolloverSheet } from '../properties/quick';
 import { ribbonProperties, type RibbonProperties } from '../properties/ribbon';
+import { viewportScaleStatus, type ViewportScaleStatus } from '../properties/viewport';
 import { REVCLOUDGRIPS } from '../edit/revcloud';
 import { fieldEventChange, type FieldEvent } from '../edit/field-eval';
 import {
@@ -743,6 +744,17 @@ export type CommandInput =
    */
   | { readonly kind: 'ribbon-property'; readonly edit: PropertyEdit }
   /**
+   * The status bar's Viewport Scale list and Lock/Unlock Viewport button (M11-06) shown on a
+   * layout: while open, `viewport-scale` outputs follow the viewport made current, the selection
+   * and every change.
+   */
+  | { readonly kind: 'viewport-scale'; readonly open: boolean }
+  /**
+   * A Viewport Scale pick or a Lock/Unlock Viewport click: Standard scale or Display locked on
+   * the viewports the status bar shows, one undo step (`PromptBus.setViewportProperty`).
+   */
+  | { readonly kind: 'viewport-scale-edit'; readonly edit: PropertyEdit }
+  /**
    * The Properties palette's Vertex spinner (M2-35 part 8): the polyline vertex its sheet shows,
    * from 0, until the selection changes (another selection starts at the first vertex).
    */
@@ -807,6 +819,11 @@ export type CommandOutput =
   | { readonly type: 'properties'; readonly sheet: PropertySheet }
   /** The ribbon's Layers and Properties dropdowns (M7-02 part 3), while they are open. */
   | { readonly type: 'ribbon-properties'; readonly properties: RibbonProperties }
+  /**
+   * What the status bar's Viewport Scale list shows (M11-06), while it is open: null when there
+   * is no viewport made current or selected.
+   */
+  | { readonly type: 'viewport-scale'; readonly status: ViewportScaleStatus | null }
   /** The Parameters Manager's rows (M9-03 part 5) and group filters (part 12), while it is open. */
   | {
       readonly type: 'parameters';
@@ -868,6 +885,8 @@ export class EngineSession {
   /** The ribbon's dropdowns are shown: their properties are sent (M7-02 part 3). */
   #ribbon = false;
   #ribbonQueued = false;
+  #viewportScale = false;
+  #viewportScaleQueued = false;
   /** The Parameters Manager is open: its rows are sent (M9-03 part 5). */
   #parameters = false;
   /** The Block Editor's block when the palette's rows were last sent (M9-14). */
@@ -908,6 +927,8 @@ export class EngineSession {
             const id = this.#nextView++;
             this.#viewReplies.set(id, resolve);
             this.#emit({ type: 'view', id, request });
+            // MSPACE, PSPACE or VPMAX: the status bar's viewport scale follows the viewport.
+            if (request.op === 'viewport') this.#queueViewportScale();
           }),
       },
     });
@@ -967,6 +988,7 @@ export class EngineSession {
    */
   #queueSheet(): void {
     this.#queueRibbon();
+    this.#queueViewportScale();
     if (!this.#properties || this.#sheetQueued) return;
     this.#sheetQueued = true;
     void Promise.resolve().then(() => {
@@ -983,6 +1005,21 @@ export class EngineSession {
       this.#ribbonQueued = false;
       if (this.#ribbon) this.#sendRibbon();
     });
+  }
+
+  /** Sends the status bar's viewport scale once the change settles, as the sheet. */
+  #queueViewportScale(): void {
+    if (!this.#viewportScale || this.#viewportScaleQueued) return;
+    this.#viewportScaleQueued = true;
+    void Promise.resolve().then(() => {
+      this.#viewportScaleQueued = false;
+      if (this.#viewportScale) this.#sendViewportScale();
+    });
+  }
+
+  #sendViewportScale(): void {
+    const status = viewportScaleStatus(this.model, this.#bus.viewportScaleTargets());
+    this.#emit({ type: 'viewport-scale', status: status ?? null });
   }
 
   #sendRibbon(): void {
@@ -1090,6 +1127,7 @@ export class EngineSession {
           return Promise.resolve();
         }
         this.#space = input.block;
+        this.#queueViewportScale();
         // Objects are selected in one space: another layout shown starts with none (M2-03).
         const first = this.#firstShowing(input.block);
         if (!first) return this.#bus.clearSelection();
@@ -1138,6 +1176,12 @@ export class EngineSession {
         return Promise.resolve();
       case 'ribbon-property':
         return this.#bus.setProperty(input.edit).then(() => this.#queueSheet());
+      case 'viewport-scale':
+        this.#viewportScale = input.open;
+        if (input.open) this.#sendViewportScale();
+        return Promise.resolve();
+      case 'viewport-scale-edit':
+        return this.#bus.setViewportProperty(input.edit).then(() => this.#queueSheet());
       case 'property-editor':
         // The Linetype list's Other... (M5-08 part 2), or an MTEXT's Contents `...`.
         if (this.#filter === DIMCONSTRAINT_SHEET_TYPE) return Promise.resolve();

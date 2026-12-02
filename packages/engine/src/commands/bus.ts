@@ -1301,6 +1301,45 @@ export class PromptBus {
     });
   }
 
+  /**
+   * The viewports the status bar's Viewport Scale list and Lock/Unlock Viewport button show
+   * (M11-06): the layout viewport made current (MSPACE), else the viewports of the layout shown
+   * that are selected in paper space. None on the Model tab or in the Block Editor.
+   */
+  viewportScaleTargets(): EntityId[] {
+    if (this.#blockEditor) return [];
+    const current = this.#currentViewport();
+    if (current) return [current.id];
+    const sheet = this.#sheet();
+    return this.selection.filter((id) => {
+      const e = this.#model.entity(id);
+      return e?.geom.kind === 'VIEWPORT' && e.geom.id !== 1 && e.owner === sheet;
+    });
+  }
+
+  /**
+   * A status bar pick (M11-06): `edit` (Standard scale or Display locked) on the viewports
+   * `viewportScaleTargets` names, as the Properties palette makes it, one undo step; a running
+   * command is cancelled first, as the palette's edits cancel one. The selection stays.
+   */
+  setViewportProperty(edit: PropertyEdit): Promise<void> {
+    return this.#enqueue(async () => {
+      const ids = this.viewportScaleTargets();
+      if (ids.length === 0) return;
+      if (this.#stack.length > 0) await this.#cancel();
+      const def: CommandDef = {
+        name: 'PROPERTIES',
+        usesSelection: 'none',
+        keepsSelection: true,
+        // eslint-disable-next-line require-yield -- the status bar gave the value
+        async *run(ctx) {
+          await applyProperty(ctx, ids, edit, 'VIEWPORT');
+        },
+      };
+      await this.#start(def, false, false);
+    });
+  }
+
   /** The selection a running command's "Select objects" prompt is building, if one is open. */
   #selecting(): SelectionLoop | undefined {
     for (let i = this.#stack.length - 1; i >= 0; i--) {
