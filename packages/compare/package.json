@@ -1,6 +1,6 @@
 {
   "name": "@triya/compare",
-  "version": "0.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Drawing diff",
   "license": "MIT",

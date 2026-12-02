@@ -76,7 +76,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       <div className="about-body" tabIndex={0} aria-label="About">
         <section aria-label="Product">
           <p className="about-product">
-            <strong>Triya CAD</strong> v{__APP_VERSION__} beta
+            <strong>Triya CAD</strong> v{__APP_VERSION__}
           </p>
           <p>
             An Open Engineering Tools app, under the{' '}

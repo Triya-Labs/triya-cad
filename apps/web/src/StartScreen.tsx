@@ -115,7 +115,7 @@ export function StartScreen({
             to check for its own updates.
           </p>
           <p className="start-version">
-            Triya CAD v{__APP_VERSION__} beta · MIT licence · an Open Engineering Tools app
+            Triya CAD v{__APP_VERSION__} · MIT licence · an Open Engineering Tools app
           </p>
         </footer>
       </div>

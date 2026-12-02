@@ -231,7 +231,7 @@ If T2/T3 fail on the real corpus after Canvas 2D optimisation, that is the trigg
 
 ## 13. Release
 
-- No public beta. Ships on OET when §11 is met.
+- No public beta. Ships on OET when §11 is met. Before v1.0.0, `1.0.0-beta.N` pre-releases go to the drafter testers M10-03 invites, unannounced on OET (owner, 2026-12-02; DEC-110).
 - Repo private during development; made public (MIT) at a milestone of the owner's choosing.
 - Versioning: semver; `v1.0.0` = complete. Changelog maintained in `CHANGELOG.md`.
 

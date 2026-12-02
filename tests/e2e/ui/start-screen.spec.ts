@@ -8,11 +8,17 @@
 // then the true distance. The PDF underlay test drawing's page has a black 1 in grid; corners
 // (1, 1) and (3, 1) in are 50.8 mm apart, which the drafter says is 50.
 // TRIYA_SHOTS=<dir> saves the PR's screenshots.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet, EntityGeometry } from '@triya/engine';
 import { expectDrawn, expectInputsRead, expectShown } from '../app/page';
 import { startApp } from '../app/server';
+
+// The version as written, its pre-release part included (M10-32: no "beta" of the app's own).
+const { version } = JSON.parse(
+  readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 const PDF = path.join(
   import.meta.dirname,
@@ -99,7 +105,7 @@ test.describe('start screen', () => {
       .toBe(true);
     await expect(samples).toContainText('Drawn for Triya CAD, MIT licensed');
     await expect(s.getByText('Drawings never leave this device', { exact: false })).toBeVisible();
-    await expect(s.getByText(/v\d+\.\d+\.\d+ beta/)).toBeVisible();
+    await expect(s.getByText(`Triya CAD v${version} · MIT licence`)).toBeVisible();
     await shot(page, '1-start-screen');
 
     // The guide opens in the help tab, not a dialog over the start screen (M10-17).

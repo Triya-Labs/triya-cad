@@ -1,1 +1,0 @@
-- Large drawings open faster: the first canvas's render worker starts with the open and gets the drawing from the I/O worker while the page takes its own copy, and the DXF reader reads numbers from the file's bytes without making a string of each line (acad-ts patch 0193; DEC-100) (#702).

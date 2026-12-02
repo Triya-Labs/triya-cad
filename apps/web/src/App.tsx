@@ -3080,7 +3080,7 @@ export function App() {
           OET
         </a>
         <span className="app-name">Triya CAD</span>
-        <span className="badge">v{__APP_VERSION__} beta</span>
+        <span className="badge">v{__APP_VERSION__}</span>
         <OfflineStatus pwa={pwa} reserve={SERVICE_WORKER} />
         <button
           type="button"
