@@ -7,6 +7,7 @@
 // previous version red) objects; the filters narrow the list and hide the rest of the drawing;
 // Export DXF... saves it with its colours and Export PDF... plots them.
 import { copyFileSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfStrokeColors } from '../../../packages/testkit/src/pdf/read';
 import {
@@ -19,7 +20,7 @@ import {
   gridOff,
   openWithPicker,
 } from '../app/page';
-import { startApp } from '../app/server';
+import { CORPUS, startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
 test.beforeAll(async () => {
@@ -198,3 +199,170 @@ test('compares an original with its revision: overlay, list, filters, export', a
     4,
   );
 });
+
+/** Types an answer at the command line and waits for the prompt that follows it. */
+async function answer(page: Page, text: string, next: string | RegExp): Promise<void> {
+  await enterCommand(page, text);
+  await expect(prompt(page)).toHaveText(next);
+}
+
+/** Canvas pixels in a layer colour the house plan's blocks would take: yellow and cyan. */
+async function layerColours(page: Page): Promise<{ yellow: number; cyan: number; amber: number }> {
+  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const out = { yellow: 0, cyan: 0, amber: 0 };
+    // By hue, as `overlay` does: amber (ACI 40) has green at 0.75 of red, yellow (ACI 2) at 1.
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
+      if (r > 80 && g > 0.92 * r && g < 1.08 * r && b < 0.4 * r) out.yellow++;
+      else if (g > 80 && b > 0.92 * g && b < 1.08 * g && r < 0.4 * g) out.cyan++;
+      else if (r > 100 && r - b > 50 && g > 0.55 * r && g < 0.9 * r) out.amber++;
+    }
+    return out;
+  }, png);
+}
+
+/** Screenshots for the PR, taken when TRIYA_SCREENSHOTS names a folder. */
+async function shot(page: Page, name: string): Promise<void> {
+  const dir = process.env['TRIYA_SCREENSHOTS'];
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+}
+
+// M11-07 (H-001): the house plan's doors and windows are blocks drawn on layer 0 ByLayer, on the
+// layers A-DOOR (yellow) and A-GLAZ (cyan). In the compare drawing every reference shows its
+// status colour, its parts included: unchanged grey, the moved door amber (its previous place
+// red), the added door green; on screen, in the exported DXF and in the PDF.
+test('block references show their status colour, their contents included (H-001)', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize(DOCKED_PALETTES);
+  const sample = path.join(CORPUS, '../self-authored/samples/house-plan.dxf');
+  const original = test.info().outputPath('plan-A.dxf');
+  const revision = test.info().outputPath('plan-B.dxf');
+  copyFileSync(sample, original);
+  copyFileSync(sample, revision);
+  await page.goto(app.url);
+  await openWithPicker(page, original);
+  await expectShown(page, 'plan-A.dxf');
+  await openWithPicker(page, revision);
+  await expectShown(page, 'plan-B.dxf');
+  await gridOff(page);
+  // The kitchen door (hinge 7000,6050, 900 wide) moved 200 up; a door added east of the house.
+  await answer(page, 'MOVE', 'Select objects:');
+  await answer(page, 'W', 'Specify first corner:');
+  await answer(page, '6980,6030', 'Specify opposite corner:');
+  await answer(page, '7920,6970', /^Select objects:/);
+  await answer(page, '', /^Specify base point/);
+  await answer(page, '0,0', /^Specify second point/);
+  await answer(page, '0,200', 'Command:');
+  await answer(page, '-INSERT', /^Enter block name or \[\?\]/);
+  await answer(page, 'DOOR', /^Specify insertion point/);
+  await answer(page, '14000,2000', /^Enter X scale factor/);
+  await answer(page, '', /^Enter Y scale factor/);
+  await answer(page, '', /^Specify rotation angle/);
+  await answer(page, '', 'Command:');
+  await shot(page, 'revision');
+
+  await enterCommand(page, 'COMPARE');
+  const palette = page.getByRole('complementary', { name: 'Compare' });
+  await expect(palette).toBeVisible();
+  await palette.getByLabel('Original:').selectOption({ label: 'plan-A.dxf' });
+  await palette.getByRole('button', { name: 'Compare', exact: true }).click();
+  const name = 'Compare_plan-A_plan-B.dxf';
+  await expectShown(page, name);
+  // The difference list is what it was before M11-07.
+  await expect(palette.locator('.compare-summary')).toContainText(
+    `${name}: 1 added, 0 removed, 1 modified,`,
+  );
+  const rows = palette.getByRole('table', { name: 'Differences' }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Modified INSERT');
+  await expect(rows.nth(1)).toContainText('Added INSERT');
+
+  await run(page, 'ZOOM', 'E');
+  await expectDrawn(page);
+  await shot(page, 'compare-drawing');
+  // Before M11-07 the unchanged doors and windows drew in their layers' yellow and cyan (1,225
+  // and 3,883 pixels in the campaign's run), more than the amber of the one real change.
+  // The moved door's parts are on layer 0 ByLayer: before M11-07 it showed no amber at all.
+  await expect
+    .poll(
+      async () => {
+        const seen = await layerColours(page);
+        return { yellow: seen.yellow, cyan: seen.cyan, amber: seen.amber > 20 };
+      },
+      { timeout: 15_000 },
+    )
+    .toEqual({ yellow: 0, cyan: 0, amber: true });
+
+  // Export DXF...: the DOOR and WINDOW definitions' parts are ByBlock (62 = 0) in the saved file.
+  await page.evaluate(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  const saving = page.waitForEvent('download');
+  await palette.getByRole('button', { name: 'Export DXF...' }).click();
+  const file = test.info().outputPath('compare.dxf');
+  await (await saving).saveAs(file);
+  const lines = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  for (const block of ['DOOR', 'WINDOW']) {
+    const start = lines.findIndex(
+      (l, i) => l === 'BLOCK' && lines[i - 1] === '0' && blockName(lines, i) === block,
+    );
+    expect(start).toBeGreaterThan(0);
+    const end = lines.indexOf('ENDBLK', start);
+    // The definition's parts, as code/value pairs after the BLOCK entity's own.
+    const entities: string[] = [];
+    const colours: string[] = [];
+    let current = 'BLOCK';
+    for (let i = start - 1; i < end - 1; i += 2) {
+      const [code, value] = [lines[i], lines[i + 1]!];
+      if (code === '0') {
+        current = value;
+        if (value !== 'BLOCK') entities.push(value);
+      } else if (code === '62' && current !== 'BLOCK') colours.push(value);
+    }
+    expect(entities.length).toBeGreaterThan(1);
+    expect(colours).toEqual(entities.map(() => '0'));
+  }
+
+  // Export PDF..., with no plot style table (the sample's Model plots monochrome): grey, amber,
+  // green and red, never the layers' yellow or cyan.
+  await palette.getByRole('button', { name: 'Export PDF...' }).click();
+  const d = page.getByRole('dialog', { name: 'Save As PDF' });
+  await expect(d).toBeVisible();
+  await d.getByLabel('Export').selectOption('extents');
+  await d.getByLabel('Page setup').selectOption('override');
+  const override = page.getByRole('dialog', { name: 'Page Setup Override' });
+  await expect(override).toBeVisible();
+  await override.getByLabel('Plot style table').selectOption('');
+  await override.getByRole('button', { name: 'OK' }).click();
+  await expect(override).toBeHidden();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    d.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  const strokes = await pdfStrokeColors(new Uint8Array(readFileSync((await download.path())!)));
+  expect(strokes).toEqual(expect.arrayContaining(['#808080', '#ffbf00', '#00ff00', '#ff0000']));
+  expect(strokes).not.toContain('#ffff00');
+  expect(strokes).not.toContain('#00ffff');
+  await expect(prompt(page)).toHaveText('Command:');
+});
+
+/** The name (group 2) of the BLOCK whose `BLOCK` line is at `i`. */
+function blockName(lines: readonly string[], i: number): string | undefined {
+  for (let j = i + 1; j < lines.length - 1 && lines[j] !== '0'; j += 2)
+    if (lines[j] === '2') return lines[j + 1];
+  return undefined;
+}

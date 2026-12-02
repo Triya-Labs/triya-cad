@@ -11,7 +11,7 @@ import {
   marksShown,
   type CompareFilter,
 } from '../src/index';
-import { PAPER, WALLS, circle, drawing, ent, line, text } from './drawings';
+import { PAPER, WALLS, circle, drawing, ent, insert, line, text } from './drawings';
 
 const ORIGINAL: readonly EntityInit[] = [
   ent('A1', line(0, 0, 100, 0)),
@@ -138,6 +138,98 @@ describe('compareMarkup (M8-06)', () => {
     expect(Object.keys(m.change).length).toBeGreaterThan(0);
     expect(colorOf(b, 'A6')).toEqual({ kind: 'byLayer' });
     expect([...a.entities()]).toHaveLength(5);
+  });
+});
+
+describe('block references in the compare drawing (M11-07, H-001)', () => {
+  // A door drawn the usual way, on layer 0 ByLayer, with a part in a colour of its own, a nested
+  // reference (a handle, its part on layer 0) and attributes; the references are on Walls.
+  const BYBLOCK: Color = { kind: 'byBlock' };
+  const attribute = (handle: string, color: Color) => ({
+    handle,
+    tag: 'NO',
+    flags: 0,
+    value: 'D1',
+    style: '9',
+    position: { x: 0, y: 0 },
+    height: 2.5,
+    rotation: 0,
+    widthFactor: 1,
+    oblique: 0,
+    halign: 0,
+    valign: 0,
+    backward: false,
+    upsideDown: false,
+    layer: LAYER_0,
+    color,
+    linetype: 'ByLayer' as const,
+    lineweight: 'ByLayer' as const,
+    transparency: 'ByLayer' as const,
+    ltScale: 1,
+    visible: true,
+  });
+  const LAYER_0 = '10';
+  const doors = (moved: number, extra: EntityInit[] = []) =>
+    drawing({
+      blocks: [
+        { handle: '40', name: 'DOOR', basePoint: { x: 0, y: 0 } },
+        { handle: '50', name: 'HANDLE', basePoint: { x: 0, y: 0 } },
+      ],
+      entities: [
+        ent('51', circle(0, 0, 1), { owner: '50' }),
+        ent('41', line(0, 0, 0, 10), { owner: '40' }),
+        ent('42', circle(0, 0, 10), { owner: '40', color: { kind: 'aci', index: 5 } }),
+        ent(
+          '43',
+          { ...insert('50', 8), attributes: [attribute('44', { kind: 'aci', index: 2 })] },
+          { owner: '40' },
+        ),
+        ent(
+          'A1',
+          { ...insert('40'), attributes: [attribute('A2', { kind: 'byLayer' })] },
+          { layer: WALLS },
+        ),
+        ent('A3', insert('40', moved), { layer: WALLS }),
+        ...extra,
+      ],
+    });
+
+  it('draws every part of a reference in its status colour: the definitions follow ByBlock', () => {
+    const a = doors(100);
+    const b = doors(120, [ent('A4', insert('40', 200), { layer: WALLS })]);
+    const m = markup(a, b);
+    expect(m.items.map((i) => [i.status, i.b ?? i.a])).toEqual([
+      ['modified', 'A3'],
+      ['added', 'A4'],
+    ]);
+    expect(colorOf(b, 'A1')).toEqual(COMPARE_COLORS.unchanged);
+    expect(colorOf(b, 'A3')).toEqual(COMPARE_COLORS.modified);
+    expect(colorOf(b, 'A4')).toEqual(COMPARE_COLORS.added);
+    // Layer 0 ByLayer parts would take the reference's layer colour, and a part's own colour
+    // would stay: in the compare drawing every part of a definition is ByBlock, nested ones too.
+    for (const h of ['41', '42', '43', '51']) expect(colorOf(b, h)).toEqual(BYBLOCK);
+    const nested = b.entityByHandle('43')!.geom;
+    expect(nested.kind === 'INSERT' && nested.attributes.map((t) => t.color)).toEqual([BYBLOCK]);
+    // A reference's own attributes are drawn beside it, not through it: they take its colour.
+    const own = b.entityByHandle('A1')!.geom;
+    expect(own.kind === 'INSERT' && own.attributes.map((t) => t.color)).toEqual([
+      COMPARE_COLORS.unchanged,
+    ]);
+    // The moved door's previous version, pasted in red, uses the same (ByBlock) definition.
+    const previous = b.entityByHandle(m.items[0]!.marks[1]!)!;
+    expect(previous.color).toEqual(COMPARE_COLORS.previous);
+    expect(previous.geom.kind === 'INSERT' && previous.geom.block).toBe('40');
+    // The list and the marks are what they were: the parts of definitions are not marked.
+    expect(m.marks.map((k) => k.handle)).not.toContain('41');
+    expect(m.marks).toHaveLength(4);
+  });
+
+  it('leaves the original and the revision untouched', () => {
+    const a = doors(100);
+    const b = doors(120);
+    compareMarkup(a, b, compareDrawings(a, b));
+    expect(colorOf(b, '42')).toEqual({ kind: 'aci', index: 5 });
+    expect(colorOf(a, '41')).toEqual({ kind: 'byLayer' });
   });
 });
 
