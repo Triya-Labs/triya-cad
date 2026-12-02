@@ -51,4 +51,11 @@ export {
   type RibbonStyles,
 } from './ribbon';
 export * from './color-books';
+export {
+  CUSTOM_SCALE,
+  VIEWPORT_DISPLAY_LOCKED,
+  standardScaleOf,
+  viewportScaleStatus,
+  type ViewportScaleStatus,
+} from './viewport';
 export * from './match';

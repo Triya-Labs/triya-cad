@@ -1,7 +1,8 @@
 // A plotted PDF as a reader sees it (M2-17's Plot dialog test): pdf.js reads the bytes in Node and
 // reports the first page's size in millimetres, the page labels, how many paths and forms it
 // draws, and its text; M2-60 adds the PDF layers, the bookmarks and whether fonts are embedded;
-// M2-74 the page's links; M8-04 the colours the page strokes outside its forms.
+// M2-74 the page's links; M8-04 the colours the page strokes outside its forms; M11-06 the
+// widths of the paths it draws.
 import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 export interface PdfSummary {
@@ -81,6 +82,23 @@ export async function pdfStrokeColors(bytes: Uint8Array): Promise<string[]> {
       const [c] = ops.argsArray[i] as [string | ArrayLike<number>];
       out.push(typeof c === 'string' ? c.toLowerCase() : `#${Array.from(c, hex).join('')}`);
     }
+  });
+  return out;
+}
+
+/**
+ * The widths, in millimetres, of the paths the first page draws, as pdf.js bounds them: each
+ * constructPath's last argument is its [minX, minY, maxX, maxY] in points (M11-06: a viewport's
+ * scale read off its plot).
+ */
+export async function pdfPathWidths(bytes: Uint8Array): Promise<number[]> {
+  const pdf = await getDocument({ data: bytes.slice(), useWasm: false }).promise;
+  const ops = await (await pdf.getPage(1)).getOperatorList();
+  const out: number[] = [];
+  ops.fnArray.forEach((fn, i) => {
+    if (fn !== OPS.constructPath) return;
+    const box = (ops.argsArray[i] as unknown[]).at(-1) as ArrayLike<number> | null | undefined;
+    if (box && box.length === 4) out.push((box[2]! - box[0]!) / PT_PER_MM);
   });
   return out;
 }

@@ -53,6 +53,7 @@ import { multiLeaderMiscChange } from './multileader-misc';
 import { STYLE_KEY, multiLeaderStyleChange, multiLeaderStylesToMeasure } from './multileader-style';
 import type { GeneralProps } from './sheet';
 import { isXrefDependent } from '../model/xref';
+import { viewportChange } from './viewport';
 import {
   DIMVAR_DEFAULTS,
   DIMVAR_ROWS,
@@ -201,6 +202,10 @@ function typeRowChange(
 ): Change | undefined | 'invalid' {
   const g = e.geom;
   if (g.kind === 'HATCH') return hatchChange(e.id, g, key, v, patterns);
+  // M11-06: a viewport's On, Display locked, Standard scale and Custom scale.
+  const viewport = viewportChange(model, e, key, v);
+  if (viewport !== undefined)
+    return viewport === 'invalid' || !('geom' in viewport) ? viewport : geomPatch(viewport.geom);
   // M4-16 part 10: a table's Table Breaks rows.
   const broken = tableBreakChange(e, key, v);
   if (broken === 'invalid') return 'invalid';

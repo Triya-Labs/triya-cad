@@ -33,6 +33,15 @@ import type {
   Transparency,
 } from '../model/types';
 import { isXrefDependent } from '../model/xref';
+import { viewportScales } from '../commands/mview-place';
+import { viewportScale } from '../layout/viewport';
+import {
+  standardScaleOf,
+  standardScaleOptions,
+  viewportClipped,
+  viewportLockedFlag,
+  viewportOn,
+} from './viewport';
 import { currentProps } from './current';
 import { polylineArea, polylineLength } from './measure';
 import {
@@ -1469,9 +1478,51 @@ function typeSections(
       break;
     }
     case 'VIEWPORT': {
-      // AutoCAD 2024's palette for a viewport, Misc: UCS per viewport (UCSVP, DXF 71; M3-15),
-      // Yes to keep the viewport's own UCS, No to show model space's current one.
+      // AutoCAD 2024's palette for a viewport, Misc: On, Clipped, Display locked, Standard scale
+      // and Custom scale (M11-06, `./viewport`), then UCS per viewport (UCSVP, DXF 71; M3-15),
+      // Yes to keep the viewport's own UCS, No to show model space's current one. A locked
+      // display's scale rows are read only, as AutoCAD greys them.
+      const vp = (e: Entity) => geomOf<'VIEWPORT'>(e);
+      const scales = viewportScales(model);
+      const locked = es.every((e) => viewportLockedFlag(vp(e)));
       add('Misc', [
+        row(es, {
+          key: 'on',
+          label: 'On',
+          kind: 'choice',
+          options: YES_NO,
+          get: (e) => yesNo(viewportOn(vp(e))),
+        }),
+        row(es, {
+          key: 'clipped',
+          label: 'Clipped',
+          kind: 'choice',
+          readOnly: true,
+          options: YES_NO,
+          get: (e) => yesNo(viewportClipped(vp(e))),
+        }),
+        row(es, {
+          key: 'displayLocked',
+          label: 'Display locked',
+          kind: 'choice',
+          options: YES_NO,
+          get: (e) => yesNo(viewportLockedFlag(vp(e))),
+        }),
+        row(es, {
+          key: 'standardScale',
+          label: 'Standard scale',
+          kind: 'choice',
+          readOnly: locked,
+          options: standardScaleOptions(model),
+          get: (e) => standardScaleOf(scales, vp(e)),
+        }),
+        row(es, {
+          key: 'customScale',
+          label: 'Custom scale',
+          kind: 'number',
+          readOnly: locked,
+          get: (e) => viewportScale(vp(e)),
+        }),
         row(es, {
           key: 'ucsPerViewport',
           label: 'UCS per viewport',
