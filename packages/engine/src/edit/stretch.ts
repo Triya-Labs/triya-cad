@@ -12,9 +12,14 @@
 //   keeps in practice and what a drafter expects; the centre and radius follow from it.
 // - A spline's control points move; its fit data goes, as AutoCAD drops it when control points
 //   are edited. A spline kept only as fit points moves those.
-// - Dimensions, hatches, multilines, multileaders, regions, viewports and curve-fit polylines
-//   need their regeneration (M2-10, M4-07) to follow a stretched point: Triya moves them when
-//   the window holds all of them and leaves them otherwise, saying so.
+// - Dimensions, associative hatches, multilines, multileaders, regions, viewports and
+//   curve-fit polylines need their regeneration (M2-10, M4-07) to follow a stretched point:
+//   Triya moves them when the window holds all of them and leaves them otherwise, saying so.
+// - A non-associative hatch's boundary stretches as its boundary grips do (M11-01, D-005):
+//   a polyline loop's vertices inside move, an arc segment keeping its bulge, and so do the
+//   ends of an edge loop's lines, as AutoCAD stretches a hatch with no boundary objects to
+//   follow. An arc, ellipse or spline edge's ends are not free to move alone, so a hatch the
+//   window cuts at one of those moves only whole, as before.
 // - Dimensions are regenerated once a dimension engine is at hand (`dimensions`, M2-10 part 3):
 //   their definition points inside move, as AutoCAD 2024 stretches an associative dimension's
 //   definition points, and the dimension is drawn afresh. Text moved on its own (its DXF 11
@@ -26,7 +31,7 @@ import { ccwSweep } from '../geom/angle';
 import { bulgeArc } from '../geom/eval';
 import type { Vec2 } from '../geom/types';
 import { add, angleOf, distance, fromAngle, sub } from '../geom/vec';
-import type { EntityGeometry } from '../model/types';
+import type { EntityGeometry, HatchEdge, HatchGeometry, HatchLoop } from '../model/types';
 
 /** What stretching an object does: nothing, move it whole, or a new shape. */
 export type StretchResult =
@@ -221,6 +226,53 @@ function stretchDimension(g: EntityGeometry, inside: (p: Vec2) => boolean, d: Ve
   return { kind: 'shape', geom: out as unknown as EntityGeometry };
 }
 
+/**
+ * A non-associative hatch with its boundary points inside moved; undefined when the window cuts
+ * an arc, ellipse or spline edge (left to the whole-only rule).
+ */
+function stretchHatch(
+  g: HatchGeometry,
+  inside: (p: Vec2) => boolean,
+  d: Vec2,
+): StretchResult | undefined {
+  let moved = 0;
+  let total = 0;
+  // A curve edge moves only along with all the rest: one with its points inside while others
+  // stay would come apart from its loop.
+  let curveMoved = false;
+  const step = <P extends Vec2>(p: P): P => {
+    total++;
+    if (!inside(p)) return p;
+    moved++;
+    return { ...p, x: p.x + d.x, y: p.y + d.y };
+  };
+  const loops: HatchLoop[] = [];
+  for (const l of g.loops) {
+    if (l.polyline) {
+      loops.push({ ...l, polyline: { ...l.polyline, vertices: l.polyline.vertices.map(step) } });
+      continue;
+    }
+    const edges: HatchEdge[] = [];
+    for (const e of l.edges ?? []) {
+      if (e.type === 'line') {
+        edges.push({ ...e, start: step(e.start), end: step(e.end) });
+        continue;
+      }
+      const pts = e.type === 'spline' ? e.controlPoints : [e.center];
+      const n = pts.filter(inside).length;
+      total += pts.length;
+      moved += n;
+      if (n > 0) curveMoved = true;
+      edges.push(e);
+    }
+    loops.push({ ...l, edges });
+  }
+  if (moved === 0) return NONE;
+  if (moved === total) return MOVE;
+  if (curveMoved) return undefined;
+  return { kind: 'shape', geom: { ...g, loops } };
+}
+
 /** `g` with its points that `inside` takes moved by `d`. */
 export function stretchGeometry(
   g: EntityGeometry,
@@ -229,6 +281,10 @@ export function stretchGeometry(
   options: StretchOptions = {},
 ): StretchResult {
   if (options.dimensions && isDimension(g)) return stretchDimension(g, inside, d);
+  if (g.kind === 'HATCH' && !g.associative) {
+    const hatch = stretchHatch(g, inside, d);
+    if (hatch) return hatch;
+  }
   const whole =
     WHOLE[g.kind] ?? (g.kind === 'POLYLINE' && g.fit ? 'a curve-fit polyline' : undefined);
   if (whole) {

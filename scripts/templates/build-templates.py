@@ -21,6 +21,14 @@ DESCn, DATEn, BYn) are block definitions to insert, inserted nowhere.
 
 The linetypes are read from the bundled .lin files (DEC-073), millimetre or inch.
 
+M11-01 (the 1.0.0-beta.1 testing campaign's BUG-001, A-001, F-003, I-001; DEC-111): each drawing's
+Model tab plots, unchanged, its Extents fitted to its layouts' sheet and centred, with "Plot with
+plot styles" and "Plot object lineweights" on and monochrome.ctb, in its own paper units (AutoCAD
+2024 Help, "Plot Dialog Box": Fit to paper is the Model layout's default); the header's DIMVARs
+are the current dimension style's, so a new dimension has no style overrides; and the drawing has
+AutoCAD's default scale list (ACAD_SCALELIST: the ratio scales, and for an inch drawing the
+architectural ones too) with CANNOSCALE 1:1, so the status bar shows the annotation scale.
+
 Run from the repository root with the pinned ezdxf of scripts/dxf-audit/requirements.txt:
 
     python3 -I scripts/templates/build-templates.py
@@ -37,6 +45,10 @@ import sys
 from dataclasses import dataclass
 
 import ezdxf
+from ezdxf.entities import factory
+from ezdxf.lldxf.extendedtags import ExtendedTags
+from ezdxf.lldxf.tags import Tags
+from ezdxf.lldxf.types import DXFTag
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/templates"
@@ -433,6 +445,11 @@ def build(t: Template) -> None:
     title_block(doc, t)
     layouts(doc, t)
     page_setups(doc, t)
+    name, media, w, h = next(s for s in t.sheets if s[0] == t.layout_sheet)
+    unit = "MM" if t.paper_units == "mm" else "Inches"
+    model_page_setup(doc, t.paper_units, f"{media}_({w:.2f}_x_{h:.2f}_{unit})", (w, h))
+    header_dimvars(doc)
+    scale_list(doc, imperial=t.measurement == 0)
     # Model space shows its limits.
     doc.set_modelspace_vport(height=t.limits[1], center=(t.limits[0] / 2, t.limits[1] / 2))
     model_limits(doc, t.limits)
@@ -543,9 +560,118 @@ def build_blank(b: Blank) -> None:
         sheet.main_viewport().dxf.layer = "0"
     if doc.layers.has_entry("VIEWPORTS"):
         doc.layers.remove("VIEWPORTS")
+    model_page_setup(doc, b.paper_units, b.media, b.paper)
+    header_dimvars(doc)
+    scale_list(doc, imperial=b.measurement == 0)
     doc.set_modelspace_vport(height=b.limits[1], center=(b.limits[0] / 2, b.limits[1] / 2))
     model_limits(doc, b.limits)
     save(doc, b.file)
+
+
+# PLOTSETTINGS DXF 70 (ObjectARX AcDbPlotSettings): 4 PlotCentered, 16 UseStandardScale,
+# 32 PlotPlotStyles, 128 PrintLineweights, 1024 ModelType.
+MODEL_PLOT_FLAGS = 4 | 16 | 32 | 128 | 1024
+
+
+def model_page_setup(doc, paper_units: str, media: str, paper: tuple[float, float]) -> None:
+    """The Model tab's page setup (the Model LAYOUT's PLOTSETTINGS, M11-01): the drawing's
+    Extents, Fit to paper (DXF 75 = 0 "Scaled to Fit" with UseStandardScale) and centred, on the
+    layouts' sheet in the drawing's paper units, with plot styles (monochrome.ctb, as the layouts)
+    and lineweights. Unticking Fit plots 1 paper unit to 1 drawing unit: an inch drawing 1:1 in
+    inches."""
+    w, h = paper
+    k = 1.0 if paper_units == "mm" else 25.4
+    m = doc.modelspace().dxf_layout.dxf
+    m.plot_configuration_file = "DWG To PDF.pc3"
+    m.paper_size = media
+    # DXF 44/45 and the margins are millimetres; Triya's PDF plotter prints to the edge.
+    m.paper_width = w * k
+    m.paper_height = h * k
+    m.left_margin = m.bottom_margin = m.right_margin = m.top_margin = 0.0
+    m.plot_paper_units = 1 if paper_units == "mm" else 0
+    m.unit_factor = 1.0 if paper_units == "mm" else 1 / 25.4
+    m.plot_rotation = 0
+    m.plot_type = 1
+    m.standard_scale_type = 0
+    m.scale_numerator = 1.0
+    m.scale_denominator = 1.0
+    m.plot_layout_flags = MODEL_PLOT_FLAGS
+    m.current_style_sheet = "monochrome.ctb"
+
+
+def header_dimvars(doc) -> None:
+    """The header keeps the current dimension style's values, every one of them, as AutoCAD writes
+    a drawing whose dimension variables are the style's (F-003): a header variable other than the
+    style's would be a `<style overrides>` on each new dimension."""
+    h = doc.header
+    style = doc.dimstyles.get(h["$DIMSTYLE"])
+    # Every attribute DIMSTYLE has, set or not (unset, ezdxf writes its default).
+    for key in style.DXFATTRIBS._attribs:
+        name = "$" + key.upper()
+        value = style.dxf.get(key, style.dxf.get_default(key))
+        # $DIMJOGANG is in radians where ezdxf's DIMSTYLE attribute is not: ezdxf's header
+        # already has AutoCAD's 45°, which the style's own default means too.
+        if key == "dimjogang":
+            continue
+        if key.startswith("dim") and name in h and isinstance(value, (int, float)):
+            h[name] = value
+
+
+# AutoCAD's default scale list (what it writes into a new drawing; the ACadSharp samples' 33
+# SCALEs, packages/engine DEFAULT_SCALE_LIST): (name, paper units, drawing units). A metric drawing
+# has the ratio scales, an inch drawing the architectural ones after them.
+METRIC_SCALES = (
+    [("1:1", 1.0, 1.0)]
+    + [(f"1:{d}", 1.0, float(d)) for d in (2, 4, 5, 8, 10, 16, 20, 30, 40, 50, 100)]
+    + [(f"{p}:1", float(p), 1.0) for p in (2, 4, 8, 10, 100)]
+)
+IMPERIAL_SCALES = METRIC_SCALES + [
+    (f'{name}" = 1\'-0"', paper, 12.0)
+    for name, paper in (
+        ("1/128", 1 / 128),
+        ("1/64", 1 / 64),
+        ("1/32", 1 / 32),
+        ("1/16", 1 / 16),
+        ("3/32", 3 / 32),
+        ("1/8", 1 / 8),
+        ("3/16", 3 / 16),
+        ("1/4", 1 / 4),
+        ("3/8", 3 / 8),
+        ("1/2", 1 / 2),
+        ("3/4", 3 / 4),
+        ("1", 1.0),
+        ("1-1/2", 1.5),
+        ("3", 3.0),
+        ("6", 6.0),
+    )
+] + [("1\'-0\" = 1\'-0\"", 12.0, 12.0)]
+
+
+def scale_list(doc, imperial: bool) -> None:
+    """ACAD_SCALELIST's SCALE objects, keyed A0, A1, ... as AutoCAD keys them, and CANNOSCALE 1:1
+    (a DICTIONARYVAR). ezdxf has no SCALE class: each is written from its tags (AcDbScale: 70
+    flags, 300 name, 140 paper units, 141 drawing units, 290 is the unit scale)."""
+    scales = doc.rootdict.get_required_dict("ACAD_SCALELIST")
+    owner = scales.dxf.handle
+    for i, (name, paper, drawing) in enumerate(IMPERIAL_SCALES if imperial else METRIC_SCALES):
+        tags = Tags([
+            DXFTag(0, "SCALE"),
+            DXFTag(5, doc.entitydb.next_handle()),
+            DXFTag(330, owner),
+            DXFTag(100, "AcDbScale"),
+            DXFTag(70, 0),
+            DXFTag(300, name),
+            DXFTag(140, paper),
+            DXFTag(141, drawing),
+            DXFTag(290, 1 if name == "1:1" else 0),
+        ])
+        scale = factory.load(ExtendedTags(tags), doc)
+        doc.entitydb.add(scale)
+        doc.objects.add_object(scale)
+        scales.take_ownership(f"{chr(65 + i // 10)}{i % 10}", scale)
+    doc.rootdict.get_required_dict("AcDbVariableDictionary").set_or_add_dict_var(
+        "CANNOSCALE", "1:1"
+    )
 
 
 def model_limits(doc, limits: tuple[float, float]) -> None:

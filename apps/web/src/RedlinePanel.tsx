@@ -60,7 +60,7 @@ export function RedlinePanel({
           <p>
             Mark up <strong>{state.file}</strong>: what you draw goes on layer{' '}
             <strong>{REDLINE_LAYER}</strong> in red, over the page. Turn the layer off to see the
-            page alone; Plot prints the page with the markup.
+            page alone; Plot prints the page with the markup (plot style table None keeps it red).
           </p>
           <div className="redline-actions">
             {MARKUP.map((m) => (
