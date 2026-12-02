@@ -151,6 +151,19 @@ export type ParameterChangeResult =
     }
   | ConstraintRefusal;
 
+/**
+ * How constrained the geometry is (M11-10, finding D-003; PRD FR-X3 "DOF display"): the
+ * degrees of freedom the constrained groups have left (0: fully constrained; objects without
+ * any constraint are not counted), with how many constraints they hold and how many of those
+ * conflict or are redundant.
+ */
+export interface ConstraintStatus {
+  readonly dofs: number;
+  readonly constraints: number;
+  readonly conflicting: number;
+  readonly redundant: number;
+}
+
 /** The geometric constraint solver: `@triya/constraints`' ConstraintModel over PlaneGCS. */
 export interface ConstraintSolver {
   /**
@@ -203,6 +216,18 @@ export interface ConstraintSolver {
     lookup: (handle: Handle) => Entity | undefined,
     tolerance: Tolerance,
   ): DimensionAddResult;
+  /**
+   * How constrained the drawing's geometry is (M11-10): every constrained group, or with
+   * `entities` only the groups that hold one of them. Optional: a stand-in solver in a test
+   * may leave it out, and nothing is then shown.
+   */
+  status?(
+    constraints: readonly GeometricConstraintObject[],
+    dimensions: readonly ParameterObject[],
+    lookup: (handle: Handle) => Entity | undefined,
+    tolerance: Tolerance,
+    entities?: readonly Handle[],
+  ): ConstraintStatus;
   /** The drawing's parameters, as the Parameters Manager lists them (M9-03 part 5). */
   parameters(dimensions: readonly ParameterObject[]): readonly ParameterInfo[];
   /**

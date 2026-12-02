@@ -19,13 +19,17 @@ import type { HatchLinesOf } from '../edit/explode';
 import type { SpellService } from '../edit/spelling';
 import {
   constraintEditorBlock,
+  dimensionalConstraints,
+  geometricConstraints,
   parameterGroups,
   parameterObjects,
   unlistedParameters,
   type ConstraintService,
+  type ConstraintStatus,
   type ParameterGroupInfo,
   type ParameterInfo,
 } from '../edit/constraints';
+import { toleranceFor } from '../commands/modify/offset';
 import { deleteConstraintsCommand } from '../commands/constraint-bar';
 import { clearDimensionOverridesCommand } from '../commands/modify/dimension-edit';
 import { parameterEditCommand, type ParameterEdit } from '../commands/parameters';
@@ -750,6 +754,11 @@ export type CommandInput =
    */
   | { readonly kind: 'viewport-scale'; readonly open: boolean }
   /**
+   * The status bar's degrees of freedom (M11-10, D-003): while open, `constraint-status`
+   * outputs follow the selection, every change and undo.
+   */
+  | { readonly kind: 'constraint-status'; readonly open: boolean }
+  /**
    * A Viewport Scale pick or a Lock/Unlock Viewport click: Standard scale or Display locked on
    * the viewports the status bar shows, one undo step (`PromptBus.setViewportProperty`).
    */
@@ -799,6 +808,9 @@ export type CommandInput =
  * it), and a finished command's record as its name only (the undo stack, M2-05, stays here;
  * its state goes out as `undo`, for the undo/redo buttons).
  */
+/** The status bar's degrees of freedom (M11-10): whose they are, the selection's or the drawing's. */
+export type ConstraintStatusShown = ConstraintStatus & { readonly scope: 'selection' | 'drawing' };
+
 export type CommandOutput =
   | Exclude<BusEvent, { readonly type: 'commit' }>
   | { readonly type: 'commit'; readonly command: string }
@@ -824,6 +836,12 @@ export type CommandOutput =
    * is no viewport made current or selected.
    */
   | { readonly type: 'viewport-scale'; readonly status: ViewportScaleStatus | null }
+  /**
+   * How constrained the geometry is (M11-10), while the status bar asks: the selection's
+   * constrained groups when it holds a constrained object, else the drawing's (the Block
+   * Editor's block's while it is open); null when there are no constraints.
+   */
+  | { readonly type: 'constraint-status'; readonly status: ConstraintStatusShown | null }
   /** The Parameters Manager's rows (M9-03 part 5) and group filters (part 12), while it is open. */
   | {
       readonly type: 'parameters';
@@ -887,6 +905,11 @@ export class EngineSession {
   #ribbonQueued = false;
   #viewportScale = false;
   #viewportScaleQueued = false;
+  /** The status bar shows the degrees of freedom (M11-10). */
+  #constraintStatus = false;
+  #constraintStatusQueued = false;
+  /** Counts the sends, so a solve that finishes after a later one began is not shown. */
+  #constraintStatusSeq = 0;
   /** The Parameters Manager is open: its rows are sent (M9-03 part 5). */
   #parameters = false;
   /** The Block Editor's block when the palette's rows were last sent (M9-14). */
@@ -946,6 +969,7 @@ export class EngineSession {
       // the palette lists the block's parameters there and the drawing's out of it.
       else if (e.type === 'end' && constraintEditorBlock(this.model) !== this.#parametersEditor) {
         this.#queueParameters();
+        this.#queueConstraintStatus();
       }
     });
   }
@@ -989,6 +1013,7 @@ export class EngineSession {
   #queueSheet(): void {
     this.#queueRibbon();
     this.#queueViewportScale();
+    this.#queueConstraintStatus();
     if (!this.#properties || this.#sheetQueued) return;
     this.#sheetQueued = true;
     void Promise.resolve().then(() => {
@@ -1015,6 +1040,54 @@ export class EngineSession {
       this.#viewportScaleQueued = false;
       if (this.#viewportScale) this.#sendViewportScale();
     });
+  }
+
+  /** Sends the status bar's degrees of freedom once the change or selection settles. */
+  #queueConstraintStatus(): void {
+    if (!this.#constraintStatus || this.#constraintStatusQueued) return;
+    this.#constraintStatusQueued = true;
+    void Promise.resolve().then(() => {
+      this.#constraintStatusQueued = false;
+      return this.#constraintStatus ? this.#sendConstraintStatus() : undefined;
+    });
+  }
+
+  /**
+   * The degrees of freedom the solver works out (PRD FR-X3): of the constrained groups the
+   * selection holds an object of, else of the drawing's. A drawing without constraints sends
+   * null without loading the solver.
+   */
+  async #sendConstraintStatus(): Promise<void> {
+    const seq = ++this.#constraintStatusSeq;
+    const send = (status: ConstraintStatusShown | null) => {
+      if (seq === this.#constraintStatusSeq) this.#emit({ type: 'constraint-status', status });
+    };
+    const geometric = geometricConstraints(this.model);
+    if (geometric.length === 0 && dimensionalConstraints(this.model).length === 0) {
+      return send(null);
+    }
+    const selected = this.#bus.selection.flatMap((id) => this.model.entity(id)?.handle ?? []);
+    let solver;
+    try {
+      solver = await this.#services.constraints?.();
+    } catch {
+      // No solver: the commands say why when they need it; the status bar shows nothing.
+    }
+    if (!solver?.status) return send(null);
+    const dims = parameterObjects(this.model);
+    const lookup = (h: Handle) => this.model.entityByHandle(h);
+    // The drawing's tolerance (DEC-036), as the constraint commands take it.
+    const tol = toleranceFor(this.model, {
+      kind: 'LINE',
+      start: { x: 0, y: 0 },
+      end: { x: 1, y: 1 },
+    });
+    if (selected.length > 0) {
+      const own = solver.status(geometric, dims, lookup, tol, selected);
+      if (own.constraints > 0) return send({ ...own, scope: 'selection' });
+    }
+    const all = solver.status(geometric, dims, lookup, tol);
+    send(all.constraints > 0 ? { ...all, scope: 'drawing' } : null);
   }
 
   #sendViewportScale(): void {
@@ -1179,6 +1252,10 @@ export class EngineSession {
       case 'viewport-scale':
         this.#viewportScale = input.open;
         if (input.open) this.#sendViewportScale();
+        return Promise.resolve();
+      case 'constraint-status':
+        this.#constraintStatus = input.open;
+        if (input.open) return this.#sendConstraintStatus();
         return Promise.resolve();
       case 'viewport-scale-edit':
         return this.#bus.setViewportProperty(input.edit).then(() => this.#queueSheet());

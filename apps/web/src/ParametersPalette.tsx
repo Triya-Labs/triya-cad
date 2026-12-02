@@ -32,6 +32,7 @@ import {
 } from 'react';
 import type { Handle, ParameterEdit, ParameterGroupInfo, ParameterInfo } from '@triya/engine';
 import type { OpenDocument } from './documents';
+import { ConstraintStatusLine } from './ConstraintStatus';
 import { engines } from './engine/registry';
 import { RenameField } from './LayerFilterTree';
 import {
@@ -725,6 +726,7 @@ export function ParametersPalette({ doc, onClose }: { doc: OpenDocument; onClose
           </div>
         )}
       </div>
+      <ConstraintStatusLine doc={doc} />
       {menu && (
         <ParameterMenu
           label={menu.kind === 'row' ? `Parameter ${menu.row.name}` : `Filter ${menu.node.name}`}
