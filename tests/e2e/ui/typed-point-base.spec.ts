@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet } from '@triya/engine';
 import path from 'node:path';
-import { DXF, expectShown, openWithPicker, viewOf } from '../app/page';
+import { DXF, expectInputsRead, expectShown, openWithPicker, viewOf } from '../app/page';
 import { startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
@@ -24,10 +24,14 @@ const tip = (page: Page) => page.getByTestId('autosnap-tip');
 /** Focus to the command line, as a drafter clicks into it to type there. */
 const commandLine = (page: Page) => page.locator('#command-input').click();
 
-/** Keys typed where the focus is (the canvas's Dynamic Input, or the command line), then Enter. */
+/**
+ * Keys typed where the focus is (the canvas's Dynamic Input, or the command line), then Enter;
+ * waits for the engine to read them (TESTING.md §7), so the prompt before cannot pass for `next`.
+ */
 async function type(page: Page, text: string, next: string): Promise<void> {
   if (text) await page.keyboard.type(text);
   await page.keyboard.press('Enter');
+  await expectInputsRead(page);
   await expect(prompt(page)).toHaveText(next);
 }
 
@@ -151,9 +155,9 @@ test('C-001 and D-001: a typed @ counts from the last vertex and from the hot gr
   await type(page, 'L', 'Specify first point:');
   await type(page, at(0, 0), 'Specify next point or [Undo]:');
   await type(page, at(100, 0), 'Specify next point or [Undo]:');
-  await type(page, '@0,50', 'Specify next point or [Undo]:');
+  await type(page, '@0,50', 'Specify next point or [Close/Undo]:');
   await type(page, 'U', 'Specify next point or [Undo]:');
-  await type(page, '@10,0', 'Specify next point or [Undo]:');
+  await type(page, '@10,0', 'Specify next point or [Close/Undo]:');
   await type(page, '', 'Command:');
   expect(await lines(page)).toEqual([
     [0, 0, 100, 0],
