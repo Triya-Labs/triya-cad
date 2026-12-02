@@ -773,6 +773,8 @@ Every task has: **ID**, **title**, **acceptance** (what the test proves), option
 
 - [ ] **M11-22** WebKit degraded-plot flake (found by M11-02, #739): `tests/e2e/browsers/degraded.spec.ts` "plots the drawing to a PDF that downloads" timed out in `page.goto` (90 s) on WebKit once in CI (run 46859519704, job `build · offline · io`) on a commit that changed only `docs/ROADMAP.md`, and passed on the next commit. Find why the page load can hang on WebKit and fix it. **Acceptance:** the cause named in the PR; the WebKit spec green in 20 repeated CI runs.
 
+- [ ] **M11-23** Table cell-style spec flake (found by M11-06, #743): `tests/e2e/ui/table-cell-styles.spec.ts` "Set cell styles, Cell Style and title rows inserted" failed once in CI (run 46910478977, `fidelity · ui · shard 3/3`) at line 168: the data cell clicked at row 2, column 1 took the Header style in column 2 (`['-', '-', 'header', '-']`), on a commit that changed no table code, and passed 3 of 3 locally. Find why the click picks the next column (a view or row heights read before the table settles after the title row's text) and fix it. **Acceptance:** the cause named in the PR; the spec green in 20 repeated CI runs.
+
 - [ ] **M11-20** Retest (all findings): two testing threads rerun the campaign's scripts (`/mnt/project-files/testing/scripts/`) for areas A–E and F–I on the fixed main, mark each finding fixed or still open in the bug register, and update the test report; no code changes in this task. **Acceptance:** every P1 and P2 confirmed fixed, or carried forward as a new roadmap task with a reason.
 
 ---
