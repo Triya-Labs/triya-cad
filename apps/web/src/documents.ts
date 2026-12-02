@@ -2,7 +2,7 @@
 // useSyncExternalStore: only the chrome (tabs, start screen, banners) subscribes.
 import type { ChangeSet, DocumentInit, Layout } from '@triya/engine';
 import type { OpenResult } from '@triya/io';
-import type { DrawingFile } from './save';
+import type { DrawingFile, SaveHandle } from './save';
 
 export interface OpenDocument {
   readonly id: number;
@@ -105,6 +105,25 @@ const layoutShown = (opened: OpenResult, block: string) =>
 
 /** The drawing has changes no save holds (M2-13). */
 export const isDirty = (d: OpenDocument): boolean => d.edits !== d.savedEdits;
+
+/**
+ * The drawing among `docs` open from the file `handle` names (M11-08, B-001): the file it was
+ * opened from or its last Save As wrote. Opening it again shows that drawing's tab instead of a
+ * second copy whose save would silently replace the first's (AutoCAD 2024 offers such a file
+ * read-only; Triya keeps one editable copy). A browser that cannot compare handles
+ * (`isSameEntry`), or refuses to, finds none.
+ */
+export async function alreadyOpen(
+  docs: readonly OpenDocument[],
+  handle: SaveHandle,
+): Promise<OpenDocument | undefined> {
+  if (!handle.isSameEntry) return undefined;
+  for (const d of docs) {
+    const h = d.file?.handle;
+    if (h && (await handle.isSameEntry(h).catch(() => false))) return d;
+  }
+  return undefined;
+}
 
 /**
  * The drawing's layouts as they are now: as opened, with what the engine's change sets carried

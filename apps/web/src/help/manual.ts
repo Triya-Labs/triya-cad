@@ -140,6 +140,7 @@ const WORKFLOWS: ManualTopic = {
         '{MATCHPROP} copies the properties of one object to others; {PROPERTIES} ([[Ctrl+1]]) shows and edits everything an object has, several at a time.',
         '{GROUP} keeps objects together for selection; {DRAWORDER} puts objects in front of or behind others.',
         'Copy and paste between drawings with [[Ctrl+C]] and [[Ctrl+V]]; [[Ctrl+Shift+V]] pastes as a block and {PASTEORIG} at the same coordinates.',
+        'Pasted into a drawing in other units (millimetres into inches), objects are scaled to keep their size and the command line says so; dimensions keep their text and arrow size and show what they measure in the new units.',
       ],
     },
     {
@@ -357,6 +358,8 @@ const FILES: ManualTopic = {
         '**PDF**: Open PDF... on the start screen opens a page to red-line; {PDFATTACH} attaches one to a drawing.',
         'Open with [[Ctrl+O]], Open drawing..., a recent drawing, or by dropping files on the window. In the installed app, .dxf and .dwg files open with Triya from your file manager too.',
         'Several files dropped together open together, and the files a drawing refers to (xrefs, images, PDFs, fonts) are taken from them.',
+        'A drawing that is already open is not opened twice: its tab shows instead, so no second copy can save over your changes.',
+        'A file that does not open says why in plain words: not a DXF or DWG file, empty, or damaged or incomplete.',
       ],
     },
     {
@@ -366,7 +369,8 @@ const FILES: ManualTopic = {
         '{SAVE} ([[Ctrl+S]]) and {SAVEAS} ([[Ctrl+Shift+S]]) save AutoCAD 2018 DXF (AC1032), whatever the drawing was opened from: AutoCAD 2018 and later, and most CAD programs, open it.',
         'In Chrome and Edge the file is saved in place once you have given Triya the file; in Firefox and Safari each save is a download.',
         'If the browser will not open the Save As dialog or let Triya write to the file, the drawing is downloaded instead, and a note says so: a save is never lost.',
-        'A drawing opened from a DWG or an older DXF is saved as a new .dxf; the original is never overwritten.',
+        'A drawing opened from a DWG or an older DXF is saved as a new .dxf; the original is never overwritten. Save As suggests a new name for an older DXF (plant.dxf becomes plant-2018.dxf), and the save says the original was kept.',
+        'A binary DXF saved in place is written as an ASCII DXF, and the save says so.',
         'What Triya does not edit is written back as it was read: objects of other applications, their extended data, and the handles AutoCAD uses to link objects. A drawing opened and saved is the same drawing.',
       ],
     },

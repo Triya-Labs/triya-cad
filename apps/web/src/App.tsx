@@ -153,6 +153,7 @@ import { LayoutTabs } from './LayoutTabs';
 import { DraftingToggles } from './DraftingToggles';
 import {
   DocumentStore,
+  alreadyOpen,
   inLayout,
   inPaperSpace,
   isDirty,
@@ -218,6 +219,7 @@ import { paletteStack, type PaletteName } from './palette-stack';
 import { PaletteDock } from './PaletteDock';
 import { NavBar, namedViewsOf } from './NavBar';
 import { closeOpened, nextIoWorker, openDrawing, openDrawingKept, openError } from './open';
+import { openFailure } from './open-errors';
 import { drawingFileReply, type HeldDrawing } from './block-files';
 import { pdfFileReply } from './pdf-files';
 import { writeXrefFile, xrefDrawingReply, xrefFileReply } from './xref-files';
@@ -432,6 +434,34 @@ async function keepPicture(
 /** Takes and keeps the start screen's picture of drawing `id` (autosave, save). */
 async function pictureForRecent(id: number): Promise<void> {
   await keepPicture(await takePicture(id));
+}
+
+/**
+ * The start screen's picture of drawing `id`, just opened, once its canvas has drawn it and the
+ * page is idle (M11-08, B-005): a drawing looked at and left without a save or a close by its
+ * tab still has its picture, as AutoCAD's Start tab shows every recent file's preview.
+ */
+async function pictureOnOpen(id: number): Promise<void> {
+  const doc = store.getSnapshot().docs.find((d) => d.id === id);
+  if (!doc?.file?.handle) return;
+  const c = await whenRegistered(doc.id, doc.block, PICTURE_WAIT_MS);
+  if (!c) return;
+  if (c.canvas.dataset['drawn'] === undefined) {
+    const drawn = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), PICTURE_WAIT_MS);
+      c.canvas.addEventListener(
+        'framedrawn',
+        () => {
+          clearTimeout(timer);
+          resolve(true);
+        },
+        { once: true },
+      );
+    });
+    if (!drawn) return;
+  }
+  await new Promise<void>((resolve) => whenSettled(window, resolve));
+  if (store.getSnapshot().docs.some((d) => d.id === id)) await pictureForRecent(id);
 }
 
 /**
@@ -1756,24 +1786,34 @@ const templateList = (() => {
 })();
 
 function addTemplates(files: Iterable<File>): void {
-  for (const f of files) {
-    if (!TEMPLATE_FILES.accepts(f.name)) continue;
-    void f.arrayBuffer().then((b) => templates.add(f.name, new Uint8Array(b)));
-  }
+  void addTo(
+    templates,
+    [...files].filter((f) => TEMPLATE_FILES.accepts(f.name)),
+  );
+}
+
+/** Files picked or dropped together added to `store`, which reports each (M11-08, B-009). */
+async function addTo(store: SupportFileStore, files: readonly File[]): Promise<void> {
+  if (files.length === 0) return;
+  const read = await Promise.all(
+    files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+  );
+  await store.addAll(read);
 }
 /** The plot style tables added in Settings, which the Plot dialog lists (M2-17 part 3). */
 const userPlotStyleTables = () => plotStyleTablesIn(plotStyles);
 
-/** Files for the support stores; true when one of them takes `f`. */
-function addSupportFile(f: File): boolean {
-  const store = supportStores.find((s) => s.kind.accepts(f.name));
-  if (!store) return false;
-  void f.arrayBuffer().then((b) => store.add(f.name, new Uint8Array(b)));
-  return true;
-}
-
-function addSupportFiles(files: Iterable<File>): void {
-  for (const f of files) addSupportFile(f);
+/** Files for the support stores, each store's added together; returns the files none takes. */
+function addSupportFiles(files: Iterable<File>): File[] {
+  const rest: File[] = [];
+  const byStore = new Map<SupportFileStore, File[]>();
+  for (const f of files) {
+    const store = supportStores.find((s) => s.kind.accepts(f.name));
+    if (!store) rest.push(f);
+    else byStore.set(store, [...(byStore.get(store) ?? []), f]);
+  }
+  for (const [store, taken] of byStore) void addTo(store, taken);
+  return rest;
 }
 
 function addFonts(files: Iterable<File>): void {
@@ -1823,15 +1863,15 @@ type Supplied = FileSource & { readonly handle?: ReferenceHandle };
 function dropped(files: Iterable<File>, folders: readonly Supplied[] = []): void {
   const pats: File[] = [];
   const fontFiles: File[] = [];
-  const rest: Supplied[] = [];
+  const others: File[] = [];
   for (const f of files) {
     if (isPatFile(f.name)) pats.push(f);
     else if (isFontFile(f.name)) fontFiles.push(f);
-    else if (!addSupportFile(f)) rest.push(fromFile(f));
+    else others.push(f);
   }
   addPatterns(pats);
   addFonts(fontFiles);
-  supply(rest, 'drop');
+  supply(addSupportFiles(others).map(fromFile), 'drop');
   if (folders.length) supply(folders, 'references');
 }
 
@@ -2430,6 +2470,15 @@ async function open(
     readonly fromTemplate?: boolean;
   } = {},
 ): Promise<number | undefined> {
+  // A file already open shows its tab: one editable copy, whose saves no other replaces (M11-08).
+  if (file.handle?.kind === 'file') {
+    const shown = await alreadyOpen(store.getSnapshot().docs, file.handle as SaveHandle);
+    if (shown) {
+      store.activate(shown.id);
+      store.notify(`${shown.name} is already open.`);
+      return shown.id;
+    }
+  }
   store.startOpening(file.name);
   // Its engine worker loads while the file is read (M4-22), and so do the render worker of its
   // first canvas, which the I/O worker sends the drawing straight to (M10-01 part 2b), and the
@@ -2468,7 +2517,7 @@ async function open(
     else if (drafting.isOn('qp') && store.getSnapshot().active === id)
       engines.command(id, { kind: 'properties', open: true, quick: true });
     if (recovered) autosaver.recovered(id, recovered.from);
-    if (handle) void recent.add(handle as RecentHandle);
+    if (handle) void recent.add(handle as RecentHandle).then(() => pictureOnOpen(id));
     void deviceFonts.need(trueTypeFontsOf(opened.init));
     void resolveKept();
     // The next drawing's I/O worker waits warmed, as the first one did (M10-01 part 4b): started
@@ -2484,7 +2533,8 @@ async function open(
     nextIoWorker.discard();
     preloadedRenderers.discard(render);
     if (bytes) closeOpened(bytes);
-    store.failed(file.name, openError(file.name, e));
+    // In plain words, by what the file is, never the reader's internals (M11-08, B-006).
+    store.failed(file.name, openFailure(file.name, e, bytes));
     return undefined;
   }
 }

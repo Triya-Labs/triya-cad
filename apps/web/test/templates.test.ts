@@ -198,6 +198,25 @@ describe('the user templates folder (M5-10 part 2)', () => {
     expect(s.getSnapshot().files.map((f) => f.name)).toEqual(['slow.dxf']);
   });
 
+  // M11-08 (B-009): several files picked at once each get their line; a refusal is never lost
+  // behind a later file's success.
+  it('reports each of several files added at once', async () => {
+    const s = new SupportFileStore(kind, memory());
+    const enc = (t: string) => new TextEncoder().encode(t);
+    await s.addAll([
+      { name: 'bad-text.dxf', bytes: enc('hello') },
+      { name: 'Office A3.dxf', bytes: asset('triya-iso.dxf') },
+      { name: 'notes.dxf', bytes: enc('notes') },
+    ]);
+    expect(s.getSnapshot().files.map((f) => f.name)).toEqual(['Office A3.dxf']);
+    expect(s.getSnapshot().notice).toBe(
+      'Added template Office A3.dxf (AutoCAD 2018 DXF, metric, millimetres).',
+    );
+    expect(s.getSnapshot().error).toBe(
+      'bad-text.dxf is not a DXF file. notes.dxf is not a DXF file.',
+    );
+  });
+
   it('lists the user’s templates for the Select Template dialog and finds one by id', async () => {
     const bytes = asset('triya-ansi.dxf');
     const list = userTemplates(

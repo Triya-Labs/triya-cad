@@ -49,6 +49,8 @@ async function fakePickers(page: Page): Promise<void> {
       kind: 'file',
       name,
       getFile: () => Promise.resolve(new File([bytes], name)),
+      // One folder: a handle of the same name is the same file (M11-08).
+      isSameEntry: (other: { name: string }) => Promise.resolve(other.name === name),
       queryPermission: () => Promise.resolve('prompt'),
       requestPermission: () => {
         fs.asked.push(name);
@@ -180,6 +182,56 @@ test('a DWG goes to Save As a .dxf, never over the DWG; Save then writes the .dx
   // Ctrl+Shift+S always asks.
   await page.keyboard.press('Control+Shift+S');
   await expect.poll(async () => (await fs(page)).suggested).toEqual([dxf, dxf]);
+});
+
+// M11-08 (B-001): the same file opened again shows its tab; two editable copies let the second
+// save silently replace the first's edits.
+test('opening a file that is already open shows its tab, never a second copy', async ({ page }) => {
+  await fakePickers(page);
+  await page.goto(app.url);
+  await openFile(page, DXF32);
+  const name = path.basename(DXF32);
+  await openFile(page, DWG);
+  await drawLine(page);
+  await openFile(page, DXF32);
+  await expect(page.getByRole('status')).toContainText(`${name} is already open.`);
+  await expect(tab(page, name)).toHaveCount(1);
+  await expect(page.locator('.doc-tab')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('already-open.png') });
+});
+
+// M11-08 (B-003, B-008): Save never replaces an older-version DXF by one Enter, and a binary DXF
+// saved in place as ASCII is said to be.
+test('an older DXF is saved under a new name, and a binary DXF saved in place says it is now ASCII', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await fakePickers(page);
+  await page.goto(app.url);
+  const r12 = path.join(CORPUS, 'acadsharp/sample_AC1009_ascii.dxf');
+  await openFile(page, r12);
+  await drawLine(page);
+  await page.keyboard.press('Control+s');
+  await expectShown(page, 'sample_AC1009_ascii-2018.dxf');
+  await expect(page.getByRole('status')).toContainText(
+    'Saved sample_AC1009_ascii-2018.dxf as an AutoCAD 2018 DXF; ' +
+      'sample_AC1009_ascii.dxf, an AutoCAD R12 DXF, is kept as it was.',
+  );
+  let f = await fs(page);
+  expect(f.suggested).toEqual(['sample_AC1009_ascii-2018.dxf']);
+  expect(f.written['sample_AC1009_ascii.dxf']).toBeUndefined();
+  await page.screenshot({ path: test.info().outputPath('older-dxf-kept.png') });
+
+  const binary = path.join(CORPUS, 'acadsharp/sample_AC1032_binary.dxf');
+  await openFile(page, binary);
+  await drawLine(page);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status')).toContainText(
+    'Saved sample_AC1032_binary.dxf as an ASCII DXF; it was a binary DXF.',
+  );
+  f = await fs(page);
+  expect(dxfFacts(f.written['sample_AC1032_binary.dxf']![0]!).version).toBe('AC1032');
+  await page.screenshot({ path: test.info().outputPath('binary-saved-ascii.png') });
 });
 
 test('closing a drawing with unsaved changes asks to save them first', async ({ page }) => {
@@ -604,8 +656,8 @@ test('dimensions opened without a block are saved with one (M2-30 part 2)', asyn
   await fakePickers(page);
   await page.goto(app.url);
   await openFile(page, file);
-  const dxf = path.basename(file);
-  // An R13 DXF goes to Save As.
+  // An R13 DXF goes to Save As, under a new name (M11-08).
+  const dxf = path.basename(file).replace(/\.dxf$/, '-2018.dxf');
   await page.keyboard.press('Control+s');
   await expect.poll(async () => (await fs(page)).written[dxf]?.length).toBe(1);
   const saved = (await fs(page)).written[dxf]![0]!;
