@@ -170,6 +170,7 @@ import { engines, nextEngineWorker } from './engine/registry';
 import { drawingRecords, shownPaperViews, shownViewsChange } from './saved-views';
 import { HealthPalette } from './HealthPalette';
 import { drawingProblems, useDrawingHealth, useHealthNotice } from './health-state';
+import { endSave, startSave } from './saving';
 import { ComparePalette } from './ComparePalette';
 import {
   ALL_DIFFERENCES,
@@ -1192,8 +1193,6 @@ function clipboardRequest(
 
 /** The browser's save (save-browser.ts), made when first used. */
 let saveEnv: SaveEnv | undefined;
-/** Drawings being saved: a second Save waits for nothing and does nothing. */
-const saving = new Set<number>();
 
 /**
  * What a save writes: the drawing's change log, then the view each Model tile shows written into
@@ -1287,8 +1286,8 @@ async function saveView(id: number, name: string, view: ViewState): Promise<void
  */
 async function saveDoc(id: number, mode: SaveMode): Promise<boolean> {
   const doc = store.getSnapshot().docs.find((d) => d.id === id);
-  if (!doc?.file || saving.has(id)) return false;
-  saving.add(id);
+  // A second Save while one runs does nothing.
+  if (!doc?.file || !startSave(id)) return false;
   try {
     // Edits made while the save runs are not in it.
     const edits = doc.edits;
@@ -1314,7 +1313,7 @@ async function saveDoc(id: number, mode: SaveMode): Promise<boolean> {
     } else if (!r.cancelled) store.fail(r.message);
     return r.ok;
   } finally {
-    saving.delete(id);
+    endSave(id);
   }
 }
 

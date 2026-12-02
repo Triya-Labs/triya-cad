@@ -6,10 +6,11 @@
 // patterns (`healthReport`). The purge counts and the drawing checks are asked of the drawing's
 // engine: at once while the palette shows, and again 300 ms after edits settle (its fixes answer
 // at once). While it does not, they wait for the drawing's first frame and then 2 s, and again 2 s
-// after edits settle: the checks walk the whole drawing in its engine (0.4 s for the checks and
-// 0.3 s for the purge counts at 100k objects), and a drafter who opens a drawing and saves it at
-// once, or is at work in it, should not wait for a report nobody is reading (the save of
-// bench-100k grew 0.6 s when they were asked as it opened, PRD §12 T5).
+// after edits settle, and never start while the drawing saves: the checks walk the whole drawing
+// in its engine (0.4 s for the checks and 0.3 s for the purge counts at 100k objects), and a
+// drafter who opens a drawing and saves it at once, or is at work in it, should not wait for a
+// report nobody is reading (the save of bench-100k grew 0.6 s when they were asked as it opened,
+// PRD §12 T5).
 //
 // What counts as a problem: `healthProblems` (@triya/io/health).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -26,6 +27,7 @@ import { engines } from './engine/registry';
 import { appFontErrors, appFonts } from './fonts';
 import { whenRegistered } from './canvas/registry';
 import type { DeviceFonts } from './local-fonts';
+import { whenNotSaving } from './saving';
 import type { FontStore } from './user-fonts';
 import type { ReferenceRow } from './xrefs';
 
@@ -133,24 +135,32 @@ function firstFrame(doc: number, block: string): Promise<void> {
 function useEngineAnswer<T>(
   doc: OpenDocument | undefined,
   ask: (doc: number) => Promise<T | undefined>,
-  timing: { readonly ready: boolean; readonly firstMs: number; readonly settleMs: number },
+  timing: {
+    readonly ready: boolean;
+    /** Not while the drawing saves: nobody is reading the answer. */
+    readonly quiet: boolean;
+    readonly firstMs: number;
+    readonly settleMs: number;
+  },
 ): T | undefined {
   const [answer, setAnswer] = useState<{ doc: number; value: T }>();
   const id = doc?.id;
   const known = answer !== undefined && answer.doc === id;
-  const { ready } = timing;
+  const { ready, quiet } = timing;
   const delay = known ? timing.settleMs : timing.firstMs;
   useEffect(() => {
     if (id === undefined || !ready) return;
     let live = true;
     const timer = setTimeout(
       () =>
-        void ask(id).then(
-          (v) => {
-            if (live && v) setAnswer({ doc: id, value: v });
-          },
-          () => {},
-        ),
+        void (quiet ? whenNotSaving(id) : Promise.resolve())
+          .then(() => (live ? ask(id) : undefined))
+          .then(
+            (v) => {
+              if (live && v) setAnswer({ doc: id, value: v });
+            },
+            () => {},
+          ),
       delay,
     );
     return () => {
@@ -194,6 +204,7 @@ export function useDrawingHealth(
   }, [id, block, drawn]);
   const timing = {
     ready: shown || (id !== undefined && drawn.has(id)),
+    quiet: !shown,
     firstMs: shown ? 0 : HEALTH_HIDDEN_SETTLE_MS,
     settleMs: shown ? HEALTH_SHOWN_SETTLE_MS : HEALTH_HIDDEN_SETTLE_MS,
   };
