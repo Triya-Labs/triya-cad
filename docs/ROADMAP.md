@@ -771,6 +771,8 @@ Every task has: **ID**, **title**, **acceptance** (what the test proves), option
 
 - [ ] **M11-21** Recent-drawings spec flake (found by M11-01, #738): `recovery.spec.ts` "drawings opened through a file handle are listed as recent and reopen from it" failed once in CI (run 46852362027, ui shard 2/3) with `page.reload: Target page, context or browser has been closed` at its first reload, and passed 3 of 3 locally. Its on-disk profile was meant to stop Chromium closing a page that reads a kept handle back from IndexedDB; find why the page still closes on reload and fix it. **Acceptance:** the cause named in the PR; the spec green in 20 repeated CI runs.
 
+- [ ] **M11-22** WebKit degraded-plot flake (found by M11-02, #739): `tests/e2e/browsers/degraded.spec.ts` "plots the drawing to a PDF that downloads" timed out in `page.goto` (90 s) on WebKit once in CI (run 46859519704, job `build · offline · io`) on a commit that changed only `docs/ROADMAP.md`, and passed on the next commit. Find why the page load can hang on WebKit and fix it. **Acceptance:** the cause named in the PR; the WebKit spec green in 20 repeated CI runs.
+
 - [ ] **M11-20** Retest (all findings): two testing threads rerun the campaign's scripts (`/mnt/project-files/testing/scripts/`) for areas A–E and F–I on the fixed main, mark each finding fixed or still open in the bug register, and update the test report; no code changes in this task. **Acceptance:** every P1 and P2 confirmed fixed, or carried forward as a new roadmap task with a reason.
 
 ---
