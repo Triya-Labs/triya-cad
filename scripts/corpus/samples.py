@@ -233,13 +233,15 @@ def model_view(doc, x0, y0, x1, y1) -> None:
     doc.set_modelspace_vport(height=max(h, w / 1.6) * 1.1, center=((x0 + x1) / 2, (y0 + y1) / 2))
 
 
-def fit_layout1(doc, x0, y0, x1, y1, scale: float) -> None:
-    """Layout1's viewport (the template's, on its A3 sheet) shows the drawing's box at the
-    standard `scale` (paper units per drawing unit), centred, as a drafter sets it."""
-    layout = doc.layouts.get("Layout1")
-    vp = [e for e in layout.query("VIEWPORT") if e.dxf.id != 1][0]
-    vp.dxf.view_center_point = ((x0 + x1) / 2, (y0 + y1) / 2)
-    vp.dxf.view_height = vp.dxf.height / scale
+def fit_layouts(doc, x0, y0, x1, y1, scale: float, names=("Layout1", "Layout2")) -> None:
+    """Each layout's viewport (the template's, on its A3 sheet) shows the drawing's box at the
+    standard `scale` (paper units per drawing unit), centred, as a drafter sets it: Layout2 too
+    (M11-01, A-005), which otherwise kept the template's 1:1 view of the origin."""
+    for name in names:
+        layout = doc.layouts.get(name)
+        vp = [e for e in layout.query("VIEWPORT") if e.dxf.id != 1][0]
+        vp.dxf.view_center_point = ((x0 + x1) / 2, (y0 + y1) / 2)
+        vp.dxf.view_height = vp.dxf.height / scale
 
 
 # ---------------------------------------------------------------------------------------------
@@ -382,7 +384,7 @@ def flanged_shaft() -> ezdxf.document.Drawing:
     doc = new_drawing(SHAFT_LAYERS)
     shaft(doc)
     model_view(doc, -30, -110, 360, 118)
-    fit_layout1(doc, -30, -110, 360, 118, 0.5)
+    fit_layouts(doc, -30, -110, 360, 118, 0.5)
     return doc
 
 
@@ -396,6 +398,8 @@ def shaft_sheet() -> ezdxf.document.Drawing:
     doc = new_drawing(SHAFT_LAYERS)
     shaft(doc, titled=False)
     model_view(doc, -30, -110, 360, 118)
+    # Layout2, the template's sheet, shows the shaft as the flanged-shaft sample's sheets do.
+    fit_layouts(doc, -30, -110, 360, 118, 0.5, names=("Layout2",))
     sheet = doc.layouts.get("Layout1")
     # The template's viewport goes; two of the drafter's own take its place.
     for vp in [e for e in sheet.query("VIEWPORT") if e.dxf.id != 1]:
@@ -616,7 +620,7 @@ def pressure_vessel() -> ezdxf.document.Drawing:
     doc.header["$LTSCALE"] = 10.0
     vessel(doc)
     model_view(doc, -800, -2550, 7950, 1650)
-    fit_layout1(doc, -800, -2550, 7950, 1650, 1 / 25)
+    fit_layouts(doc, -800, -2550, 7950, 1650, 1 / 25)
     return doc
 
 
@@ -795,7 +799,7 @@ def house_plan() -> ezdxf.document.Drawing:
     doc.header["$LTSCALE"] = 25.0
     house(doc)
     model_view(doc, -2000, -3100, W + 2900, D + 1700)
-    fit_layout1(doc, -2000, -3100, W + 2900, D + 1700, 1 / 50)
+    fit_layouts(doc, -2000, -3100, W + 2900, D + 1700, 1 / 50)
     return doc
 
 
@@ -952,7 +956,7 @@ def rack() -> ezdxf.document.Drawing:
     doc.header["$LTSCALE"] = 25.0
     pipe_rack(doc)
     model_view(doc, -2600, -2400, SPAN + 5000, TIERS[1] + 4500)
-    fit_layout1(doc, -2600, -2400, SPAN + 5000, TIERS[1] + 4500, 1 / 50)
+    fit_layouts(doc, -2600, -2400, SPAN + 5000, TIERS[1] + 4500, 1 / 50)
     return doc
 
 
@@ -1099,7 +1103,7 @@ def single_line_diagram() -> ezdxf.document.Drawing:
     doc = new_drawing(SLD_LAYERS)
     single_line(doc)
     model_view(doc, 10, 30, 360, 298)
-    fit_layout1(doc, 10, 30, 360, 298, 1.0)
+    fit_layouts(doc, 10, 30, 360, 298, 1.0)
     return doc
 
 
