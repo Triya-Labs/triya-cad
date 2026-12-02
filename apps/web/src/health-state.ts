@@ -4,10 +4,12 @@
 //
 // The file's facts come from the I/O worker; the report sets them against the app's fonts and
 // patterns (`healthReport`). The purge counts and the drawing checks are asked of the drawing's
-// engine: at once for a drawing shown, and again once its edits settle, after 300 ms while the
-// palette shows (its fixes answer at once) and 2 s while it does not, as the checks walk the
-// whole drawing in its engine (OVERKILL's plan of every space is 0.4 s at 100k objects) and a
-// drafter at work should not wait for a report nobody is reading.
+// engine: at once while the palette shows, and again 300 ms after edits settle (its fixes answer
+// at once). While it does not, they wait for the drawing's first frame and then 2 s, and again 2 s
+// after edits settle: the checks walk the whole drawing in its engine (0.4 s for the checks and
+// 0.3 s for the purge counts at 100k objects), and a drafter who opens a drawing and saves it at
+// once, or is at work in it, should not wait for a report nobody is reading (the save of
+// bench-100k grew 0.6 s when they were asked as it opened, PRD §12 T5).
 //
 // What counts as a problem: `healthProblems` (@triya/io/health).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -22,6 +24,7 @@ import { patternLibrary } from '@triya/render';
 import type { OpenDocument } from './documents';
 import { engines } from './engine/registry';
 import { appFontErrors, appFonts } from './fonts';
+import { whenRegistered } from './canvas/registry';
 import type { DeviceFonts } from './local-fonts';
 import type { FontStore } from './user-fonts';
 import type { ReferenceRow } from './xrefs';
@@ -102,17 +105,43 @@ export function useHealthNotice(
   return { text, dismiss };
 }
 
-/** A whole-drawing question of the engine, asked at once and again after edits settle. */
+/** How long the asks wait at most for a drawing's canvas to draw its first frame. */
+const FIRST_FRAME_WAIT_MS = 10_000;
+
+/** Resolves once drawing `doc`'s canvas has drawn its first frame, or when it is not drawn soon. */
+function firstFrame(doc: number, block: string): Promise<void> {
+  return whenRegistered(doc, block, FIRST_FRAME_WAIT_MS).then((c) => {
+    if (!c || c.canvas.dataset['drawn'] !== undefined) return;
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, FIRST_FRAME_WAIT_MS);
+      c.canvas.addEventListener(
+        'framedrawn',
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  });
+}
+
+/**
+ * A whole-drawing question of the engine, asked once `ready`, after `firstMs`, and again
+ * `settleMs` after edits settle.
+ */
 function useEngineAnswer<T>(
   doc: OpenDocument | undefined,
   ask: (doc: number) => Promise<T | undefined>,
-  settleMs: number,
+  timing: { readonly ready: boolean; readonly firstMs: number; readonly settleMs: number },
 ): T | undefined {
   const [answer, setAnswer] = useState<{ doc: number; value: T }>();
   const id = doc?.id;
   const known = answer !== undefined && answer.doc === id;
+  const { ready } = timing;
+  const delay = known ? timing.settleMs : timing.firstMs;
   useEffect(() => {
-    if (id === undefined) return;
+    if (id === undefined || !ready) return;
     let live = true;
     const timer = setTimeout(
       () =>
@@ -122,14 +151,15 @@ function useEngineAnswer<T>(
           },
           () => {},
         ),
-      known ? settleMs : 0,
+      delay,
     );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-    // `known` and `settleMs` only pick the delay: asking again when they change would be wasted.
-  }, [id, doc?.revision]);
+    // A change of the settling delay alone (the palette shown or not) would ask again for
+    // nothing; the first ask's delay changing (the palette opened before it) asks sooner.
+  }, [id, doc?.revision, ready, known ? 0 : delay]);
   return known ? answer.value : undefined;
 }
 
@@ -148,9 +178,27 @@ export function useDrawingHealth(
   },
 ): DrawingHealth | undefined {
   const { patternSources, fontStore, deviceFonts, shown } = sources;
-  const settle = shown ? HEALTH_SHOWN_SETTLE_MS : HEALTH_HIDDEN_SETTLE_MS;
-  const checks = useEngineAnswer(doc, healthChecks, settle);
-  const purge = useEngineAnswer(doc, purgeHealth, settle);
+  // Each drawing whose canvas has drawn: the asks with the palette not shown wait for it.
+  const [drawn, setDrawn] = useState<ReadonlySet<number>>(() => new Set());
+  const id = doc?.id;
+  const block = doc?.block;
+  useEffect(() => {
+    if (id === undefined || block === undefined || drawn.has(id)) return;
+    let live = true;
+    void firstFrame(id, block).then(() => {
+      if (live) setDrawn((d) => new Set(d).add(id));
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, block, drawn]);
+  const timing = {
+    ready: shown || (id !== undefined && drawn.has(id)),
+    firstMs: shown ? 0 : HEALTH_HIDDEN_SETTLE_MS,
+    settleMs: shown ? HEALTH_SHOWN_SETTLE_MS : HEALTH_HIDDEN_SETTLE_MS,
+  };
+  const checks = useEngineAnswer(doc, healthChecks, timing);
+  const purge = useEngineAnswer(doc, purgeHealth, timing);
   const own = useSyncExternalStore(fontStore.subscribe, fontStore.getSnapshot);
   const device = useSyncExternalStore(deviceFonts.subscribe, deviceFonts.getSnapshot);
   // The same object until the fonts change (FontStore), so the book is loaded once per change.

@@ -142,7 +142,8 @@ test('a drawing with problems shows a notice and a count on open; a new drawing 
 }) => {
   await open(page, DWG);
   const notice = page.locator('.health-notice');
-  await expect(notice).toBeVisible();
+  // With the palette not shown the engine is asked 2 s after the first frame (health-state.ts).
+  await expect(notice).toBeVisible({ timeout: 15_000 });
   await expect(notice).toContainText(/^This drawing has \d+ health problems: Units, /);
   await expect(notice).toContainText('Missing fonts');
   await expect(notice).toContainText('References');
