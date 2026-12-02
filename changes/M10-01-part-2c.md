@@ -1,1 +1,0 @@
-- Large drawings open faster again: the I/O worker sends the drawing's render worker its copy in parts as it maps it, and the render worker makes each part and lays its text out while the next is mapped; the page gets its copy before the first save's model is made and the extents measured; the I/O worker loads while the file is read (DEC-102) (#704).

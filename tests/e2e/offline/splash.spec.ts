@@ -61,7 +61,7 @@ test('shows while the script is held back and goes when the start screen shows',
   await expect(splash(page)).toBeVisible();
   await expect.poll(assets.held).toBeGreaterThan(0);
   await expect(splash(page)).toContainText('Triya CAD');
-  await expect(splash(page)).toContainText(`v${version} beta`);
+  await expect(splash(page)).toContainText(`v${version}`);
   await expect(splash(page).getByRole('img', { name: 'Triya CAD' })).toBeVisible();
   await expect(bar(page)).toBeVisible();
   // Dark, over the whole window, before the stylesheet has arrived.

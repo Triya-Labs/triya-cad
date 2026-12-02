@@ -99,10 +99,20 @@ describe('repository state', () => {
     expect(unreleased.split('\n').filter((l) => l.startsWith('- '))).toEqual([]);
   });
 
-  it('carries every pre-fragment entry over as a fragment', () => {
+  // A release (1.0.0-beta.1 first, M10-32) folds the fragments into a version section and
+  // deletes them, so an entry is kept either way.
+  it('carries every pre-fragment entry over, as a fragment or in a released section', () => {
     const names = readdirSync(path.join(root, FRAGMENT_DIR));
-    for (const id of ['M0-01', 'M0-02', 'M0-GO', 'M1-02-part-3', 'M1-30']) {
-      expect(names).toContain(`${id}.md`);
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+    const released = text.split('## Unreleased')[1]?.split(/\n## /).slice(1).join('\n## ') ?? '';
+    for (const [id, entry] of [
+      ['M0-01', '- M0-01 (#1): '],
+      ['M0-02', '- M0-02 (#4): '],
+      ['M0-GO', '- M0-GO: '],
+      ['M1-02-part-3', '- M1-02 part 3 (#13): '],
+      ['M1-30', '- M1-30 (#9): '],
+    ] as const) {
+      expect(names.includes(`${id}.md`) || released.includes(`\n${entry}`), id).toBe(true);
     }
   });
 });

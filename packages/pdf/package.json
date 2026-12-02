@@ -1,6 +1,6 @@
 {
   "name": "@triya/pdf",
-  "version": "0.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Vector PDF writer (CTB-aware), PDF underlay via pdf.js",
   "license": "MIT",

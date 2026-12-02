@@ -1,6 +1,6 @@
 {
   "name": "triya-cad-2d",
-  "version": "0.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Triya CAD: an AutoCAD-grade 2D drafting PWA (Open Engineering Tools)",
   "license": "MIT",
