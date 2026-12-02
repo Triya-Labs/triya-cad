@@ -583,10 +583,16 @@ function reversedVertices(vs: readonly PolylineVertex[]): PolylineVertex[] {
   });
 }
 
-/** Where the last segment of `a` and the first of `b`, both straight, meet when extended. */
+/**
+ * Where the last segment of `a` and the first of `b`, both straight, meet when extended. Two
+ * collinear segments running the same way never cross: `a`'s is extended (or trimmed) to
+ * `b`'s start, Jointype Extend's "extending or trimming the segments to the nearest endpoints"
+ * (AutoCAD 2024 Help, PEDIT; M11-10, finding D-004).
+ */
 function extendedMeet(
   a: readonly PolylineVertex[],
   b: readonly PolylineVertex[],
+  tol: Tolerance,
 ): Vec2 | undefined {
   if (a.length < 2 || b.length < 2) return undefined;
   const p0 = a[a.length - 2]!;
@@ -597,7 +603,13 @@ function extendedMeet(
   const d1 = sub(p1, p0);
   const d2 = sub(q1, q0);
   const den = cross(d1, d2);
-  if (Math.abs(den) <= 1e-12 * length(d1) * length(d2)) return undefined;
+  if (Math.abs(den) <= 1e-12 * length(d1) * length(d2)) {
+    const along = sub(q0, p0);
+    const collinear = Math.abs(cross(d1, along)) / length(d1) <= tol.linear;
+    // The same way, and `b` starting past `a`'s start, so `a`'s end segment keeps its way.
+    const onward = dot(d1, d2) > 0 && dot(d1, along) > 0;
+    return collinear && onward ? { x: q0.x, y: q0.y } : undefined;
+  }
   const s = cross(sub(q0, p0), d2) / den;
   return add(p0, scale(d1, s));
 }
@@ -667,7 +679,7 @@ export function fuzzyJoin<Id>(
       joined = [...first.slice(0, -1), { ...second[0]!, x: first.at(-1)!.x, y: first.at(-1)!.y }];
       joined.push(...second.slice(1));
     } else {
-      const meet = type === 'Add' ? undefined : extendedMeet(first, second);
+      const meet = type === 'Add' ? undefined : extendedMeet(first, second, tol);
       if (meet) {
         joined = [
           ...first.slice(0, -1),

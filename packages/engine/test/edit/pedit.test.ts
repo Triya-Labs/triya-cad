@@ -319,6 +319,37 @@ describe('Multiple Join with a fuzz distance', () => {
     expect(fuzzyJoin(parts, 2, 'Both', tol)[0]!.geom.vertices).toHaveLength(4);
   });
 
+  it('extends collinear ends across their gap, as Jointype Extend does (M11-10, D-004)', () => {
+    // AutoCAD 2024 Help, PEDIT Multiple Join, Jointype Extend: "extending or trimming the
+    // segments to the nearest endpoints". Collinear ends never meet when extended, yet the
+    // first's end segment reaches the second's start along their common line: the common
+    // clean-up of a gap in a run. As PEDIT Join keeps a vertex where parts meet, the joint
+    // stays as a vertex.
+    const parts = [part(1, [v(0, 0), v(10, 0)]), part(2, [v(10.5, 0), v(20, 0)])];
+    const ext = fuzzyJoin(parts, 1, 'Extend', tol);
+    expect(ext).toHaveLength(1);
+    expect(ext[0]!.geom.vertices.map(pt)).toEqual([
+      [0, 0],
+      [10.5, 0],
+      [20, 0],
+    ]);
+    expect(ext[0]!.added).toBe(1);
+    // Overlapping collinear ends are trimmed to the second's start; reversed parts join too.
+    const overlap = fuzzyJoin(
+      [part(1, [v(0, 0), v(10, 0)]), part(2, [v(20, 0), v(9.6, 0)])],
+      1,
+      'Extend',
+      tol,
+    );
+    expect(overlap[0]!.geom.vertices.map(pt)).toEqual([
+      [0, 0],
+      [9.6, 0],
+      [20, 0],
+    ]);
+    // Both extends collinear ends too, adding no segment.
+    expect(fuzzyJoin(parts, 1, 'Both', tol)[0]!.geom.vertices).toHaveLength(3);
+  });
+
   it('joins ends that touch, reversing as needed, and closes a ring (inch drawing)', () => {
     // 1/64" apart in a drawing a few feet across: within the fuzz, not within tolerance.
     const inch = toleranceForSize(48);
