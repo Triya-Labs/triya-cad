@@ -212,15 +212,37 @@ describe('triyaToAcad REGION', () => {
     expect(() => exportDocument(readCadDocument(file), model, { format: 'dxf' })).toThrow(reason);
   });
 
-  it('refuses a new REGION, which would need an ACIS body', () => {
+  it('saves a new REGION (a copy, M11-09) with a body of its own, read back the same', () => {
     const file = drawing(ACadVersion.AC1032, 'dxf');
+    const model = open(file);
+    const e = region(model);
+    const b = new ChangeSetBuilder(model);
+    const copy = motion(0, 1, { x: 0, y: 0 }, { x: 50, y: 0 })(e.geom as RegionGeometry);
+    b.addEntity({ owner: e.owner, layer: e.layer, geom: copy });
+    model.apply(b.build());
+    const saved = exportDocument(readCadDocument(file), model, { format: 'dxf' });
+    const again = [...open(saved).entities()].filter((x) => x.type === 'REGION');
+    expect(again).toHaveLength(2);
+    const back = again.find((x) => x.handle !== e.handle)!.geom as RegionGeometry;
+    expect(back.elevation).toBe(5);
+    expect(back.loops).toHaveLength(2);
+    expect(back.loops[1]!.edges[0]).toMatchObject({ kind: 'CIRCLE', radius: 1 });
+    const c = (back.loops[1]!.edges[0] as Extract<Edge, { kind: 'CIRCLE' }>).center;
+    expect(c.x).toBeCloseTo(153, 9);
+    expect(c.y).toBeCloseTo(204, 9);
+    // The original kept as read.
+    expect(again.find((x) => x.handle === e.handle)!.geom).toEqual(e.geom);
+  });
+
+  it('refuses a new REGION in an R2004 drawing, whose DXF keeps ACIS as SAT text', () => {
+    const file = drawing(ACadVersion.AC1018, 'dxf');
     const model = open(file);
     const e = region(model);
     const b = new ChangeSetBuilder(model);
     b.addEntity({ owner: e.owner, layer: e.layer, geom: e.geom });
     model.apply(b.build());
     expect(() => exportDocument(readCadDocument(file), model, { format: 'dxf' })).toThrow(
-      'a new REGION (Triya cannot make an ACIS body)',
+      'a new REGION in AC1018, whose DXF keeps ACIS as SAT text',
     );
   });
 

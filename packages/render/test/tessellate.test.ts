@@ -25,6 +25,40 @@ describe('tessellate', () => {
     expect(p).toEqual({ kind: 'stroke', path: [PATH_M, 0, 0, PATH_L, 3, 4], color: '#ff0000' });
   });
 
+  it('draws a region as the edges of its boundary (M11-09)', () => {
+    const prims = tessellate(
+      {
+        kind: 'REGION',
+        loops: [
+          {
+            face: 0,
+            edges: [
+              { kind: 'LINE', start: { x: 0, y: 0 }, end: { x: 4, y: 0 } },
+              { kind: 'ARC', center: { x: 2, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI },
+            ],
+          },
+          { face: 0, edges: [{ kind: 'CIRCLE', center: { x: 2, y: 0.5 }, radius: 0.25 }] },
+        ],
+      },
+      paint,
+    );
+    expect(prims.map((p) => p.kind)).toEqual(['stroke', 'stroke', 'stroke']);
+    expect(path(prims[0])).toEqual([PATH_M, 0, 0, PATH_L, 4, 0]);
+    expect(path(prims[2])).toEqual([
+      PATH_M,
+      2.25,
+      0.5,
+      PATH_A,
+      2,
+      0.5,
+      0.25,
+      0,
+      2 * Math.PI,
+      1,
+      PATH_Z,
+    ]);
+  });
+
   it('keeps circles, arcs and ellipses exact', () => {
     const c = tessellate({ kind: 'CIRCLE', center: { x: 1, y: 2 }, radius: 3 }, paint);
     expect(path(c[0])).toEqual([PATH_M, 4, 2, PATH_A, 1, 2, 3, 0, 2 * Math.PI, 1, PATH_Z]);

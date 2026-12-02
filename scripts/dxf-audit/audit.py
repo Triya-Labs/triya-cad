@@ -197,6 +197,9 @@ FIXTURE_SAVES = (
     # Arrays of annotation objects in a new drawing from the ISO template (M11-04, F-002,
     # packages/testkit/src/export/array-annotation.test.ts).
     ("assets/templates/triya-iso.dxf", "array-annotation"),
+    # BOUNDARY's polylines and regions, REGION and a copied region in a new drawing from the ISO
+    # template (M11-09, C-005, packages/testkit/src/export/boundary-region.test.ts).
+    ("assets/templates/triya-iso.dxf", "boundary-region"),
     ("assets/templates/triya-ansi.dxf", "template"),
     ("assets/templates/triya-ansi.dxf", "new"),
     # The drawings "Open with no template - Imperial / Metric" opens, and a new drawing made from

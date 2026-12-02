@@ -3,9 +3,9 @@
 // after hatching is completed"; HPBOUNDRETAIN): each loop a pick point found becomes an object.
 // A loop of lines and arcs is a closed polyline, as BOUNDARY makes with its Polyline object
 // type (a whole circle as two half circles, a polyline needing two vertices). A loop with an
-// elliptical or spline edge cannot be one polyline; AutoCAD makes a region of it, which Triya
-// cannot write (a REGION holds ACIS data, PRD non-goal 1), so its edges are kept as objects of
-// their own (ellipse, spline, line, arc), which still outline the area.
+// elliptical or spline edge cannot be one polyline; AutoCAD makes a region of it. HATCH keeps its
+// edges as objects of their own (ellipse, spline, line, arc), which still outline the area;
+// BOUNDARY makes the region where it can (commands/draw/boundary.ts, M11-09).
 import { TAU } from '../geom/angle';
 import type { Vec2 } from '../geom/types';
 import type { EntityGeometry, HatchEdge, HatchLoop, PolylineVertex } from '../model/types';

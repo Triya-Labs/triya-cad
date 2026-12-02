@@ -685,6 +685,11 @@ function exact(
         ),
       ];
     }
+    case 'REGION':
+      // Its boundary as read from the ACIS body or made by REGION and BOUNDARY (M11-09): each
+      // edge a line, arc, circle or elliptical arc of its own, as AutoCAD draws a region's
+      // edges in 2D wireframe.
+      return g.loops.flatMap((l) => l.edges.flatMap((e) => exact(e, paint, patterns, points)));
     case 'POINT': {
       // PDMODE 1 alone shows nothing; any other mode but 0 a figure (M3-01 part 4).
       const figure = figureOf(points, g.xAxisAngle);

@@ -429,7 +429,9 @@ describe('ARRAYEDIT', () => {
     t.pick('35');
     await t.bus.script(['ARRAYRECT', '0,0', '', '']);
     expect(t.arrays()).toEqual([]);
-    expect(t.log).toContain('1 object was not arrayed: a region cannot be copied.');
+    expect(t.log).toContain(
+      '1 object was not arrayed: a region without a boundary cannot be copied.',
+    );
     expect(t.model.entityByHandle('35')).toBeDefined();
   });
 });

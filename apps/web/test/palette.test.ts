@@ -81,6 +81,8 @@ describe('palette search', () => {
       'BCLOSE',
       'BEDIT',
       'BLOCK',
+      // M11-09: BOUNDARY and REGION.
+      'BOUNDARY',
       'BREAK',
       'BREAKATPOINT',
       'BSAVE',
@@ -325,6 +327,7 @@ describe('palette search', () => {
       'REFSET',
       'REGEN',
       'REGENALL',
+      'REGION',
       'REVCLOUD',
       'REVERSE',
       'ROTATE',

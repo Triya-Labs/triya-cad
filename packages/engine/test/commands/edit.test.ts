@@ -411,9 +411,12 @@ describe('refusals', () => {
     });
     await s.bus.script(['MIRROR', 'ALL', '', '0,0', '0,1', 'Y']);
     expect(s.log).toContain('1 object was not mirrored: a region cannot be mirrored.');
+    // A copy is made from its boundary, with an ACIS body of its own (M11-09).
     await s.bus.script(['COPY', 'ALL', '', '0,0', '5,0', '']);
-    expect(s.log).toContain('1 object was not copied: a region cannot be copied.');
-    expect(s.added().some((e) => e.type === 'REGION')).toBe(false);
+    expect(s.log.some((l) => l.includes('not copied'))).toBe(false);
+    expect(s.added().find((e) => e.type === 'REGION')?.geom).toMatchObject({
+      loops: [{ edges: [{ kind: 'CIRCLE', center: { x: 5, y: 0 } }] }],
+    });
   });
 });
 

@@ -1770,12 +1770,24 @@ const underlayWriter: Writer<UnderlayGeometry> = {
 
 // ── REGION ─────────────────────────────────────────────────────────────────────────────────
 
-/** Moved, turned or scaled only (export/region.ts); the ACIS body's own transform takes it. */
+/**
+ * Moved, turned or scaled only (export/region.ts), which the ACIS body's own transform takes;
+ * a new one with a body of its own (acis/write.ts), which R2013+ keeps in ACDSDATA.
+ */
 const regionWriter: Writer<RegionGeometry> = {
   create: () => new Region(),
-  problems: (_r, before, g) => regionProblems(before, g),
+  problems(r, before, g) {
+    const out = regionProblems(before, g);
+    if (!before && r.version !== undefined && r.version !== ACadVersion.Unknown) {
+      if (r.version < ACadVersion.AC1027) {
+        out.push(`a new REGION in ${ACadVersion[r.version]}, whose DXF keeps ACIS as SAT text`);
+      }
+    }
+    if (!before && r.format === 'dwg') out.push('a new REGION in a DWG');
+    return out;
+  },
   write(_r, e, before, g) {
-    writeRegion(e as Region, before!, g);
+    writeRegion(e as Region, before, g);
   },
 };
 

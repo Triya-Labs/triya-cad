@@ -4,8 +4,11 @@
 // uniformly, edge for edge. The motion is recovered from the two boundaries and composed into the
 // body's transform record (acis/transform.ts); the DWG wireframe point moves with it.
 //
-// Refused: a new REGION (COPY would need the source's ACIS body, which the model does not hold),
-// a boundary that is not the original moved, turned and scaled (stretching or editing one edge
+// A new REGION (REGION, BOUNDARY, COPY; M11-09) gets a new body made from its boundary
+// (acis/write.ts), as SAB, which DXF R2013+ keeps in ACDSDATA.
+//
+// Refused: a new REGION in a drawing saved before R2013 (whose DXF keeps ACIS as SAT text), a
+// boundary that is not the original moved, turned and scaled (stretching or editing one edge
 // reshapes the body), a mirrored one (a reflecting transform reverses the sense of the body's
 // faces and curves, which no corpus file shows how AutoCAD saves), a change of plane direction,
 // and a body whose DWG keeps isolines or silhouettes (wires cached per view, not re-derived here).
@@ -14,6 +17,7 @@ import { toleranceForSize, type RegionGeometry, type RegionLoop, type Vec2 } fro
 import type { Region } from '@node-projects/acad-ts';
 import { XYZ } from '@node-projects/acad-ts';
 import { moveBody, movePoint, type PlanMotion } from '../acis/transform';
+import { newRegionProblems, regionSab } from '../acis/write';
 
 type Edge = RegionLoop['edges'][number];
 
@@ -201,9 +205,15 @@ export function regionProblems(
   before: RegionGeometry | undefined,
   after: RegionGeometry,
 ): string[] {
-  if (!before) return ['a new REGION (Triya cannot make an ACIS body)'];
-  const out: string[] = [];
   const n = (g: RegionGeometry) => g.normal ?? { x: 0, y: 0, z: 1 };
+  if (!before) {
+    const out = newRegionProblems(after.loops);
+    const up = n(after);
+    if (up.x !== 0 || up.y !== 0 || up.z !== 1) out.push('a new REGION on a plane other than +Z');
+    if (after.thickness !== undefined) out.push('a thickness, which a REGION does not have');
+    return out;
+  }
+  const out: string[] = [];
   if (n(before).z !== n(after).z || n(before).x !== n(after).x || n(before).y !== n(after).y) {
     out.push('a change of plane direction');
   }
@@ -228,8 +238,19 @@ export function regionDataProblems(
   return typeof moved === 'string' ? [moved] : [];
 }
 
-/** Writes the motion from `before` to `after` into `region`'s ACIS body and DWG point. */
-export function writeRegion(region: Region, before: RegionGeometry, after: RegionGeometry): void {
+/**
+ * Writes the motion from `before` to `after` into `region`'s ACIS body and DWG point, or a new
+ * region's body (`before` undefined).
+ */
+export function writeRegion(
+  region: Region,
+  before: RegionGeometry | undefined,
+  after: RegionGeometry,
+): void {
+  if (!before) {
+    region.binaryData = regionSab(after.loops, after.elevation ?? 0);
+    return;
+  }
   const m = regionMotion(before, after);
   if (typeof m === 'string') throw new Error(`REGION ${region.handle.toString(16)}: ${m}`);
   const moved = moveBody(region.binaryData, m);

@@ -6382,6 +6382,28 @@ button {
   gap: 4px;
 }
 
+/* BOUNDARY's Boundary Creation (M11-09): Pick Points, then the settings stacked. */
+.boundary-dialog {
+  width: min(320px, calc(100vw - 32px));
+}
+
+.boundary-dialog[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.boundary-dialog fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  border: 1px solid var(--chrome-border);
+}
+
+.boundary-dialog-set {
+  display: flex;
+  gap: 6px;
+}
+
 /* OVERKILL's Delete Duplicate Objects (M3-02 part 6): settings above, options below. */
 .overkill-dialog fieldset {
   margin: 0 0 8px;

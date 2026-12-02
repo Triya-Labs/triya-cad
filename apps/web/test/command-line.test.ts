@@ -329,12 +329,12 @@ describe('completions', () => {
     expect(completions(registry, '0,0')).toEqual([]);
     expect(completions(registry, '')).toEqual([]);
     expect(completions(registry, 'ZZZ')).toEqual([]);
-    // An acad.pgp alias of a command not built yet (BO, BOUNDARY's) completes nothing; SPL,
+    // An acad.pgp alias of a command not built yet (LEAD, LEADER's) completes nothing; SPL,
     // SPLINE's since M3-01 part 5, completes SPLINE (then SPLINEDIT, M3-02 part 6); REC,
     // RECTANG's since M3-01 part 3, completes RECTANG; C, CIRCLE's since M3-01, completes CIRCLE
     // first, then the CENTER* commands, CHAMFER, CHANGE, CHPROP, CLASSICGROUP, CLOSE, COPY and
     // the Clipboard commands.
-    expect(completions(registry, 'BO')).toEqual([]);
+    expect(completions(registry, 'LEAD')).toEqual([]);
     expect(completions(registry, 'SPL')).toEqual([
       { name: 'SPLINE', alias: 'SPL' },
       { name: 'SPLINEDIT' },

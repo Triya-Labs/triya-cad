@@ -37,6 +37,7 @@ import { SPELL_COMMANDS } from './modify/spell';
 import { revcloudCommand } from './draw/revcloud';
 import { wipeoutCommand } from './draw/wipeout';
 import { hatchCommands } from './draw/hatchedit';
+import { boundaryCommand, regionCommand } from './draw/boundary';
 import { toleranceCommand } from './draw/tolerance';
 import { DRAW_ORDER_COMMANDS } from './modify/draw-order';
 import { mtextCommand, textCommand, textEditCommand } from './draw/text';
@@ -194,6 +195,9 @@ export function builtinCommands(): CommandRegistry {
     ...tableCommands(),
     wipeoutCommand(),
     ...hatchCommands(),
+    // M11-09: BOUNDARY and REGION, on HATCH's boundary detection.
+    boundaryCommand(),
+    regionCommand(),
     toleranceCommand(),
     ...DRAW_ORDER_COMMANDS.map((make) => make()),
     ...MLEADER_COMMANDS.map((make) => make()),
