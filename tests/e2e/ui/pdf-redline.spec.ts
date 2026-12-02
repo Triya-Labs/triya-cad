@@ -133,6 +133,9 @@ test('open a PDF, calibrate it, mark it up on REDLINE and plot it with the page'
   const dialog = page.getByRole('dialog', { name: /^Plot - / });
   await expect(dialog.getByRole('heading')).toHaveText('Plot - Model');
   await dialog.getByLabel('What to plot').selectOption('extents');
+  // The drawing's Model page setup plots with monochrome.ctb (M11-01, DEC-111), so all black;
+  // the red-liner picks the table None to plot the markup in its own red, as the card says.
+  await dialog.getByLabel('Plot style table').selectOption('');
   await shot(page, '3-plot-dialog');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
