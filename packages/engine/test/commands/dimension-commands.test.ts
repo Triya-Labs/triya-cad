@@ -340,6 +340,8 @@ describe('DIMANGULAR', () => {
       'Specify dimension arc line location or [Mtext/Text/Angle/Quadrant]:',
     );
     await s.bus.submit('3,3');
+    // The history keeps the prompt as it was shown, its default too (F-008).
+    expect(s.bus.history).toContain('Select arc, circle, line, or <specify vertex>: 1 found');
     expect(s.dim<'angular'>()).toMatchObject({
       dimType: 'angular',
       line1Start: { x: 0, y: 0 },

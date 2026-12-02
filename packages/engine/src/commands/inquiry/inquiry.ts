@@ -106,8 +106,8 @@ const pathLength = (vertices: readonly PathVertex[]): number =>
  * Volume Options"), each tangent to the path by default; Line goes back to straight ones;
  * CLose ends the path with an arc back to its first point. `closed` previews the path closed
  * back to the first point (AREA); `report` writes the running total after each segment (DIST
- * Multiple points). `total: false` leaves Total out, Enter alone ending the path (-HATCH draW
- * boundary, M4-07).
+ * Multiple points). `total: false` leaves Total out, Enter alone ending the path, and `close`
+ * offers Close (-HATCH draW boundary, M4-07, F-007).
  */
 export async function* nextPoints(
   ctx: CommandContext,
@@ -117,6 +117,11 @@ export async function* nextPoints(
     readonly closed: boolean;
     readonly report?: boolean;
     readonly total?: false;
+    /**
+     * Close after two segments, ending the path back at its first point ("[Arc/Close/Length/
+     * Undo]", as PLINE offers it): -HATCH draW boundary (F-007).
+     */
+    readonly close?: true;
   },
 ): Sub<PathVertex[] | undefined> {
   const vertices: PathVertex[] = [{ x: first.x, y: first.y, bulge: 0 }];
@@ -150,9 +155,10 @@ export async function* nextPoints(
       (o.closed ? segments >= 2 || vertices.some((v) => v.bulge !== 0) : segments >= 1);
     let a: PromptAnswer | ArcStep;
     if (!arcMode) {
+      const close = o.close && segments >= 2 ? ['Close'] : [];
       a = yield ctx.prompt.point({
         message: `${o.prefix}Specify next point or`,
-        options: enough ? ['Arc', 'Length', 'Undo', 'Total'] : ['Arc', 'Length', 'Undo'],
+        options: ['Arc', ...close, 'Length', 'Undo', ...(enough ? ['Total'] : [])],
         ...(enough && { default: { kind: 'keyword', keyword: 'Total' } }),
         rubberBand: { from: point() },
       });
@@ -192,6 +198,9 @@ export async function* nextPoints(
       // AREA closes the path with it; DIST measures it as one more segment.
       if (o.closed) last().bulge = bulgeOf(arc);
       else segment(start, bulgeOf(arc), arcEnd(arc).direction);
+      return end(vertices);
+    } else if (a.kind === 'keyword' && a.keyword === 'Close') {
+      // A straight segment back to the first point: the path is closed there.
       return end(vertices);
     } else if (a.kind === 'keyword' && a.keyword === 'Length') {
       // PLINE's Length: on in the last segment's direction, tangent to it after an arc.

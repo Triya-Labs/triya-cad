@@ -33,7 +33,11 @@ import type {
   EntityGeometry,
   EntityInit,
 } from '../model/types';
-import { DIMSTYLE_REFERENCES, type DimStyleVars } from '../annotation/dimstyle-fields';
+import {
+  DIMSTYLE_DEVIATION_CHOSEN,
+  DIMSTYLE_REFERENCES,
+  type DimStyleVars,
+} from '../annotation/dimstyle-fields';
 import { type DimStyleUse } from '../annotation/dimstyle-family';
 import { isDimStyleXdataVar, withDimStyleXdata } from '../annotation/dimstyle-xdata';
 import { addArrowheadBlock } from './arrowhead-blocks';
@@ -170,6 +174,7 @@ function previewStyle(
   const xdata = new Map<string, DimVarValue>();
   const added = new Map<string, Handle | undefined>();
   for (const [name, value] of Object.entries(edited)) {
+    if (name === DIMSTYLE_DEVIATION_CHOSEN) continue;
     if (isDimStyleXdataVar(name)) {
       xdata.set(name, value);
       continue;

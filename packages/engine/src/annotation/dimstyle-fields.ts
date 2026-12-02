@@ -964,9 +964,20 @@ const format = { tab: 'tolerances', group: 'Tolerance format' } as const;
 
 type Method = 'none' | 'symmetrical' | 'deviation' | 'limits' | 'basic';
 
+/**
+ * The dialog's own record that Deviation was chosen, held in its draft only: a style stores no
+ * method, so a deviation whose limits are equal would otherwise read back as Symmetrical the
+ * moment it is picked, with Lower value greyed out (F-004). `changedVars` writes DIMVARs only,
+ * so the key never reaches the drawing; a style reopened with equal limits shows Symmetrical.
+ */
+export const DIMSTYLE_DEVIATION_CHOSEN = 'DIMTOL.deviation';
+
 function methodOf(v: DimStyleVars): Method {
   if (on(v.DIMLIM)) return 'limits';
-  if (on(v.DIMTOL)) return num(v.DIMTP) === num(v.DIMTM) ? 'symmetrical' : 'deviation';
+  if (on(v.DIMTOL)) {
+    if (v[DIMSTYLE_DEVIATION_CHOSEN] === true) return 'deviation';
+    return num(v.DIMTP) === num(v.DIMTM) ? 'symmetrical' : 'deviation';
+  }
   return num(v.DIMGAP) < 0 ? 'basic' : 'none';
 }
 
@@ -974,8 +985,9 @@ const tolerances = (v: DimStyleVars) => methodOf(v) !== 'none' && methodOf(v) !=
 
 /**
  * Method: None, Symmetrical (DIMTOL with DIMTM equal to DIMTP), Deviation (DIMTOL), Limits
- * (DIMLIM) or Basic (a framed measurement, DIMGAP negative). A deviation whose limits are equal
- * reads as symmetrical, as AutoCAD's dialog shows it.
+ * (DIMLIM) or Basic (a framed measurement, DIMGAP negative). A style whose deviation limits are
+ * equal opens as symmetrical, as AutoCAD's dialog shows it; Deviation picked in the dialog stays
+ * Deviation while the values are made (`DIMSTYLE_DEVIATION_CHOSEN`).
  */
 const methodField: DimStyleField = {
   key: 'DIMTOL.method',
@@ -993,17 +1005,18 @@ const methodField: DimStyleField = {
   get: methodOf,
   set: (value, v) => {
     const gap = Math.abs(num(v.DIMGAP));
+    const chosen = { [DIMSTYLE_DEVIATION_CHOSEN]: value === 'deviation' };
     switch (value) {
       case 'none':
-        return { DIMTOL: 0, DIMLIM: 0, DIMGAP: gap };
+        return { DIMTOL: 0, DIMLIM: 0, DIMGAP: gap, ...chosen };
       case 'symmetrical':
-        return { DIMTOL: 1, DIMLIM: 0, DIMTM: num(v.DIMTP), DIMGAP: gap };
+        return { DIMTOL: 1, DIMLIM: 0, DIMTM: num(v.DIMTP), DIMGAP: gap, ...chosen };
       case 'deviation':
-        return { DIMTOL: 1, DIMLIM: 0, DIMGAP: gap };
+        return { DIMTOL: 1, DIMLIM: 0, DIMGAP: gap, ...chosen };
       case 'limits':
-        return { DIMTOL: 0, DIMLIM: 1, DIMGAP: gap };
+        return { DIMTOL: 0, DIMLIM: 1, DIMGAP: gap, ...chosen };
       case 'basic':
-        return { DIMTOL: 0, DIMLIM: 0, DIMGAP: -gap };
+        return { DIMTOL: 0, DIMLIM: 0, DIMGAP: -gap, ...chosen };
       default:
         return undefined;
     }

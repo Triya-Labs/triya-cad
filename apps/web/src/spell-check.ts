@@ -18,7 +18,7 @@
 // - The check is on by default (AutoCAD's Spell Check button starts on) and the setting is the
 //   user's, kept with their settings (preferences.ts `spellCheck`).
 // - SPELL's Settings (ignore capitalized words and the like) are SPELL's own: the editors check
-//   every word, as SPELL does by default.
+//   the words SPELL does by default (words with numbers left out, F-005).
 import { DEFAULT_SPELL_OPTIONS, spellingWords, type SpellWord } from '@triya/engine';
 import { customDictionary } from './custom-dictionary';
 import type { LinePart } from './text-editor';
