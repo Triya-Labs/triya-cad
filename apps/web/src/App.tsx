@@ -1205,7 +1205,8 @@ async function measuredSpaces(
   doc: OpenDocument,
   changes: readonly ChangeSet[],
 ): Promise<SavedExtents | undefined> {
-  const canvas = controllersOf(doc.id)[0];
+  // The canvas shown measures: one hidden behind another tab may not answer.
+  const canvas = controllerOf(doc.id, doc.block);
   if (!canvas || doc.opened.modelSpace === undefined) return undefined;
   const measured = await Promise.all(
     spacesOf(doc, changes).map(({ block }) =>

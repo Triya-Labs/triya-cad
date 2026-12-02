@@ -94,7 +94,16 @@ export function savedTabChange(
   if (layout) {
     const was = model.header.get('$TILEMODE');
     const on = was === undefined || was === true || was === 1;
-    if (!tile && current && current !== layout) b.setCurrentLayout(layout.handle);
+    if (!tile && current && current !== layout) {
+      // The layout made current brings its own extents into the header (`setCurrentLayout`), and
+      // a save checks they agree: it takes the measured ones first.
+      const box = extents?.[layout.blockRecord];
+      if (layout.space && box !== undefined) {
+        const [min, max] = extentsOf(box);
+        b.updateLayout(layout.handle, { space: { ...layout.space, extents: { min, max } } });
+      }
+      b.setCurrentLayout(layout.handle);
+    }
     if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
   }
   if (extents) {
@@ -130,13 +139,7 @@ function setExtents(
   extents: SavedExtents,
 ): void {
   if (block === undefined || !(block in extents)) return;
-  const box = extents[block];
-  const [lo, hi]: [Vec3, Vec3] = box
-    ? [
-        { x: box.minX, y: box.minY, z: 0 },
-        { x: box.maxX, y: box.maxY, z: 0 },
-      ]
-    : [EMPTY_EXTENTS.min, EMPTY_EXTENTS.max];
+  const [lo, hi] = extentsOf(extents[block] ?? null);
   for (const [name, value] of [
     [min, lo],
     [max, hi],
@@ -151,6 +154,15 @@ function setExtents(
     if (!same) b.setHeader(name, value);
   }
 }
+
+/** A measure as extents' corners, Z 0; nothing measured is AutoCAD's empty space. */
+const extentsOf = (box: Box | null): [Vec3, Vec3] =>
+  box
+    ? [
+        { x: box.minX, y: box.minY, z: 0 },
+        { x: box.maxX, y: box.maxY, z: 0 },
+      ]
+    : [EMPTY_EXTENTS.min, EMPTY_EXTENTS.max];
 
 /** AutoCAD's extents of an empty space (EXTMIN / EXTMAX of a new drawing). */
 const EMPTY_EXTENTS = {
