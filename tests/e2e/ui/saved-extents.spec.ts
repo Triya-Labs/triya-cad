@@ -86,7 +86,8 @@ test('a save counts text by its glyphs in the extents', async ({ page }) => {
   await page.goto(app.url);
   await openWithPicker(page, file);
   await expectShown(page, 'far-text.dxf');
-  const dxf = await saveDownload(page, 'far-text.dxf');
+  // An R2000 DXF is saved under a new name (M11-08).
+  const dxf = await saveDownload(page, 'far-text-2018.dxf');
   const [minX, minY] = headerPoint(dxf, '$EXTMIN');
   const [maxX, maxY] = headerPoint(dxf, '$EXTMAX');
   expect([minX, minY]).toEqual([0, 0]);

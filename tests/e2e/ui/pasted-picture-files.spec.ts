@@ -136,7 +136,8 @@ test("Save As writes a pasted picture's PNG beside the DXF; the References palet
     expect(kept?.length).toBeGreaterThan(0);
 
     // Save As: the DXF goes to Drawings, then the save offers the picture.
-    const dxf = path.basename(DXF);
+    // An older-version DXF is saved under a new name (M11-08).
+    const dxf = path.basename(DXF).replace(/\.dxf$/, '-2018.dxf');
     await page.keyboard.press('Control+Shift+S');
     const offer = page.getByRole('group', { name: 'Pasted pictures' });
     await expect(offer).toContainText(`${dxf} shows a picture pasted from another app`, {
