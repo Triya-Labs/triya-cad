@@ -33,4 +33,22 @@ describe('hunspellChecker', () => {
     expect(checker.suggest('dimensoin')[0]).toBe('dimension');
     expect(checker.suggest('M12').length).toBeLessThanOrEqual(SUGGESTIONS_MAX);
   });
+
+  it('lists two letters typed the wrong way round first, in the word’s case (F-005)', () => {
+    // Hunspell tries swapped neighbours (swapchar) before replaced letters; nspell's list does
+    // not keep that order, so "Teh" offered "Ten" first and Change wrote "Ten bolt".
+    expect(checker.suggest('Teh')[0]).toBe('The');
+    expect(checker.suggest('teh')[0]).toBe('the');
+    expect(checker.suggest('TEH')[0]).toBe('THE');
+    expect(checker.suggest('wiht').slice(0, 2).sort()).toEqual(['whit', 'with']);
+    expect(checker.suggest('taht')[0]).toBe('that');
+    expect(checker.suggest('Thier')[0]).toBe('Their');
+    expect(checker.suggest('adn')[0]).toBe('and');
+    // Each listed once, and the rest still offered after.
+    const teh = checker.suggest('Teh');
+    expect(new Set(teh).size).toBe(teh.length);
+    expect(teh).toContain('Ten');
+    expect(teh.length).toBeLessThanOrEqual(SUGGESTIONS_MAX);
+    expect(checker.suggest('dimensoin')[0]).toBe('dimension');
+  });
 });

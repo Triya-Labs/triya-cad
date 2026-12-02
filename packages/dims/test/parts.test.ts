@@ -711,6 +711,43 @@ describe('dimensions the commands make (M2-11)', () => {
     ).toBeUndefined();
   });
 
+  it('says what an ordinate, an arc length and a jogged radius measure (F-008)', () => {
+    // AutoCAD echoes "Dimension text = 60" after DIMORDINATE, DIMARC and DIMJOGGED as well.
+    const ordinate = make(
+      {
+        kind: 'ordinate',
+        feature: { x: 100, y: 60 },
+        ucs: { origin: { x: 0, y: 0 }, angle: 0 },
+        base,
+      },
+      { x: 120, y: 60 },
+    );
+    expect(ordinate.measurement).toBe('60');
+    const arc = make(
+      {
+        kind: 'arc',
+        center: { x: 0, y: 0 },
+        radius: 10,
+        startAngle: 0,
+        endAngle: Math.PI / 2,
+        base,
+      },
+      { x: 10, y: 10 },
+    );
+    expect(arc.measurement).toBe('15.71');
+    const jogged = make(
+      {
+        kind: 'jogged',
+        center: { x: 0, y: 0 },
+        radius: 25,
+        overrideCenter: { x: -10, y: -40 },
+        base,
+      },
+      { x: 30, y: 0 },
+    );
+    expect(jogged.measurement).toBe('25');
+  });
+
   it('draws a new radius dimension with its text where the location put it', () => {
     const r = make({ kind: 'radius', center: { x: 0, y: 0 }, radius: 10, base }, { x: 30, y: 0 });
     expect(r.geom.textPosition).toEqual({ x: 30, y: 0 });

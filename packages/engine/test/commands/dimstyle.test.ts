@@ -200,8 +200,10 @@ describe('DIMSTYLE (M4-03)', () => {
       DIMDSEP: ',',
       DIMTXSTY: TEXT_STANDARD,
     });
-    // Only what the dialog changed is written: the rest stays as the style stated it.
+    // Only what the dialog changed is written: the rest stays as the style stated it, and the
+    // dialog's Deviation choice is not a DIMVAR (F-004).
     expect(made.vars.DIMSCALE).toBe(1);
+    expect(Object.keys(made.vars)).not.toContain('DIMTOL.deviation');
     expect(made.vars.DIMCEN).toBeUndefined();
     expect(Number(made.handle)).toBeGreaterThan(0);
     expect(s.request().selected).toBe('Mechanical');

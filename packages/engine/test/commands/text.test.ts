@@ -12,6 +12,8 @@ import {
   type StringPrompt,
   type TextGeometry,
   type TextStyleRecord,
+  type ViewHost,
+  type ViewReply,
 } from '../../src/index';
 import { LAYER_WALLS, MODEL_SPACE, sampleInit } from '../model/fixtures';
 
@@ -179,6 +181,46 @@ describe('TEXT', () => {
       alignmentPoint: { x: 0, y: 10 },
       rotation: Math.PI / 2,
     });
+  });
+
+  it('stores the height Align text is drawn at, from its baseline and its width (F-010)', async () => {
+    const { model, texts } = setup();
+    // A canvas whose font is 0.6 of the height wide per character.
+    const view: ViewHost = {
+      request: (r): Promise<ViewReply> =>
+        Promise.resolve(
+          r.op === 'textOutlines'
+            ? {
+                ok: true,
+                outlines: r.texts.map((t) =>
+                  t.kind === 'TEXT'
+                    ? { corners: [], width: 0.6 * t.height * t.value.length, below: 0 }
+                    : null,
+                ),
+              }
+            : { ok: false, message: 'no view' },
+        ),
+    };
+    const bus = new PromptBus({ model, registry: builtinCommands(), view });
+    await bus.script(['TEXT', 'J', 'A', '0,-40', '100,-40', 'Aligned', 'Two', '']);
+    const [a, b] = texts();
+    // 100 long, 7 characters 0.6 high each per unit of height: 100 / 4.2.
+    expect(a!.height).toBeCloseTo(100 / 4.2, 9);
+    expect(b!.height).toBeCloseTo(100 / 1.8, 9);
+    // TEXTSIZE is not what an aligned text sets.
+    expect(model.header.get('$TEXTSIZE')).not.toBeCloseTo(100 / 4.2, 3);
+    // LIST says the same.
+    await bus.script(['LIST']);
+    await bus.answer({ kind: 'selection', ids: [[...model.entities()].at(-2)!.id] });
+    expect(bus.history.join('\n')).toContain(`height ${(100 / 4.2).toFixed(4)}`);
+    // TEXTEDIT: the new text's height.
+    const id = [...model.entities()].find(
+      (e) => e.geom.kind === 'TEXT' && e.geom.value === 'Two',
+    )!.id;
+    await bus.submit('TEXTEDIT');
+    await bus.answer({ kind: 'selection', ids: [id] });
+    await bus.answer({ kind: 'string', value: 'Four', editor: true });
+    expect((model.entity(id)!.geom as TextGeometry).height).toBeCloseTo(100 / 2.4, 9);
   });
 
   it('asks the height of Fit text but not its angle', async () => {

@@ -374,6 +374,31 @@ describe('Dimension style dialog fields (M4-03)', () => {
     expect(fieldOptions(field('DIMALTTD'), LISTS, dialogVars({}))[2]!.label).toBe('0.00');
   });
 
+  it('keeps Deviation chosen while its upper and lower values are equal (F-004)', () => {
+    // A new style starts with DIMTP = DIMTM = 0, which reads as Symmetrical; choosing Deviation
+    // must still give a Deviation with Lower value enabled and set on its own, as in AutoCAD.
+    let v = setField(dialogVars({}), 'DIMTOL.method', 'deviation');
+    expect(field('DIMTOL.method').get(v)).toBe('deviation');
+    expect(field('DIMTM').enabled!(v)).toBe(true);
+    v = setField(v, 'DIMTP', '0.05');
+    expect(v).toMatchObject({ DIMTOL: 1, DIMTP: 0.05, DIMTM: 0 });
+    expect(field('DIMTOL.method').get(v)).toBe('deviation');
+    v = setField(v, 'DIMTM', '0.05');
+    expect(v).toMatchObject({ DIMTP: 0.05, DIMTM: 0.05 });
+    expect(field('DIMTOL.method').get(v)).toBe('deviation');
+    expect(field('DIMTM').enabled!(v)).toBe(true);
+    // Upper no longer drags Lower along while Deviation is chosen.
+    expect(setField(v, 'DIMTP', '0.1')).toMatchObject({ DIMTP: 0.1, DIMTM: 0.05 });
+    // Choosing another method drops the choice; equal values read as Symmetrical again.
+    v = setField(v, 'DIMTOL.method', 'symmetrical');
+    expect(field('DIMTM').enabled!(v)).toBe(false);
+    expect(field('DIMTOL.method').get(setField(v, 'DIMTOL.method', 'none'))).toBe('none');
+    // A style opened with equal values shows Symmetrical, as AutoCAD's dialog does.
+    expect(field('DIMTOL.method').get(dialogVars({ DIMTOL: 1, DIMTP: 0.05, DIMTM: 0.05 }))).toBe(
+      'symmetrical',
+    );
+  });
+
   it('fills AutoCAD’s defaults for what a style does not state', () => {
     expect(dialogVars({ DIMTXT: 2.5 })).toMatchObject({ DIMTXT: 2.5, DIMDLI: 0.38, DIMASZ: 0.18 });
     expect(DIMSTYLE_DEFAULTS.DIMJOGANG).toBeCloseTo(Math.PI / 4, 12);

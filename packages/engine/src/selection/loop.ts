@@ -660,8 +660,11 @@ export class SelectionLoop {
     if (!this.#o.atCommand) this.#host.log(line);
   }
 
+  /** The prompt as the history echoes it, its default shown (DIMANGULAR's, F-008). */
   #label(): string {
-    return this.#remove ? 'Remove objects:' : `${this.#o.message}:`;
+    if (this.#remove) return 'Remove objects:';
+    const d = this.#o.defaultLabel;
+    return d === undefined ? `${this.#o.message}:` : `${this.#o.message} <${d}>:`;
   }
 
   async #take(

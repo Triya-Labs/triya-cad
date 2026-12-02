@@ -77,14 +77,16 @@ export function measuredValue(e: Pick<Entity, 'geom'>): number | undefined {
 
 /**
  * The measurement a dimension shows, formatted (DIMDEC, DIMZIN, DIMPOST…, angles by DIMAUNIT,
- * the degree sign as `°`); undefined for the kinds the dimension commands do not make.
+ * the degree sign as `°`): every kind, ordinate, arc length (without its arc symbol) and
+ * jogged radius among them, as AutoCAD says "Dimension text = 60" after each (F-008);
+ * undefined for another object.
  */
 export function measuredText(
   e: Pick<Entity, 'geom' | 'xdata'>,
   model: AnnotationTables,
 ): string | undefined {
   const g = e.geom;
-  if (g.kind !== 'DIMENSION' || g.dimType === 'ordinate') return undefined;
+  if (!('dimType' in g)) return undefined;
   const m = measuredValue(e);
   if (m === undefined) return undefined;
   const vars = dimStyle(drawnDimStyle(model, g), e.xdata, model).vars;

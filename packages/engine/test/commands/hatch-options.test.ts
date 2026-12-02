@@ -288,6 +288,35 @@ describe('HATCH boundaries (M4-07 part 2)', () => {
     expect(s.hatches()[0]!.geom.loops[0]!.polyline!.vertices).toHaveLength(3);
   });
 
+  it('offers Close once two segments are drawn, as PLINE does (F-007)', async () => {
+    const s = setup([]);
+    await s.bus.script(['-HATCH', 'W', '', '0,0', '100,0']);
+    expect(s.bus.promptText).toBe('Specify next point or [Arc/Length/Undo]:');
+    await s.bus.script(['100,60']);
+    expect(s.bus.promptText).toBe('Specify next point or [Arc/Close/Length/Undo]:');
+    await s.bus.script(['C']);
+    expect(s.log).not.toContain('Point or option keyword required.');
+    expect(s.bus.promptText).toBe('Specify start point for new island boundary or <apply hatch>:');
+    // Undo back to one segment takes Close away again.
+    await s.bus.script(['20,10', '40,10', '40,30', 'U']);
+    expect(s.bus.promptText).toBe('Specify next point or [Arc/Length/Undo]:');
+    await s.bus.script(['40,30', 'C', '']);
+    const [h] = s.hatches();
+    expect(h!.geom.loops.map((l) => l.polyline!.vertices.map((v) => [v.x, v.y]))).toEqual([
+      [
+        [0, 0],
+        [100, 0],
+        [100, 60],
+      ],
+      [
+        [20, 10],
+        [40, 10],
+        [40, 30],
+      ],
+    ]);
+    expect(s.bus.promptText).toBe('Command:');
+  });
+
   it('takes islands back out of a picked area (remove Boundaries)', async () => {
     const s = setup([...square(0, 0, 100), circle(50, 50, 30), circle(50, 50, 10)]);
     await s.bus.script(['HATCH', '5,5']);

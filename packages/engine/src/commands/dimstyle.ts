@@ -40,6 +40,7 @@ import {
   withDimStyleXdata,
 } from '../annotation/dimstyle-xdata';
 import {
+  DIMSTYLE_DEVIATION_CHOSEN,
   DIMSTYLE_REFERENCES,
   dialogVars,
   type DimStyleLists,
@@ -282,9 +283,11 @@ function changedVars(
       if (record[name] !== undefined && record[name] !== '0') out.set(name, undefined);
     } else if (value !== shown[name]) out.set(name, value);
   }
-  // The obsolete DIMFIT and DIMUNIT come back as the style held them, and are left so.
+  // The obsolete DIMFIT and DIMUNIT come back as the style held them, and are left so. The
+  // dialog's Deviation choice is its own and is not written.
   for (const key of Object.keys(e))
-    if (!ALL_DIMVARS.has(key) && !isDimStyleXdataVar(key)) return undefined;
+    if (!ALL_DIMVARS.has(key) && !isDimStyleXdataVar(key) && key !== DIMSTYLE_DEVIATION_CHOSEN)
+      return undefined;
   return out;
 }
 
