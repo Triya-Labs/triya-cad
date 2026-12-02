@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  NO_NOTICE,
   DWG,
   activeCanvas,
   enterCommand,
@@ -42,7 +43,7 @@ type Rect = { x: number; y: number; w: number; h: number };
  * dark ink on the paper (otherwise).
  */
 async function pixels(page: Page, r: Rect, blue: boolean): Promise<number> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(
     async ({ b64, r, blue }) => {
       const img = new Image();

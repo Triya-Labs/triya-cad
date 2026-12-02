@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet } from '@triya/engine';
 import path from 'node:path';
-import { DXF, activeCanvas, expectShown, openWithPicker, viewOf } from '../app/page';
+import { NO_NOTICE, DXF, activeCanvas, expectShown, openWithPicker, viewOf } from '../app/page';
 import { startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
@@ -148,10 +148,12 @@ test('typed and menu overrides, OTRACK from an acquired endpoint, Tab, GRID and 
   await expect(prompt(page)).toHaveText('Command:');
 
   // F7 draws the grid; F11 turns OTRACK off; LWT and TPY toggle.
-  const before = await activeCanvas(page).screenshot();
+  const before = await activeCanvas(page).screenshot(NO_NOTICE);
   await page.keyboard.press('F7');
   await expect(toggle(page, 'GRID')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await activeCanvas(page).screenshot()).equals(before)).toBe(false);
+  await expect
+    .poll(async () => (await activeCanvas(page).screenshot(NO_NOTICE)).equals(before))
+    .toBe(false);
   await page.keyboard.press('F7');
   await page.keyboard.press('F11');
   await expect(toggle(page, 'OTRACK')).toHaveAttribute('aria-pressed', 'false');

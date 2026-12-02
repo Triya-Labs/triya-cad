@@ -20,6 +20,12 @@ export const DOCKED_PALETTES = { width: 1366, height: 720 } as const;
 export const activeCanvas = (page: Page): Locator => page.locator('canvas[data-active="true"]');
 
 /**
+ * Screenshot options for measuring the canvas: the notice a drawing with health problems opens
+ * with (M11-15) floats over the canvas and comes and goes on its own time, so it is left out.
+ */
+export const NO_NOTICE = { style: '.health-notice { visibility: hidden !important; }' } as const;
+
+/**
  * Makes the Open button use its file input, which Playwright's `filechooser` answers: Chromium's
  * open picker (`showOpenFilePicker`, which the app prefers since M2-13 for its file handles) is
  * not one Playwright can fill. save.spec.ts stands in for it instead.
@@ -97,7 +103,7 @@ async function canvasInk(
   weighted: boolean,
   target: Locator = activeCanvas(page),
 ): Promise<number> {
-  const png = (await target.screenshot()).toString('base64');
+  const png = (await target.screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(
     async ({ b64, weighted }) => {
       const img = new Image();
@@ -167,7 +173,7 @@ export async function paperPixels(
   page: Page,
   target: Locator = activeCanvas(page),
 ): Promise<number> {
-  const png = (await target.screenshot()).toString('base64');
+  const png = (await target.screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -202,7 +208,7 @@ export async function viewOf(page: Page) {
 
 /** The canvas's colour at CSS pixel (x, y), from a screenshot (the worker's canvas cannot be read). */
 export async function colourAt(page: Page, p: { x: number; y: number }): Promise<number[]> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(
     async ({ b64, x, y }) => {
       const img = new Image();
@@ -230,7 +236,7 @@ export async function lightPixels(
   a: { x: number; y: number },
   b: { x: number; y: number },
 ): Promise<number> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   const x0 = Math.round(Math.min(a.x, b.x));
   const y0 = Math.round(Math.min(a.y, b.y));
   const w = Math.round(Math.abs(b.x - a.x));

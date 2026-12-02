@@ -339,8 +339,11 @@ test('sizes, freezes and moves columns from their headers (M5-05 part 5)', async
   await expect(header(palette, 'Lock')).not.toHaveAttribute('aria-sort');
   await expect(header(palette, 'On')).not.toHaveAttribute('data-drop');
 
-  // Freeze Column on Name: Status and Name stay put while the list scrolls sideways.
-  await menuItem('Name', 'Freeze Column');
+  // Name is frozen by default (M11-15, H-009): Status and Name stay put while the list scrolls
+  // sideways, and the menu offers Unfreeze Column.
+  await header(palette, 'Color').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Unfreeze Column' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await wrap.evaluate((w) => (w.scrollLeft = 0));
   const name0 = await box(palette, 'Name');
   const freeze0 = await box(palette, 'Freeze');

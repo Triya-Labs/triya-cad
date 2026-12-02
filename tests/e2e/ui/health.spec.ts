@@ -150,6 +150,7 @@ test('a drawing with problems shows a notice and a count on open; a new drawing 
   const n = Number(/(\d+) health problems/.exec((await notice.innerText()) ?? '')?.[1]);
   await expect(count).toHaveText(String(n));
   await expect(rail(page)).toHaveAttribute('title', /^Health: \d+ problems: Units, Missing fonts/);
+  await expect(rail(page)).toHaveAccessibleName(`Health ${n} problems`);
 
   // Show Health opens the palette on them, and the notice goes.
   await notice.getByRole('button', { name: 'Show Health' }).click();

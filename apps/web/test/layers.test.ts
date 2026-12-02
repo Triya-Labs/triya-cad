@@ -8,6 +8,7 @@ import {
   layerColorBooks,
   layerLinetypes,
   layerPlotStyles,
+  keepUnchangedRows,
   layerRows,
   linetypeDashes,
   namedPlotStylesOf,
@@ -199,6 +200,35 @@ describe('layerRows', () => {
 // M6-02 part 8: with a layout viewport made current, each row has that viewport's VP Freeze and
 // its VP Color, VP Linetype, VP Lineweight and VP Transparency, the layer's own value where the
 // viewport overrides nothing.
+describe('rows kept across an edit (M11-15, H-007)', () => {
+  it('keeps the row objects of the layers an edit left as they were', () => {
+    const before = layerRows(init, []);
+    const off: ChangeSet = {
+      tables: {
+        layers: {
+          updated: [
+            {
+              before: init.tables!.layers!.find((l) => l.handle === '10')!,
+              after: { ...init.tables!.layers!.find((l) => l.handle === '10')!, on: false },
+            },
+          ],
+        },
+      },
+    };
+    const after = keepUnchangedRows(before, layerRows(init, [off]));
+    for (const [i, row] of after.entries()) {
+      // Only the layer turned off is a new row, so only its cells are drawn again.
+      if (row.handle === '10') {
+        expect(row).not.toBe(before[i]);
+        expect(row.on).toBe(false);
+      } else expect(row).toBe(before.find((r) => r.handle === row.handle));
+    }
+    // Nothing changed: the very rows.
+    const same = keepUnchangedRows(after, layerRows(init, [off]));
+    expect(same.every((r, i) => r === after[i])).toBe(true);
+  });
+});
+
 describe('the VP cells of the viewport made current (M6-02 part 8)', () => {
   const overridden: DocumentInit = {
     ...init,

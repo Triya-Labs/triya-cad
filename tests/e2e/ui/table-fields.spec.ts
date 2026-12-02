@@ -9,7 +9,14 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet, Entity, TableGeometry } from '@triya/engine';
-import { activeCanvas, expectDrawn, expectShown, openWithPicker, viewOf } from '../app/page';
+import {
+  NO_NOTICE,
+  activeCanvas,
+  expectDrawn,
+  expectShown,
+  openWithPicker,
+  viewOf,
+} from '../app/page';
 import { CORPUS, startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
@@ -132,15 +139,15 @@ test('a table cell holds a field: inserted in the cell editor, updated from its 
   // (test/table-fields.test.ts).
   await expectDrawn(page, { timeout: 15_000 });
   const canvas = activeCanvas(page);
-  const shaded = await canvas.screenshot();
+  const shaded = await canvas.screenshot(NO_NOTICE);
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <1>:');
   await type(page, '0', 'Command:');
   await page.mouse.move(box.x + 10, box.y + 10);
-  await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(false);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(shaded)).toBe(false);
   await expectDrawn(page, { timeout: 15_000 });
   await shot('5-fielddisplay-0.png');
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <0>:');
   await type(page, '1', 'Command:');
   await page.mouse.move(box.x + 10, box.y + 10);
-  await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(true);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(shaded)).toBe(true);
 });

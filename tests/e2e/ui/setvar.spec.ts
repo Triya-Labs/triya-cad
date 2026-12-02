@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet } from '@triya/engine';
 import path from 'node:path';
 import {
+  NO_NOTICE,
   DWG,
   DXF,
   activeCanvas,
@@ -445,7 +446,7 @@ test('CANNOSCALE, MSLTSCALE and CMLEADERSTYLE set at Command:', async ({ page })
   await type(page, '2,-16', 'Specify opposite corner:');
   await type(page, '8.5,8', 'Command:');
   await expectDrawn(page);
-  const before = await canvas.screenshot();
+  const before = await canvas.screenshot(NO_NOTICE);
   await shot('0-cannoscale-1-1.png');
 
   await type(page, 'CANNOSCALE', 'Enter new value for CANNOSCALE <"1:1">:');
@@ -454,16 +455,16 @@ test('CANNOSCALE, MSLTSCALE and CMLEADERSTYLE set at Command:', async ({ page })
   await type(page, '10:1', 'Command:');
   expect(await headerNow(page, 'CANNOSCALE')).toBe('10:1');
   expect(await headerNow(page, 'CANNOSCALEVALUE')).toBe(10);
-  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(before)).toBe(false);
   await expectDrawn(page);
-  const scaled = await canvas.screenshot();
+  const scaled = await canvas.screenshot(NO_NOTICE);
   await shot('1-cannoscale-10-1.png');
 
   // MSLTSCALE 0: the annotation scale no longer scales the dashes.
   await type(page, 'MSLTSCALE', 'Enter new value for MSLTSCALE <1>:');
   await type(page, '0', 'Command:');
   expect(await headerNow(page, 'MSLTSCALE')).toBe('0');
-  await expect.poll(async () => (await canvas.screenshot()).equals(scaled)).toBe(false);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(scaled)).toBe(false);
   await shot('2-msltscale-0.png');
 
   await type(page, 'CMLEADERSTYLE', 'Enter new value for CMLEADERSTYLE <"STANDARD">:');

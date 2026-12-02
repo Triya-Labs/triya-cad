@@ -3372,7 +3372,9 @@ export function App() {
               </div>
             )}
             {healthNotice.text && (
-              <div className="notice health-notice" role="status">
+              // A live region, not a status: it sits beside the passing notices (role status),
+              // which specs and assistive technology find as the one status.
+              <div className="notice health-notice" aria-live="polite" aria-label="Drawing health">
                 <span>{healthNotice.text}</span>
                 <button
                   type="button"

@@ -101,12 +101,14 @@ import {
   type LayerListAction,
 } from './LayerListMenu';
 import {
+  CurrentLayerOffDialog,
   LayerTransparencyDialog,
   LineweightDialog,
   SelectLinetypeDialog,
   SelectPlotStyleDialog,
 } from './LayerDialogs';
 import type { LinetypeFiles } from './linetype-files';
+import { layerSearch } from './layer-search';
 import {
   MIN_COLUMN_WIDTH,
   cutLayerColumns,
@@ -154,6 +156,7 @@ import {
   layerColorBooks,
   layerLinetypes,
   layerPlotStyles,
+  keepUnchangedRows,
   layerRows,
   type LayerRow,
   type ViewportProperty,
@@ -530,13 +533,20 @@ const RowCells = memo(function RowCells({
  * then lays out the row, not its cells: display: none made the browser build and lay out all 91
  * rows' cells again, 2,800 layout objects, as the search was cleared.
  */
-const searchCss = (needle: string): string => {
-  const out = `.layer-table tbody tr:not([data-search*="${CSS.escape(needle)}"])`;
-  return (
-    `@supports (content-visibility:hidden){${out}{content-visibility:hidden;visibility:hidden;border-bottom-width:0}}` +
-    `@supports not (content-visibility:hidden){${out}{display:none}}`
-  );
-};
+const searchCss = (needle: string): string =>
+  hideRowsCss(`.layer-table tbody tr:not([data-search*="${CSS.escape(needle)}"])`);
+
+/** A wild-card search (M11-15, H-005): the rows it leaves out, by handle; none, no rule. */
+const hiddenRowsCss = (handles: readonly Handle[]): string | undefined =>
+  handles.length === 0
+    ? undefined
+    : hideRowsCss(
+        `.layer-table tbody tr:is(${handles.map((h) => `[data-handle="${CSS.escape(h)}"]`).join(',')})`,
+      );
+
+const hideRowsCss = (out: string): string =>
+  `@supports (content-visibility:hidden){${out}{content-visibility:hidden;visibility:hidden;border-bottom-width:0}}` +
+  `@supports not (content-visibility:hidden){${out}{display:none}}`;
 
 /** M5-13: the cells of the columns that may need it cut their contents at the column's edge. */
 const cutColumnsCss = (keys: readonly LayerColumnKey[]): string =>
@@ -606,15 +616,21 @@ export function LayersPalette({
   const lwUnits = useSyncExternalStore(drafting.subscribe, () =>
     drafting.get().lwUnits === 0 ? 'in' : 'mm',
   );
+  // The rows of the layers an edit left alone stay the same objects, so only the changed rows
+  // render again (M11-15, H-007: a toggle among 1,000 layers re-rendered every row's cells).
+  const lastRows = useRef<readonly LayerRow[]>([]);
   const rows = useMemo(
     () =>
-      layerRows(
-        doc.opened.init,
-        engines.changesOf(doc.id),
-        inLayout ? doc.block : undefined,
-        lwUnits,
-        viewport,
-      ),
+      (lastRows.current = keepUnchangedRows(
+        lastRows.current,
+        layerRows(
+          doc.opened.init,
+          engines.changesOf(doc.id),
+          inLayout ? doc.block : undefined,
+          lwUnits,
+          viewport,
+        ),
+      )),
     // `revision` changes when the engine applied an edit, which is what the rows read.
     [doc.opened, doc.id, doc.block, doc.revision, inLayout, lwUnits, viewport],
   );
@@ -707,11 +723,18 @@ export function LayersPalette({
     () => currentLayerStateName(doc.opened.init, engines.changesOf(doc.id)),
     [doc.opened, doc.id, doc.revision],
   );
-  const needle = search.trim().toLowerCase();
+  const searching = useMemo(() => layerSearch(search), [search]);
   const shown = useMemo(
-    () => (needle ? inFilter.filter((r) => r.name.toLowerCase().includes(needle)) : inFilter),
-    [inFilter, needle],
+    () => (searching ? inFilter.filter((r) => searching.matches(r.name)) : inFilter),
+    [inFilter, searching],
   );
+  // A wild-card search (M11-15) hides the rows it leaves out by handle: one rule still.
+  const searchRule = useMemo(() => {
+    if (!searching) return undefined;
+    if (!searching.wild) return searchCss(searching.needle);
+    const kept = new Set(shown.map((r) => r.handle));
+    return hiddenRowsCss(inFilter.filter((r) => !kept.has(r.handle)).map((r) => r.handle));
+  }, [searching, shown, inFilter]);
   const visible = useMemo(() => visibleLayerColumns(columns, inLayout), [columns, inLayout]);
   const shownColumns = sizing
     ? withLayerColumnWidths(columns, { [sizing.key]: sizing.width })
@@ -1105,7 +1128,17 @@ export function LayersPalette({
     if (row) focusRow(row.handle);
   };
 
-  const toggle = async (row: LayerRow, key: Toggle) => {
+  // M11-15 (H-008): turning the current layer off asks first, as AutoCAD's manager does.
+  const [offCurrent, setOffCurrent] = useState<LayerRow>();
+  const toggle = async (row: LayerRow, key: Toggle, asked = false) => {
+    if (key === 'on' && row.on && !asked) {
+      const t = targets(row);
+      const turning = new Set(Array.isArray(t) ? t : [t]);
+      if (rows.some((r) => r.current && turning.has(r.handle))) {
+        setOffCurrent(row);
+        return;
+      }
+    }
     const start = performance.now();
     // After a click Chromium runs nothing else on the page, the engine's answer included, until
     // it has drawn its next frame: the toggle's own latency counts from that frame (DEC-054).
@@ -1358,7 +1391,7 @@ export function LayersPalette({
           />
         )}
         <div className="layer-table-wrap">
-          {needle && <style>{searchCss(needle)}</style>}
+          {searchRule && <style>{searchRule}</style>}
           {frozen.size > 0 && <style>{frozenColumnsCss(frozen)}</style>}
           {cutColumns.length > 0 && <style>{cutColumnsCss(cutColumns)}</style>}
           <table
@@ -1436,7 +1469,7 @@ export function LayersPalette({
               {rowList}
             </tbody>
           </table>
-          {shown.length === 0 && needle && <p className="empty">No layer matches “{search}”.</p>}
+          {shown.length === 0 && searching && <p className="empty">No layer matches “{search}”.</p>}
         </div>
       </div>
       <p className="layer-filter-count" aria-live="polite">
@@ -1561,6 +1594,19 @@ export function LayersPalette({
           styles={layerPlotStyles(doc.opened.init, engines.changesOf(doc.id))}
           onOk={(plotStyle) => void setProps({ plotStyle })}
           onCancel={closeDialog}
+        />
+      )}
+      {offCurrent && (
+        <CurrentLayerOffDialog
+          onTurnOff={() => {
+            setOffCurrent(undefined);
+            void toggle(offCurrent, 'on', true);
+            focusRow(offCurrent.handle);
+          }}
+          onKeepOn={() => {
+            setOffCurrent(undefined);
+            focusRow(offCurrent.handle);
+          }}
         />
       )}
       {(picking?.cell === 'transparency' || picking?.cell === 'vpTransparency') && (

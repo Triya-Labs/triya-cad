@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import {
+  NO_NOTICE,
   DOCKED_PALETTES,
   DXF,
   activeCanvas,
@@ -51,7 +52,7 @@ async function bluePixels(
   a: { x: number; y: number },
   b: { x: number; y: number },
 ): Promise<number> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(
     async ({ b64, x0, y0, w, h }) => {
       const img = new Image();

@@ -91,8 +91,12 @@ export interface LayerColumnSettings {
   readonly sort: LayerSort;
   /** The widths (px) the user gave columns; the others have their default width. */
   readonly widths: Readonly<Partial<Record<LayerColumnKey, number>>>;
-  /** Freeze Column: this column and the ones before it do not scroll sideways. */
-  readonly frozen?: LayerColumnKey;
+  /**
+   * Freeze Column: this column and the ones before it do not scroll sideways. Name by default
+   * (M11-15, H-009), so the columns past Plot scroll with the names in view; null once the user
+   * unfreezes it.
+   */
+  readonly frozen: LayerColumnKey | null;
   /**
    * The filter tree beside the list shown (M5-07 part 5), kept with the columns. M10-26: it is
    * collapsed until the user expands it, so that the list has the palette's width.
@@ -105,6 +109,7 @@ export const DEFAULT_LAYER_COLUMNS: LayerColumnSettings = {
   hidden: [],
   sort: { key: 'name', descending: false },
   widths: {},
+  frozen: 'name',
 };
 
 const clampWidth = (w: number) =>
@@ -145,13 +150,14 @@ export function normalizeLayerColumns(raw: unknown): LayerColumnSettings {
   if (typeof w === 'object' && w !== null && !Array.isArray(w))
     for (const [k, v] of Object.entries(w))
       if (isKey(k) && typeof v === 'number' && Number.isFinite(v)) widths[k] = clampWidth(v);
-  const frozen = isKey(r['frozen']) ? r['frozen'] : undefined;
+  // Settings kept before M11-15 state no frozen column: they take the default.
+  const frozen = r['frozen'] === null ? null : isKey(r['frozen']) ? r['frozen'] : d.frozen;
   return {
     order,
     hidden,
     sort,
     widths,
-    ...(frozen && { frozen }),
+    frozen,
     ...(r['treeExpanded'] === true && { treeExpanded: true as const }),
   };
 }

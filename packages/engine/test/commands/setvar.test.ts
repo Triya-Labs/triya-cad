@@ -1118,6 +1118,8 @@ describe('computed variables', () => {
       'CENTERLTSCALE     1.0000',
       'CENTERLTYPE       "CENTER2"',
       'CENTERMARKEXE     1',
+      // The transparency new objects take (M11-15), kept for the session in any drawing.
+      'CETRANSPARENCY    "ByLayer"',
       'CLAYER            "WALLS"',
       'CTAB              "Model"',
       'DATE              2461359.60941111  (read only)',

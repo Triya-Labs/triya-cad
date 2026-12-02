@@ -144,7 +144,12 @@ export function PaletteRail({
           >
             {title}
             {name === 'health' && problemCount > 0 && (
-              <span className="palette-rail-count" aria-label={problemsText(problems!)}>
+              // Only the count in the name: the kinds are in the description, so a button named
+              // after one of them ("References") is not matched by this one too.
+              <span
+                className="palette-rail-count"
+                aria-label={`${problemCount} ${problemCount === 1 ? 'problem' : 'problems'}`}
+              >
                 {problemCount}
               </span>
             )}
