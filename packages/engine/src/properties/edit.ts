@@ -13,6 +13,7 @@ import { writeTableBlock } from '../edit/table';
 import { tableBreakChange } from './table-breaks';
 import { rescaledReference } from '../edit/transform';
 import { centerMarkOf, redrawCenterMark } from '../edit/center-marks';
+import { withImageTransparency } from '../edit/image-clip';
 import { isCenterLength } from '../edit/center-settings';
 import type { CenterMark } from '../model/types';
 import { relaidLines } from '../edit/hatch-lines';
@@ -697,6 +698,13 @@ function geometryChange(
       }
       return undefined;
     }
+    case 'IMAGE':
+      // Background transparency (TRANSPARENCY's flag, M11-14).
+      if (key === 'imageTransparency') {
+        if (b === undefined) return 'invalid';
+        return geomPatch(withImageTransparency(g, b));
+      }
+      return undefined;
     case 'VIEWPORT':
       // UCS per viewport (UCSVP, M3-15).
       if (key === 'ucsPerViewport') {

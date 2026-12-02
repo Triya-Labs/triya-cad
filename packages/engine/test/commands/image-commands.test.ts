@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   imageFrame,
+  propertySheet,
   type DialogRequest,
   type EntityGeometry,
   type ImageDefinition,
@@ -505,6 +506,71 @@ describe('IMAGEQUALITY and IMAGEFRAME', () => {
     expect(t.raster()).toBeUndefined();
     await t.bus.script(['IMAGEFRAME', '0']);
     expect(t.raster()).toMatchObject({ owner: ROOT, frame: 0, quality: 'high' });
+  });
+});
+
+describe('TRANSPARENCY and Background transparency (M11-14, G-006)', () => {
+  // AutoCAD Help, "TRANSPARENCY (Command)": "Controls whether background pixels in an image are
+  // transparent or opaque", Select image(s), then "Enter transparency mode [ON/OFF] <OFF>"; the
+  // flag is the IMAGE's DXF 70 bit 8, which the renderer already honours (render/image.ts).
+  it('turns the background of every image selected transparent, one undo step', async () => {
+    const t = drawing();
+    await t.bus.submit('TRANSPARENCY');
+    expect(t.bus.promptText).toBe('Select image(s):');
+    await t.bus.pick({ x: 250, y: 120 });
+    await t.bus.pick({ x: 5, y: -1 });
+    await t.bus.submit('');
+    expect(t.log).toContain('2 objects are not images.');
+    expect(t.bus.promptText).toBe('Enter transparency mode [ON/OFF] <OFF>:');
+    await t.bus.submit('ON');
+    expect(t.bus.command).toBeUndefined();
+    expect(t.geom('40').displayFlags).toBe(7 | 8);
+    expect(t.geom('41').displayFlags).toBe(7 | 8);
+    await t.bus.script(['U']);
+    expect(t.geom('40').displayFlags).toBe(7);
+    expect(t.geom('41').displayFlags).toBe(7);
+  });
+
+  it('offers the first image’s mode, and OFF clears the flag', async () => {
+    const t = drawing([image({ x: 300, y: 100 }, 0, { displayFlags: 15 })]);
+    await t.bus.submit('TRANSPARENCY');
+    await t.bus.pick({ x: 310, y: 100 });
+    await t.bus.submit('');
+    expect(t.bus.promptText).toBe('Enter transparency mode [ON/OFF] <ON>:');
+    await t.bus.submit('OFF');
+    expect(t.geom('42').displayFlags).toBe(7);
+  });
+
+  it('ends quietly when nothing selected is an image', async () => {
+    const t = drawing();
+    await t.bus.submit('TRANSPARENCY');
+    await t.bus.pick({ x: 5, y: 0 });
+    await t.bus.submit('');
+    expect(t.log).toContain('1 object is not an image.');
+    expect(t.bus.command).toBeUndefined();
+  });
+
+  it('Properties shows Background transparency under Misc and sets it', async () => {
+    const t = drawing([image({ x: 300, y: 100 }, 0, { displayFlags: 15 })]);
+    const id = (h: string) => t.model.ids.idOf(h)!;
+    const row = (...hs: string[]) =>
+      propertySheet(t.model, hs.map(id))
+        .sections.flatMap((s) => s.rows.map((r) => ({ ...r, section: s.title })))
+        .find((r) => r.label === 'Background transparency');
+    expect(row('40')).toMatchObject({ kind: 'choice', value: 'no', section: 'Misc' });
+    expect(row('42')).toMatchObject({ value: 'yes' });
+    expect(row('40', '42')?.varies).toBe(true);
+    expect(row('40')?.options?.map((o) => o.label)).toEqual(['Yes', 'No']);
+    // A line has no such row.
+    expect(row('30')).toBeUndefined();
+    await t.bus.pick(ON_40);
+    await t.bus.setProperty({ key: 'imageTransparency', value: 'yes' }, 'IMAGE');
+    expect(t.geom('40').displayFlags).toBe(15);
+    expect(t.geom('41').displayFlags).toBe(7);
+    await t.bus.setProperty({ key: 'imageTransparency', value: 'maybe' }, 'IMAGE');
+    expect(t.log.at(-1)).toBe('Invalid input.');
+    await t.bus.submit('U');
+    expect(t.geom('40').displayFlags).toBe(7);
   });
 });
 
