@@ -27,6 +27,8 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   hatch: 'Fills an enclosed area or selected objects with a hatch pattern or gradient.',
   'hatch-hatch': 'Fills an enclosed area or selected objects with a hatch pattern or solid fill.',
   gradient: 'Fills an enclosed area or selected objects with a gradient fill.',
+  boundary: 'Creates a region or a polyline from an enclosed area.',
+  region: 'Converts an object that encloses an area into a region object.',
   spline: 'Creates a smooth curve through or near points.',
   'spline-fit': 'Creates a spline that passes through the points you pick.',
   'spline-cv': 'Creates a spline shaped by control vertices.',

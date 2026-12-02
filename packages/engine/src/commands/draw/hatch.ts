@@ -297,6 +297,8 @@ export class HatchRun {
   constructor(
     readonly ctx: CommandContext,
     readonly s: HatchSettings,
+    /** What a pick point with no area around it says (BOUNDARY has its own words). */
+    readonly notFound = NOT_FOUND,
   ) {
     this.origin = s.origin;
     this.extents = s.originMode;
@@ -410,7 +412,7 @@ export class HatchRun {
 
   async pick(point: Vec2): Promise<void> {
     const area = this.#areaAt(await this.#candidates(), point);
-    if (!area) this.ctx.message(NOT_FOUND);
+    if (!area) this.ctx.message(this.notFound);
     else this.#areas.push(area);
   }
 

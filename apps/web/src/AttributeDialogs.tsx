@@ -50,6 +50,7 @@ import { QSelectDialog } from './QSelectDialog';
 import { ConstraintSettingsDialog } from './ConstraintSettingsDialog';
 import { DraftingSettingsDialog } from './DraftingSettingsDialog';
 import { UnitsDialog } from './UnitsDialog';
+import { BoundaryDialog } from './BoundaryDialog';
 import { DimStyleDialog } from './DimStyleDialog';
 import { openDrawingModel } from './dimstyle-import';
 import type { OpenDocument } from './documents';
@@ -165,6 +166,8 @@ export function AttributeDialogs({
       return <FilterDialog key={key} doc={doc.id} request={d} />;
     case 'units':
       return <UnitsDialog key={key} doc={doc.id} request={d} />;
+    case 'boundary':
+      return <BoundaryDialog key={key} doc={doc.id} request={d} />;
     case 'dimstyle':
       return (
         <DimStyleDialog

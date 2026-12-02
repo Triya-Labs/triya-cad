@@ -142,6 +142,9 @@ export type AuditSaveKind =
   // ARRAYRECT, ARRAYPOLAR and COPY's Array of a dimension, table, center mark, centerline and
   // hatch in a new drawing from the ISO template (M11-04, F-002).
   | 'array-annotation'
+  // BOUNDARY (polylines and regions), REGION and a copied, turned and scaled region in a new
+  // drawing from the ISO template (M11-09, C-005).
+  | 'boundary-region'
   // A bundled template as it is, and a new drawing made from it, drawn in, its title block
   // filled in and saved (M5-10).
   | 'template'

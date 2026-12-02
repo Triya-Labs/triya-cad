@@ -287,6 +287,7 @@ export {
   type LineweightUnits,
 } from './lweight';
 export { hatchCommand, hatchCommands } from './draw/hatchedit';
+export { boundaryCommand, boundaryObjects, regionCommand } from './draw/boundary';
 export { fieldCommand, type FieldDialogRequest } from './draw/field';
 export { toleranceCommand, type ToleranceRequest } from './draw/tolerance';
 export {

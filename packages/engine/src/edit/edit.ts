@@ -644,7 +644,13 @@ export function copyProblem(
   copied?: ReadonlySet<Handle>,
 ): string | undefined {
   const g = e.geom;
-  if (g.kind === 'REGION') return 'a region cannot be copied';
+  // A copied region is saved with an ACIS body of its own, made from its boundary (M11-09), which
+  // faces +Z; an imported region read without a boundary, or facing down, has none to make.
+  if (g.kind === 'REGION' && g.loops.length === 0)
+    return 'a region without a boundary cannot be copied';
+  if (g.kind === 'REGION' && g.normal !== undefined && g.normal.z <= 0) {
+    return 'a region facing down cannot be copied';
+  }
   if (g.kind === 'VIEWPORT' && g.clipBoundary !== undefined && !copied?.has(g.clipBoundary)) {
     return 'a clipped viewport cannot be copied';
   }

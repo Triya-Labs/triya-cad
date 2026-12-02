@@ -93,6 +93,11 @@ export const CAD_GLYPHS = {
       [17.5, 11.5],
     ],
   },
+  // BOUNDARY: a closed outline traced round a picked point (the dot) inside crossing lines.
+  boundary: {
+    d: 'M2.5 5.5h15M2.5 14.5h15M5.5 2.5v15M14.5 2.5v15M7.5 7.5h5v5h-5z',
+    dots: [[10, 10]],
+  },
   hatch: { d: 'M3.5 3.5h13v13h-13zM3.5 9.5l6-6M3.5 15.5l12-12M9.5 16.5l7-7' },
   gradient: { d: 'M3.5 3.5h13v13h-13zM6.5 3.5v13M9 3.5v13M11 3.5v13M12.5 3.5v13M13.5 3.5v13' },
   'spline-fit': {
@@ -153,6 +158,8 @@ export const CAD_GLYPHS = {
     )}`,
     dots: [[10, 10]],
   },
+  // REGION: a face with a square hole.
+  region: { d: 'M3.5 6.5l5-3h8v10l-4 3.5h-9zM9.5 9.5h3v3h-3z' },
   wipeout: { d: 'M4.5 5.5h11v9h-11zM1.5 8h3M15.5 8h3M1.5 12h3M15.5 12h3' },
   // Modify
   stretch: {

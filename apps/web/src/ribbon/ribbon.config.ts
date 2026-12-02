@@ -250,6 +250,10 @@ const HOME: RibbonTab = {
         split('hatch', 'Hatch', 'hatch', LABELLED, [
           cmd('hatch-hatch', 'Hatch', 'hatch', 'HATCH'),
           cmd('gradient', 'Gradient', 'gradient', 'GRADIENT'),
+          // AutoCAD's Hatch drop-down has Boundary; Region joins it here (M11-09), where it adds no
+          // width the 1366 px rule would have to find.
+          cmd('boundary', 'Boundary', 'boundary', 'BOUNDARY'),
+          cmd('region', 'Region', 'region', 'REGION'),
         ]),
         split('spline', 'Spline', 'spline-fit', LABELLED, [
           cmd('spline-fit', 'Spline Fit', 'spline-fit', 'SPLINE', LABELLED, ['M', 'F']),

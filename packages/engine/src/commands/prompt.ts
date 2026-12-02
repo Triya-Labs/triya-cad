@@ -857,6 +857,15 @@ export type DialogRequest =
       readonly settings: UnitsSettings;
       readonly direction?: true;
     }
+  | {
+      /**
+       * BOUNDARY's Boundary Creation (M11-09), opened on the settings this drawing last used;
+       * `existing`: Boundary set's New chose objects, which the list offers as Existing set.
+       */
+      readonly type: 'boundary';
+      readonly settings: BoundarySettings;
+      readonly existing: boolean;
+    }
   | LayerListRequest
   | {
       /** TABLE's Insert Table (M4-05 part 2), opened on the settings of the last table. */
@@ -1176,6 +1185,11 @@ export type PromptAnswer =
        * with the button that closed it to pick (`apply`), or none for OK.
        */
       readonly hatch?: HatchDialogAnswer;
+      /**
+       * Boundary Creation's settings (BOUNDARY, M11-09), with the button that closed it:
+       * Pick Points or New (`select`), or OK.
+       */
+      readonly boundary?: BoundaryDialogAnswer;
       /** The Field dialog's state as OK (or Select object, `select`) closed it (M4-10 part 2). */
       readonly field?: FieldSpec;
       /** The Geometric Tolerance dialog's fields as OK closed it (TOLERANCE, M4-11). */
@@ -1354,4 +1368,20 @@ export function formatPrompt(prompt: Prompt, units: DrawingUnits = DECIMAL_UNITS
     text += ` <${value}>`;
   } else if (prompt.defaultLabel) text += ` <${prompt.defaultLabel}>`;
   return `${text}:`;
+}
+
+/** BOUNDARY's settings (M11-09): what its dialog and -BOUNDARY's Advanced options set. */
+export interface BoundarySettings {
+  /** Island detection: loops inside the picked area become boundaries too. */
+  readonly islands: boolean;
+  /** Object type (HPBOUND): closed polylines or regions. */
+  readonly objectType: 'polyline' | 'region';
+  /** Boundary set: the current viewport, or the objects New chose. */
+  readonly boundarySet: 'viewport' | 'existing';
+}
+
+/** Boundary Creation's answer: its settings and the button that closed it (M11-09). */
+export interface BoundaryDialogAnswer {
+  readonly settings: BoundarySettings;
+  readonly button: 'ok' | 'pick' | 'new';
 }
