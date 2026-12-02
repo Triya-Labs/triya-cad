@@ -32,7 +32,11 @@
 // shows that palette, where the files are dropped or picked); the fonts multiline text names
 // inline (`\F`, `\f`) in the Missing fonts card beside the styles' fonts; and AutoCAD's own
 // constraint groups on the Constraints card, kept as read but not solved.
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+// M11-15: the report and the engine's answers are worked out by the app (`health-state.ts`)
+// whether or not the palette shows, for the problem count on its rail button and the notice on
+// open; fonts drawn by their own planned stand-in (DEC-044, DEC-114) are listed as Substituted
+// fonts, not missing.
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DimensionMismatch, DrawingDimensionHealth } from '@triya/dims';
 import {
   INSUNITS_NAMES,
@@ -41,13 +45,10 @@ import {
   type PurgeEdit,
   type PurgeHealth,
 } from '@triya/engine';
-import { healthReport } from '@triya/io/health';
-import { patternLibrary } from '@triya/render';
 import { controllerOf, controllersOf } from './canvas/registry';
 import type { DocumentStore, OpenDocument } from './documents';
 import { engines } from './engine/registry';
-import { appFontErrors, appFonts } from './fonts';
-import type { DeviceFonts } from './local-fonts';
+import { HEALTH_SHOWN_SETTLE_MS, type DrawingHealth } from './health-state';
 import type { FontStore } from './user-fonts';
 import { REFERENCE_STATUS, type ReferenceRow } from './xrefs';
 
@@ -61,9 +62,8 @@ const REFERENCE_KIND: Record<ReferenceRow['kind'], string> = {
 export function HealthPalette({
   doc,
   store,
-  patternSources,
+  health,
   fontStore,
-  deviceFonts,
   references,
   onReferences,
   onClose,
@@ -71,40 +71,19 @@ export function HealthPalette({
   doc: OpenDocument;
   /** For the purge fixes: the drawing's revision moves with each (M5-09 part 3). */
   store: DocumentStore;
-  /** The user's .pat files (M1-50): the report is redone when they change. */
-  patternSources: readonly string[];
-  /** The user's font files (M1-38): the report is redone when they change. */
+  /** The drawing's health report and the engine's answers (M11-15, `useDrawingHealth`). */
+  health: DrawingHealth;
+  /** The user's font files (M1-38): the dimensions are checked again when they change. */
   fontStore: FontStore;
-  /** Fonts installed on this computer (M1-38 part 2). */
-  deviceFonts: DeviceFonts;
   /** The drawing's references as the References palette found them (M8-07 part 2). */
   references: readonly ReferenceRow[];
   /** References...: the References palette, where the missing files are dropped or picked. */
   onReferences: () => void;
   onClose: () => void;
 }) {
-  const facts = doc.opened.facts;
-  const own = useSyncExternalStore(fontStore.subscribe, fontStore.getSnapshot);
-  const device = useSyncExternalStore(deviceFonts.subscribe, deviceFonts.getSnapshot);
-  // The same object until the fonts change (FontStore), so the book is loaded once per change.
+  const { report, checks, purge } = health;
+  // The same object until the fonts change (FontStore).
   const fontSources = fontStore.sources();
-  const checks = useHealthChecks(doc);
-  const inlineFonts = checks?.inlineFonts;
-  const report = useMemo(() => {
-    const app = appFonts(fontSources);
-    return healthReport(facts, {
-      fonts: app.book,
-      patterns: patternLibrary(patternSources),
-      fontErrors: appFontErrors({
-        failed: app.failed,
-        own: own.files.map((f) => f.name),
-        unreadable: own.unreadable,
-        device: device.warnings,
-      }),
-      installed: device.used,
-      ...(inlineFonts && { inlineFonts }),
-    });
-  }, [facts, patternSources, fontSources, own, device, inlineFonts]);
   const { version, units, fonts, patterns, unknownObjects, unmappedEntities } = report;
   const dims = useDimensionHealth(doc, fontSources);
   // The units as they now are once the engine says (a fix changes them); the file's until then.
@@ -137,7 +116,7 @@ export function HealthPalette({
 
         <UnitsCard doc={doc} store={store} checks={checks} />
 
-        <PurgeCards doc={doc} store={store} />
+        <PurgeCards doc={doc} store={store} health={purge} />
 
         <DuplicatesCard doc={doc} store={store} checks={checks} />
 
@@ -165,6 +144,33 @@ export function HealthPalette({
             </table>
           )}
         </Card>
+
+        {fonts.substituted.length > 0 && (
+          <Card id="substituted" title="Substituted fonts">
+            <p className="hint">
+              Drawn with the bundled font made to stand in for each, as planned: not a problem.
+              Widths differ a little from the real fonts.
+            </p>
+            <table aria-label="Substituted fonts">
+              <thead>
+                <tr>
+                  <th scope="col">Font</th>
+                  <th scope="col">Drawn with</th>
+                  <th scope="col">Text styles</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fonts.substituted.map((f) => (
+                  <tr key={f.font}>
+                    <th scope="row">{f.font}</th>
+                    <td>{f.substitute}</td>
+                    <td>{fontUsers(f.styles, f.inline)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
 
         <Card id="font-errors" title="Font errors" count={fonts.errors.length}>
           {fonts.errors.length === 0 ? (
@@ -277,42 +283,15 @@ export function HealthPalette({
   );
 }
 
-/**
- * How long the drawing must stay unedited before the purge counts are asked again: they walk the
- * whole drawing in its engine (about a quarter second at 100k objects), so a run of edits asks once.
- */
-const PURGE_HEALTH_SETTLE_MS = 300;
-
-/**
- * What PURGE would take from the drawing, from its engine: asked at once for a drawing shown, and
- * again once its edits settle; undefined until the first answer.
- */
-function usePurgeHealth(doc: OpenDocument): PurgeHealth | undefined {
-  const [health, setHealth] = useState<{ doc: number; health: PurgeHealth }>();
-  const known = health?.doc === doc.id;
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(
-      () =>
-        void engines.purgeHealth(doc.id).then(
-          (h) => {
-            if (live && h) setHealth({ doc: doc.id, health: h });
-          },
-          () => {},
-        ),
-      known ? PURGE_HEALTH_SETTLE_MS : 0,
-    );
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-    // `known` only picks the delay: asking again when the first answer comes would be wasted.
-  }, [doc.id, doc.revision]);
-  return known ? health.health : undefined;
-}
-
-function PurgeCards({ doc, store }: { doc: OpenDocument; store: DocumentStore }) {
-  const health = usePurgeHealth(doc);
+function PurgeCards({
+  doc,
+  store,
+  health,
+}: {
+  doc: OpenDocument;
+  store: DocumentStore;
+  health: PurgeHealth | undefined;
+}) {
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const fix = async (what: PurgeEdit['what']) => {
@@ -443,35 +422,6 @@ function PurgeCards({ doc, store }: { doc: OpenDocument; store: DocumentStore })
       </Card>
     </>
   );
-}
-
-/**
- * What the drawing checks find (M8-07), from the drawing's engine: asked at once for a drawing
- * shown, and again once its edits settle, as the purge counts are; undefined until the first
- * answer. OVERKILL's plan of every space is most of the cost (0.4 s at 100k objects).
- */
-function useHealthChecks(doc: OpenDocument): HealthChecks | undefined {
-  const [checks, setChecks] = useState<{ doc: number; checks: HealthChecks }>();
-  const known = checks?.doc === doc.id;
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(
-      () =>
-        void engines.healthChecks(doc.id).then(
-          (c) => {
-            if (live && c) setChecks({ doc: doc.id, checks: c });
-          },
-          () => {},
-        ),
-      known ? PURGE_HEALTH_SETTLE_MS : 0,
-    );
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-    // `known` only picks the delay, as in usePurgeHealth.
-  }, [doc.id, doc.revision]);
-  return known ? checks.checks : undefined;
 }
 
 /** A drawing-check fix (M8-07) as an engine edit; its refusal shown, the drawing marked edited. */
@@ -722,7 +672,7 @@ function DimensionOverridesCard({
     setBusy(true);
     engines.command(doc.id, { kind: 'health-clear-overrides' });
     // The card follows the drawing once the command's edit settles.
-    setTimeout(() => setBusy(false), PURGE_HEALTH_SETTLE_MS);
+    setTimeout(() => setBusy(false), HEALTH_SHOWN_SETTLE_MS);
   };
   return (
     <Card id="dimension-overrides" title="Dimension overrides" count={dimensions}>

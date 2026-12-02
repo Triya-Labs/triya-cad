@@ -9,7 +9,14 @@ import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet, MTextGeometry } from '@triya/engine';
-import { DXF, activeCanvas, expectDrawn, expectShown, openWithPicker } from '../app/page';
+import {
+  NO_NOTICE,
+  DXF,
+  activeCanvas,
+  expectDrawn,
+  expectShown,
+  openWithPicker,
+} from '../app/page';
 import { CORPUS, startApp } from '../app/server';
 
 const FIELDS = path.join(CORPUS, 'ezdxf/examples_dxf/mtext_complex_inline_codes.dxf');
@@ -101,18 +108,18 @@ test('fields are shaded grey on screen until FIELDDISPLAY is 0', async ({ page }
   await page.mouse.move(...PARK);
   await expectDrawn(page, { timeout: 15_000 });
   const canvas = activeCanvas(page);
-  const shaded = await canvas.screenshot();
+  const shaded = await canvas.screenshot(NO_NOTICE);
   await page.screenshot({ path: test.info().outputPath('1-field-shaded.png') });
 
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <1>:');
   await type(page, '0', 'Command:');
   await page.mouse.move(...PARK);
-  await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(false);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(shaded)).toBe(false);
   await expectDrawn(page, { timeout: 15_000 });
   await page.screenshot({ path: test.info().outputPath('2-fielddisplay-0.png') });
 
   await type(page, 'FIELDDISPLAY', 'Enter new value for FIELDDISPLAY <0>:');
   await type(page, '1', 'Command:');
   await page.mouse.move(...PARK);
-  await expect.poll(async () => (await canvas.screenshot()).equals(shaded)).toBe(true);
+  await expect.poll(async () => (await canvas.screenshot(NO_NOTICE)).equals(shaded)).toBe(true);
 });

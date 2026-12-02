@@ -105,6 +105,8 @@ describe('palette search', () => {
       'CLEANSCREENON',
       'CLOSE',
       'CLOSEALL',
+      // M11-15: Select Color for the current colour, and -COLOR.
+      'COLOR',
       'COMMANDLINE',
       'COMMANDLINEHIDE',
       // M8-06: the Compare palette.

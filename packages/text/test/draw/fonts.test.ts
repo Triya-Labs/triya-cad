@@ -161,6 +161,7 @@ describe('FontBook with the bundled fonts (M1-09)', () => {
     expect(b.resolve(shx('ROMANC.SHX'))).toEqual({
       face: { kind: 'shx', font: complex },
       substitute: 'oet-complex',
+      equivalent: true,
     });
     expect(b.resolve(shx('oet-simplex'))).toEqual({ face: { kind: 'shx', font: simplex } });
     expect(new FontBook().resolve(shx('romans'))).toEqual({});
@@ -173,10 +174,26 @@ describe('FontBook with the bundled fonts (M1-09)', () => {
   it('falls back to oet-simplex for a font with no equivalent, TrueType included', () => {
     const b = book();
     expect(b.face(shx('acme_logo.shx'))?.font).toBe(simplex);
-    expect(b.face({ name: 'Arial', kind: 'ttf', bold: false, italic: false })?.font).toBe(simplex);
-    expect(b.substitutions.get('Arial')).toBe('oet-simplex');
+    expect(b.face({ name: 'Calibri', kind: 'ttf', bold: false, italic: false })?.font).toBe(
+      simplex,
+    );
+    expect(b.substitutions.get('Calibri')).toBe('oet-simplex');
+    // A fallback is not the font's own stand-in (M11-15).
+    expect(b.resolve(shx('acme_logo.shx')).equivalent).toBeUndefined();
     // An unrelated object key is not a font name.
     expect(b.face(shx('constructor'))?.font).toBe(simplex);
+  });
+
+  it("draws Arial, the templates' TrueType face, with its bundled stand-in (M11-15, DEC-114)", () => {
+    const b = book({ alternate: 'romanc.shx' });
+    const arial = { name: 'arial.ttf', kind: 'ttf', bold: false, italic: false } as const;
+    // Its own stand-in, not FONTALT's, as an SHX font's equivalent goes first (DEC-044).
+    expect(b.resolve(arial)).toEqual({
+      face: { kind: 'shx', font: simplex },
+      substitute: 'oet-simplex',
+      equivalent: true,
+    });
+    expect(b.resolve({ ...arial, name: 'Arial', bold: true }).equivalent).toBe(true);
   });
 
   it("keeps the drawing's own font when it is loaded", () => {

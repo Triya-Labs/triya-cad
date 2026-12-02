@@ -11,6 +11,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfStrokeColors } from '../../../packages/testkit/src/pdf/read';
 import {
+  NO_NOTICE,
   DOCKED_PALETTES,
   DXF,
   activeCanvas,
@@ -43,7 +44,7 @@ const at = (x: number, y: number) => `${1_000_000 + x},${1_000_000 + y}`;
 
 /** Pixels of the canvas in the overlay's green (ACI 3), red (ACI 1) and amber (ACI 40). */
 async function overlay(page: Page): Promise<{ green: number; red: number; amber: number }> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -208,7 +209,7 @@ async function answer(page: Page, text: string, next: string | RegExp): Promise<
 
 /** Canvas pixels in a layer colour the house plan's blocks would take: yellow and cyan. */
 async function layerColours(page: Page): Promise<{ yellow: number; cyan: number; amber: number }> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;

@@ -632,6 +632,9 @@ const DICTIONARY_INITIAL: Readonly<Record<string, string | ((m: VariableSource) 
   LAYEREVAL: '0',
   // M5-19 part 3 (AutoCAD 2024 Help, "LAYERNOTIFY"): "Saved in: Drawing", initially 0.
   LAYERNOTIFY: '0',
+  // M11-15 (H-006; AutoCAD 2024 Help, "CETRANSPARENCY"): the transparency new objects take,
+  // "Saved in: Drawing", initially ByLayer; kept for the session in a drawing without it.
+  [CETRANSPARENCY]: 'ByLayer',
 };
 
 /** Bounds AutoCAD 2024's system variable reference gives (those a wrong value would break). */

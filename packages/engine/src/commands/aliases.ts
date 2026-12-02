@@ -125,6 +125,7 @@ export const ALIASES: Readonly<Record<string, string>> = {
   LTS: 'LTSCALE',
   LW: 'LWEIGHT',
   COL: 'COLOR',
+  COLOUR: 'COLOR',
   PU: 'PURGE',
   UN: 'UNITS',
   SET: 'SETVAR',

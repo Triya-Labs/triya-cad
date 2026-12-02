@@ -144,8 +144,7 @@ export function LayerColumnsMenu({
         data-separator="before"
         onClick={() => {
           // One column is frozen at a time: the item unfreezes it, whichever header is clicked.
-          const { frozen, ...rest } = settings;
-          onChange(frozen ? rest : { ...settings, frozen: at.column });
+          onChange({ ...settings, frozen: settings.frozen ? null : at.column });
           onClose();
         }}
       >

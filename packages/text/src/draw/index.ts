@@ -9,6 +9,7 @@ export {
   verticalAdvance,
   verticalFace,
   type FontBookOptions,
+  type FontResolution,
   type FontMeasureOptions,
   type TextFace,
   type TextFonts,

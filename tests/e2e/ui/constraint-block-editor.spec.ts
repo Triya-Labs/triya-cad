@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import {
+  NO_NOTICE,
   DXF,
   activeCanvas,
   enterCommand,
@@ -43,7 +44,7 @@ type Point = { x: number; y: number };
  * CSS-pixel rectangle between `a` and `b` of the active canvas (clear of the palettes over it).
  */
 async function bluePixels(page: Page, a: Point, b: Point): Promise<number> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   const box = {
     x0: Math.round(Math.min(a.x, b.x)),
     y0: Math.round(Math.min(a.y, b.y)),

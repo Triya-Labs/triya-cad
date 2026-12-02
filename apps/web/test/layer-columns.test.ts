@@ -317,11 +317,12 @@ describe('column widths, moving and freezing (M5-05 part 5)', () => {
     const s = normalizeLayerColumns({
       order: ['name'],
       widths: { name: 250.6, color: 2, linetype: 99999, plot: 'wide', nope: 40 },
-      frozen: 'name',
+      frozen: 'plot',
     });
     expect(s.widths).toEqual({ name: 251, color: MIN_COLUMN_WIDTH, linetype: MAX_COLUMN_WIDTH });
-    expect(s.frozen).toBe('name');
-    expect(normalizeLayerColumns({ frozen: 'nope' }).frozen).toBeUndefined();
+    expect(s.frozen).toBe('plot');
+    // A column that is none: the default, Name (M11-15).
+    expect(normalizeLayerColumns({ frozen: 'nope' }).frozen).toBe('name');
     expect(normalizeLayerColumns({ widths: [1, 2] }).widths).toEqual({});
     // Older preferences have neither.
     expect(normalizeLayerColumns({ order: ['name'] })).toMatchObject({ widths: {} });
@@ -370,6 +371,26 @@ describe('column widths, moving and freezing (M5-05 part 5)', () => {
     ]);
     // The frozen column hidden, or none frozen: nothing is.
     expect(frozenLayerColumns({ ...s, frozen: 'vpFreeze' }, visible).size).toBe(0);
-    expect(frozenLayerColumns(DEFAULT_LAYER_COLUMNS, visible).size).toBe(0);
+    expect(frozenLayerColumns({ ...s, frozen: null }, visible).size).toBe(0);
+  });
+
+  it('freezes Status and Name by default, and keeps a column the user unfroze unfrozen (M11-15)', () => {
+    // H-009: the docked palette shows Status..Plot at 1366 px; the columns past them scroll
+    // sideways with the names in view.
+    expect(DEFAULT_LAYER_COLUMNS.frozen).toBe('name');
+    const visible = visibleLayerColumns(DEFAULT_LAYER_COLUMNS, false);
+    expect([...frozenLayerColumns(DEFAULT_LAYER_COLUMNS, visible).keys()]).toEqual([
+      'status',
+      'name',
+    ]);
+    // Settings kept before M11-15 have no frozen column stated: they take the default.
+    const { frozen: _frozen, ...older } = DEFAULT_LAYER_COLUMNS;
+    expect(normalizeLayerColumns(older).frozen).toBe('name');
+    // Unfreeze Column is kept as such, and another column frozen as the user froze it.
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, frozen: null }).frozen).toBeNull();
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, frozen: 'on' }).frozen).toBe('on');
+    expect(normalizeLayerColumns({ ...DEFAULT_LAYER_COLUMNS, frozen: 'nonsense' }).frozen).toBe(
+      'name',
+    );
   });
 });

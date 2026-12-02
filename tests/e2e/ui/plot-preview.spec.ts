@@ -13,6 +13,7 @@ import {
   type Raster,
 } from '../../../packages/testkit/src/fidelity/compare';
 import {
+  NO_NOTICE,
   DWG,
   activeCanvas,
   expectShown,
@@ -98,7 +99,7 @@ test('Preview… shows the plot as its PDF rasterises, and its Plot button plots
   expect(shown.region[2]).toBeGreaterThanOrEqual(297 - 0.5);
   expect(shown.region[3]).toBeGreaterThanOrEqual(210 - 0.5);
   await info.attach('preview.png', {
-    body: await sheet(page).screenshot(),
+    body: await sheet(page).screenshot(NO_NOTICE),
     contentType: 'image/png',
   });
 

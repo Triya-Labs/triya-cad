@@ -245,6 +245,23 @@ export function AttributeDialogs({
       return <BattmanDialog key={key} doc={doc.id} request={d} />;
     case 'lweight':
       return <LineweightDialog key={key} doc={doc.id} request={d} />;
+    case 'color':
+      // COLOR (M11-15): the current colour, which the DXF header keeps as an index colour.
+      return (
+        <SelectColorDialog
+          key={key}
+          initial={d.color}
+          books={[]}
+          trueColors={false}
+          onOk={(color) =>
+            void engines.command(doc.id, {
+              kind: 'answer',
+              answer: { kind: 'dialog', action: 'ok', color },
+            })
+          }
+          onCancel={() => void engines.command(doc.id, { kind: 'cancel' })}
+        />
+      );
     case 'linetype':
       return (
         <LinetypeManagerDialog

@@ -150,6 +150,75 @@ test('refuses to freeze the current layer, fades a locked layer, and filters by 
   await expect(palette).toBeHidden();
 });
 
+// M11-15 (H-005, H-008, H-009) in a new drawing at 1366 px: the search takes AutoCAD's wild
+// cards, Status and Name stay in view while the list scrolls sideways, and turning the current
+// layer off asks first, as AutoCAD's manager does.
+test('searches with wild cards, keeps names in view, and asks before the current layer goes off', async ({
+  page,
+}) => {
+  await page.goto(app.url);
+  await page.getByTestId('start').getByRole('button', { name: 'New drawing' }).click();
+  await expectShown(page, 'Drawing1.dxf');
+  await page
+    .getByRole('navigation', { name: 'Palettes' })
+    .getByRole('button', { name: 'Layers' })
+    .click();
+  const palette = page.getByRole('complementary', { name: 'Layers' });
+  const names = palette.getByRole('rowheader');
+  await expect(names).toHaveCount(11);
+
+  const search = palette.getByRole('searchbox', { name: 'Search for layer' });
+  const count = palette.locator('.layer-filter-count');
+  await search.fill('H*');
+  await expect(names.filter({ visible: true })).toHaveText(['HATCH', 'HIDDEN']);
+  await expect(count).toContainText('2 layers displayed of 11 total layers');
+  await search.fill('*EN*');
+  await expect(names.filter({ visible: true })).toHaveText(['CENTER', 'DIMENSIONS', 'HIDDEN']);
+  await search.fill('D?MENSIONS');
+  await expect(names.filter({ visible: true })).toHaveText(['DIMENSIONS']);
+  await search.fill('~*E*');
+  await expect(names.filter({ visible: true })).toHaveText(['0', 'HATCH']);
+  await search.fill('hid');
+  await expect(names.filter({ visible: true })).toHaveText(['HIDDEN']);
+  await search.fill('');
+  await expect(names.filter({ visible: true })).toHaveCount(11);
+
+  // Name is frozen: scrolled to Description, the names are still beside their rows.
+  const wrap = palette.locator('.layer-table-wrap');
+  const nameCell = palette.getByRole('rowheader', { name: 'HATCH', exact: true });
+  const x0 = (await nameCell.boundingBox())!.x;
+  await wrap.evaluate((w) => (w.scrollLeft = w.scrollWidth));
+  await expect(palette.getByRole('columnheader', { name: 'Description' })).toBeInViewport();
+  expect((await nameCell.boundingBox())!.x).toBeCloseTo(x0, 0);
+  await wrap.evaluate((w) => (w.scrollLeft = 0));
+
+  // On for the current layer (0) asks; Keep the current layer on leaves it on, and Turn the
+  // current layer off turns it off, one LAYER undo step.
+  const on0 = palette.getByRole('button', { name: 'On 0', exact: true });
+  await on0.click();
+  const ask = page.getByRole('dialog', { name: 'Layer - Current Layer Off' });
+  await expect(ask).toContainText('The current layer is being turned off.');
+  await ask.getByRole('button', { name: 'Keep the current layer on' }).click();
+  await expect(ask).toBeHidden();
+  await expect(on0).toHaveAttribute('aria-pressed', 'true');
+  await on0.click();
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+  await expect(on0).toHaveAttribute('aria-pressed', 'true');
+  await on0.click();
+  await ask.getByRole('button', { name: 'Turn the current layer off' }).click();
+  await expect(on0).toHaveAttribute('aria-pressed', 'false');
+  // Turning it back on asks nothing.
+  await on0.click();
+  await expect(on0).toHaveAttribute('aria-pressed', 'true');
+  await expect(ask).toHaveCount(0);
+  // Another layer goes off at once.
+  const onHatch = palette.getByRole('button', { name: 'On HATCH', exact: true });
+  await onHatch.click();
+  await expect(onHatch).toHaveAttribute('aria-pressed', 'false');
+  await expect(ask).toHaveCount(0);
+});
+
 test('a layout shows how many of its viewports freeze each layer', async ({ page }) => {
   const palette = await openLayers(page, DWG);
   await expect(palette.getByRole('columnheader', { name: 'VP Freeze' })).toHaveCount(0);

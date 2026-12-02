@@ -10,6 +10,9 @@
 //   Style and VP Plot Style cells of a drawing with named plot styles: the drawing's plot styles
 //   (ACAD_PLOTSTYLENAME), Normal first, with Original and New below. Help's Active Plot Style
 //   Table list and Editor button edit .stb files, which the manager does not; they are left out.
+// - Layer - Current Layer Off (M11-15, H-008; AutoCAD 2024's task dialog as the On column turns
+//   the current layer off): "The current layer is being turned off." with Turn the current layer
+//   off and Keep the current layer on. Enter and Esc keep it on, as -LAYER OFF's <N> does.
 // Enter is OK and Esc Cancel in each (`Modal`); every list is keyboard operable.
 import { useRef, useState, type KeyboardEvent } from 'react';
 import {
@@ -197,6 +200,36 @@ export function LineweightDialog({
 }
 
 /** The Transparency value list's choices: AutoCAD's 0 to 90 in tens. */
+export function CurrentLayerOffDialog({
+  onTurnOff,
+  onKeepOn,
+}: {
+  onTurnOff: () => void;
+  onKeepOn: () => void;
+}) {
+  return (
+    <Modal
+      label="Layer - Current Layer Off"
+      className="current-layer-off"
+      onOk={onKeepOn}
+      onCancel={onKeepOn}
+    >
+      <p>
+        <strong>The current layer is being turned off.</strong>
+      </p>
+      <p>What do you want to do?</p>
+      <div className="cad-dialog-choices">
+        <button type="button" onClick={onTurnOff}>
+          Turn the current layer off
+        </button>
+        <button type="button" autoFocus onClick={onKeepOn}>
+          Keep the current layer on
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 const TRANSPARENCIES = Array.from({ length: 10 }, (_, i) => String(i * 10));
 
 export function LayerTransparencyDialog({

@@ -7,6 +7,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  NO_NOTICE,
   activeCanvas,
   enterCommand,
   expectDrawn,
@@ -31,7 +32,7 @@ type Hue = 'red' | 'green' | 'blue';
 
 /** Pixels of each hue in the CSS-pixel rectangles of the active canvas, from one screenshot. */
 async function hues(page: Page, rects: readonly Rect[]): Promise<Record<Hue, number>[]> {
-  const png = (await activeCanvas(page).screenshot()).toString('base64');
+  const png = (await activeCanvas(page).screenshot(NO_NOTICE)).toString('base64');
   return page.evaluate(
     async ({ b64, rects }) => {
       const img = new Image();

@@ -169,6 +169,8 @@ import {
 import { engines, nextEngineWorker } from './engine/registry';
 import { drawingRecords, shownPaperViews, shownViewsChange } from './saved-views';
 import { HealthPalette } from './HealthPalette';
+import { drawingProblems, useDrawingHealth, useHealthNotice } from './health-state';
+import { endSave, startSave } from './saving';
 import { ComparePalette } from './ComparePalette';
 import {
   ALL_DIFFERENCES,
@@ -1191,8 +1193,6 @@ function clipboardRequest(
 
 /** The browser's save (save-browser.ts), made when first used. */
 let saveEnv: SaveEnv | undefined;
-/** Drawings being saved: a second Save waits for nothing and does nothing. */
-const saving = new Set<number>();
 
 /**
  * What a save writes: the drawing's change log, then the view each Model tile shows written into
@@ -1286,8 +1286,8 @@ async function saveView(id: number, name: string, view: ViewState): Promise<void
  */
 async function saveDoc(id: number, mode: SaveMode): Promise<boolean> {
   const doc = store.getSnapshot().docs.find((d) => d.id === id);
-  if (!doc?.file || saving.has(id)) return false;
-  saving.add(id);
+  // A second Save while one runs does nothing.
+  if (!doc?.file || !startSave(id)) return false;
   try {
     // Edits made while the save runs are not in it.
     const edits = doc.edits;
@@ -1313,7 +1313,7 @@ async function saveDoc(id: number, mode: SaveMode): Promise<boolean> {
     } else if (!r.cancelled) store.fail(r.message);
     return r.ok;
   } finally {
-    saving.delete(id);
+    endSave(id);
   }
 }
 
@@ -3115,6 +3115,19 @@ export function App() {
     [active, active?.revision, suppliedVersion],
   );
   const missingReferences = references.filter((r) => r.status === 'not-found').length;
+  // The drawing health report (M11-15, H-002): its problems counted on the Health rail button,
+  // and named once in a notice when a drawing that has some is first shown.
+  const health = useDrawingHealth(active, {
+    patternSources: patterns.sources(),
+    fontStore: fonts,
+    deviceFonts,
+    shown: palette === 'health',
+  });
+  const problems = useMemo(
+    () => (health ? drawingProblems(health, references) : undefined),
+    [health, references],
+  );
+  const healthNotice = useHealthNotice(active?.id, problems, palette === 'health');
   // The system variables the command line completes (M2-59 part 5): the header as edited.
   const variables = useMemo(
     () =>
@@ -3357,6 +3370,25 @@ export function App() {
                 </button>
               </div>
             )}
+            {healthNotice.text && (
+              // A live region, not a status: it sits beside the passing notices (role status),
+              // which specs and assistive technology find as the one status.
+              <div className="notice health-notice" aria-live="polite" aria-label="Drawing health">
+                <span>{healthNotice.text}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    healthNotice.dismiss();
+                    paletteStack.set('health');
+                  }}
+                >
+                  Show Health
+                </button>
+                <button type="button" aria-label="Dismiss" onClick={healthNotice.dismiss}>
+                  ×
+                </button>
+              </div>
+            )}
             <PictureOfferNotice pictures={pictureFiles} onNote={(m) => store.notify(m)} />
             {state.opening.length > 0 && (
               <div className="notice" role="status">
@@ -3430,6 +3462,7 @@ export function App() {
         {active && (
           <PaletteDock
             rail={!clean}
+            problems={problems}
             render={(p) => {
               switch (p) {
                 case 'properties':
@@ -3453,16 +3486,17 @@ export function App() {
                   );
                 case 'health':
                   return (
-                    <HealthPalette
-                      doc={active}
-                      store={store}
-                      patternSources={patterns.sources()}
-                      fontStore={fonts}
-                      deviceFonts={deviceFonts}
-                      references={references}
-                      onReferences={() => paletteStack.set('references')}
-                      onClose={() => paletteStack.close('health')}
-                    />
+                    health && (
+                      <HealthPalette
+                        doc={active}
+                        store={store}
+                        health={health}
+                        fontStore={fonts}
+                        references={references}
+                        onReferences={() => paletteStack.set('references')}
+                        onClose={() => paletteStack.close('health')}
+                      />
+                    )
                   );
                 case 'compare':
                   return (

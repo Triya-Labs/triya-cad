@@ -62,6 +62,12 @@ const missing = (palette: Locator) =>
     .getByRole('table', { name: 'Missing fonts' })
     .getByRole('rowheader', { name: 'arial.ttf' });
 
+/** Arial without a usable file draws with its bundled stand-in by design (DEC-114). */
+const substituted = (palette: Locator) =>
+  palette
+    .getByRole('table', { name: 'Substituted fonts' })
+    .getByRole('rowheader', { name: 'arial.ttf' });
+
 test('lists a kept font file that no longer reads as a font, with the styles naming it', async ({
   page,
 }) => {
@@ -87,8 +93,9 @@ test('lists a kept font file that no longer reads as a font, with the styles nam
   await expect(row).toContainText('Your fonts');
   await expect(row).toContainText('not a font Triya can read');
   await expect(row).toContainText('Standard');
-  // It draws with the bundled stand-in, so it is missing too.
-  await expect(missing(palette)).toBeVisible();
+  // It draws with the bundled stand-in, so it is listed as substituted, not missing.
+  await expect(substituted(palette)).toBeVisible();
+  await expect(missing(palette)).toHaveCount(0);
 });
 
 test('lists an installed face that does not parse', async ({ page }) => {
@@ -102,7 +109,8 @@ test('lists an installed face that does not parse', async ({ page }) => {
     .getByRole('row', { name: /arial\.ttf/ });
   await expect(row).toContainText('This computer');
   await expect(row).toContainText('not a usable font');
-  await expect(missing(palette)).toBeVisible();
+  await expect(substituted(palette)).toBeVisible();
+  await expect(missing(palette)).toHaveCount(0);
 });
 
 test('lists the installed face a style draws with, and no longer as missing', async ({ page }) => {
@@ -117,5 +125,6 @@ test('lists the installed face a style draws with, and no longer as missing', as
   await expect(row).toContainText('Arial');
   await expect(row).toContainText('Standard');
   await expect(missing(palette)).toHaveCount(0);
+  await expect(substituted(palette)).toHaveCount(0);
   await expect(palette.getByRole('group', { name: 'Font errors (0)' })).toContainText('None');
 });

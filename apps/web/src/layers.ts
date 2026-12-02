@@ -361,3 +361,37 @@ export function layerRows(
       ...(viewport !== undefined && currentFrozen && { vp: vpCells(l, viewport, currentFrozen) }),
     }));
 }
+
+/** Whether two plain values (a row and its parts) hold the same. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) =>
+    sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
+  );
+}
+
+/**
+ * `next` with each row that holds what the row of the same layer in `prev` held replaced by that
+ * row (M11-15, H-007): a row and its cells render again only when their layer changed, so a
+ * toggle in a drawing of 1,000 layers redraws one row, not all of them (a toggle took 0.2–0.5 s).
+ */
+export function keepUnchangedRows(
+  prev: readonly LayerRow[],
+  next: readonly LayerRow[],
+): readonly LayerRow[] {
+  if (prev.length === 0) return next;
+  const was = new Map(prev.map((r) => [r.handle, r]));
+  let kept = prev.length === next.length;
+  const out = next.map((r, i) => {
+    const old = was.get(r.handle);
+    const same = old !== undefined && sameValue(old, r) ? old : r;
+    if (same !== prev[i]) kept = false;
+    return same;
+  });
+  // Nothing changed: the very list, so that what depends on it is not worked out again.
+  return kept ? prev : out;
+}
