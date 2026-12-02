@@ -69,7 +69,7 @@ import { refusalMessages } from '../edit/edit';
 import { blockFromClipboard, clipboardHoldsBlock, type Clipboard } from '../edit/clipboard';
 import { followedBy, moveBy, scaleAbout, turnAbout } from '../edit/similarity';
 import { transformGeometry } from '../edit/transform';
-import { isXrefRecord } from '../model/xref';
+import { isXrefDependent, isXrefRecord } from '../model/xref';
 import { insUnitsOf, insUnitsScale } from '../model/units';
 import { currentProps } from '../properties/current';
 import { toUcs, toWorld, turnToUcs } from '../input/ucs';
@@ -493,10 +493,17 @@ function previewOf(ctx: CommandContext, block: string, p: BlockPlacement): Entit
   return out;
 }
 
-/** "Specify … scale factor <1>": the number typed, 1 at Enter. */
+/**
+ * "Specify … scale factor <1>": the number typed, 1 at Enter. A zero says "Value must be
+ * nonzero." and asks again, as AutoCAD does (G-005: a preset of 0 ended -INSERT with an error).
+ */
 async function* scaleFactor(ctx: CommandContext, message: string): Sub<number> {
-  const a = yield ctx.prompt.real({ message, defaultLabel: '1' });
-  return a.kind === 'number' ? a.value : 1;
+  for (;;) {
+    const a = yield ctx.prompt.real({ message, defaultLabel: '1' });
+    if (a.kind !== 'number') return 1;
+    if (a.value !== 0) return a.value;
+    ctx.message('Value must be nonzero.');
+  }
 }
 
 /** "Specify … scale factor <use X scale factor>": the number typed, `x` at Enter. */
@@ -657,6 +664,8 @@ export function insertRefusal(ctx: CommandContext, name: string): string | undef
   const r = name === '' || name.startsWith('*') ? undefined : blockNamed(ctx.model, name);
   if (!r || !ctx.model.hasBlock(r.handle)) return `Block "${name}" not found.`;
   if (isXrefRecord(r)) return `Block "${r.name}" is an external reference.`;
+  // An xref's own block (`xref|name`) is the xref's, read-only: XBIND binds it first (G-002).
+  if (isXrefDependent(r)) return `Block "${r.name}" is xref-dependent: bind it with XBIND first.`;
   // In the Block Editor (M5-02): the block may not hold a reference to itself, at any depth.
   if (blockReaches(ctx.model, r.handle, ctx.space)) return `Block "${r.name}" references itself.`;
   return undefined;

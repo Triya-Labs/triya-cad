@@ -38,6 +38,7 @@ import { OSNAP_OFF } from '../input/osnap';
 import { CETRANSPARENCY } from '../properties/current';
 import { FIELDEVAL, FIELDEVAL_INITIAL } from '../edit/field-eval';
 import { CENTER_VARIABLES, isCenterLength } from '../edit/center-settings';
+import { XREF_LAYER_NOT_CURRENT, isXrefDependent } from '../model/xref';
 import { PDFFRAME, PDFFRAME_INITIAL } from '../edit/pdf-frame';
 
 export type VariableKind =
@@ -952,7 +953,22 @@ export function parseValue(model: DocumentModel, v: SystemVariable, text: string
       if (name === undefined) return { problem: `No ${TABLE_WORDS[v.table!]} named "${t}".` };
       if (v.table === 'layers') {
         const layer = [...model.tables.layers.values()].find((l) => l.name === name);
+        if (layer && isXrefDependent(layer)) return { problem: XREF_LAYER_NOT_CURRENT };
         if (layer?.frozen) return { problem: 'Cannot set a frozen layer current.' };
+      } else if (v.table !== 'annotationScales' && v.table !== 'layouts') {
+        // An xref's records are the xref's: the drawing cannot save one as its own current
+        // linetype, style or block (G-001).
+        const record = [...model.tables[v.table!].values()].find((r) => r.name === name);
+        if (record && isXrefDependent(record)) {
+          const word = TABLE_WORDS[v.table!];
+          // TEXTSTYLE, DIMSTYLE, CMLSTYLE... set a current record; DIMBLK, DIMLTYPE... name one.
+          const current = !v.name.startsWith('DIM') || v.name === 'DIMSTYLE';
+          return {
+            problem: current
+              ? `Cannot set an xref-dependent ${word} current.`
+              : `${v.name} cannot name an xref-dependent ${word}.`,
+          };
+        }
       }
       return { value: name };
     }

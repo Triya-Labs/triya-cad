@@ -16,6 +16,7 @@ import type { DocumentModel } from '../model/document';
 import type { Handle } from '../model/handle';
 import type { Color, HeaderValue, Lineweight, LinetypeRef, Transparency } from '../model/types';
 import type { GeneralProps } from './sheet';
+import { XREF_LAYER_NOT_CURRENT, isXrefDependent } from '../model/xref';
 
 export const CETRANSPARENCY = 'CETRANSPARENCY';
 
@@ -117,6 +118,8 @@ export function currentHeader(
   if (layer !== undefined) {
     const record = model.tables.layers.get(layer);
     if (!record) return 'Invalid input';
+    // An xref's layer is the xref's: the drawing cannot save it as its own (G-001).
+    if (isXrefDependent(record)) return XREF_LAYER_NOT_CURRENT;
     if (record.frozen) return 'Cannot set a frozen layer current';
     out.set('$CLAYER', record.name);
   }

@@ -9,6 +9,7 @@
 // and xref-dependent layers cannot be deleted. A frozen layer cannot be made current, nor can an
 // xref-dependent one.
 import { LINEWEIGHT_VALUES } from '../commands/sysvars';
+import { XREF_LAYER_NOT_CURRENT } from '../model/xref';
 import { ChangeSetBuilder } from '../model/builder';
 import { dropLayersFromFilters } from './layer-filters';
 import { dropLayersFromStates } from './layer-states';
@@ -311,7 +312,7 @@ export function deleteLayers(
 export function currentLayerChange(model: DocumentModel, handle: Handle): ChangeSet | string {
   const l = model.tables.layers.get(handle);
   if (!l) return `No layer ${handle}.`;
-  if (isXref(l)) return 'Cannot set an xref-dependent layer current.';
+  if (isXref(l)) return XREF_LAYER_NOT_CURRENT;
   if (l.frozen) return 'Cannot set a frozen layer current.';
   if (currentName(model) === l.name) return {};
   const b = new ChangeSetBuilder(model);
