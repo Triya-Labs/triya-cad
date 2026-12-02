@@ -4,6 +4,8 @@
 // button (») whose menu lists the rest, as the ribbon's More Panels (M10-25); the rail never
 // scrolls a button out of sight. The buttons that do not fit stay in the page, out of the flow
 // and unseen, so that their heights are known when the window grows again.
+// M11-15 (H-002, PRD FR-Z4 "on open"): the Health button counts the drawing's health problems,
+// their kinds in its description, so a drawing's problems show without opening the palette.
 import {
   useEffect,
   useLayoutEffect,
@@ -14,11 +16,13 @@ import {
 } from 'react';
 import { PALETTES, type PaletteName } from './palette-stack';
 import { railFit } from './palette-rail';
+import { problemsText, type HealthProblem } from './health-state';
 
 export function PaletteRail({
   navRef,
   shown,
   side,
+  problems,
   onToggle,
 }: {
   /** The rail's element: the dock moves the focus to its buttons. */
@@ -27,8 +31,11 @@ export function PaletteRail({
   shown: PaletteName | undefined;
   /** The dock's edge the rail is on: the menu opens towards the drawing area. */
   side: 'left' | 'right';
+  /** The drawing's health problems: their count shows on the Health button. */
+  problems?: readonly HealthProblem[] | undefined;
   onToggle: (p: PaletteName) => void;
 }) {
+  const problemCount = problems?.length ?? 0;
   const [fit, setFit] = useState(PALETTES.length);
   const [menu, setMenu] = useState<{ x: number; bottom: number } | undefined>();
   const more = useRef<HTMLButtonElement>(null);
@@ -128,9 +135,19 @@ export function PaletteRail({
             data-palette={name}
             data-overflow={i >= fit || undefined}
             aria-expanded={shown === name}
+            {...(name === 'health' &&
+              problemCount > 0 && {
+                title: `Health: ${problemsText(problems!)}`,
+                'data-problems': problemCount,
+              })}
             onClick={() => onToggle(name)}
           >
             {title}
+            {name === 'health' && problemCount > 0 && (
+              <span className="palette-rail-count" aria-label={problemsText(problems!)}>
+                {problemCount}
+              </span>
+            )}
           </button>
         ))}
         <button

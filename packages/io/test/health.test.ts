@@ -179,29 +179,48 @@ describe('healthReport', () => {
   });
 
   it('lists every missing font with what draws it and the styles that name it', () => {
-    const r = healthReport(FACTS, { fonts: fonts() });
+    const r = healthReport(
+      {
+        ...FACTS,
+        textStyles: [
+          ...FACTS.textStyles,
+          { name: 'Logo', font: 'acme.shx', trueTypeFlags: 0, shapeFile: false },
+        ],
+      },
+      { fonts: fonts() },
+    );
     expect(r.fonts.missing).toEqual([
-      { font: 'arial.ttf', substitute: 'oet-simplex', styles: ['Body'] },
+      // No stand-in of its own: the default font draws it.
+      { font: 'acme.shx', substitute: 'oet-simplex', styles: ['Logo'] },
       // A missing big font or shape file has no stand-in: nothing draws its characters.
       { font: 'gbcbig.shx', substitute: undefined, styles: ['Notes'] },
       { font: 'ltypeshp.shx', substitute: undefined, styles: [''] },
+    ]);
+  });
+
+  it('lists the fonts drawn by their own bundled stand-in as substituted, not missing (M11-15)', () => {
+    const r = healthReport(FACTS, { fonts: fonts() });
+    // DEC-044's SHX equivalents and DEC-114's Arial: substituted by design, not a problem.
+    expect(r.fonts.substituted).toEqual([
+      { font: 'arial.ttf', substitute: 'oet-simplex', styles: ['Body'] },
       { font: 'romans.shx', substitute: 'oet-simplex', styles: ['Notes', 'Title'] },
       { font: 'txt', substitute: 'oet-simplex', styles: ['Standard'] },
     ]);
+    expect(r.fonts.missing.map((m) => m.font)).toEqual(['gbcbig.shx', 'ltypeshp.shx']);
   });
 
   it('leaves out fonts that are loaded', () => {
     const book = fonts('romans', 'txt', 'gbcbig', 'ltypeshp');
-    expect(healthReport(FACTS, { fonts: book }).fonts.missing.map((m) => m.font)).toEqual([
-      'arial.ttf',
-    ]);
+    const r = healthReport(FACTS, { fonts: book });
+    expect(r.fonts.missing).toEqual([]);
+    expect(r.fonts.substituted.map((m) => m.font)).toEqual(['arial.ttf']);
   });
 
   it("lists only this drawing's fonts, whatever else the shared book has drawn", () => {
     const book = fonts('romans', 'txt', 'gbcbig', 'ltypeshp');
     // Another open drawing drew isocp.shx with a stand-in.
     book.face({ name: 'isocp.shx', kind: 'shx', bold: false, italic: false });
-    expect(healthReport(FACTS, { fonts: book }).fonts.missing.map((m) => m.font)).toEqual([
+    expect(healthReport(FACTS, { fonts: book }).fonts.substituted.map((m) => m.font)).toEqual([
       'arial.ttf',
     ]);
   });
@@ -293,6 +312,8 @@ describe('healthReport', () => {
     });
     expect(r.fonts.missing).toEqual([
       { font: 'Consolas', substitute: 'oet-simplex', styles: [], inline: 1 },
+    ]);
+    expect(r.fonts.substituted).toEqual([
       { font: 'arial.ttf', substitute: 'oet-simplex', styles: ['Body'], inline: 2 },
       { font: 'isocp', substitute: 'oet-simplex', styles: [], inline: 3 },
     ]);

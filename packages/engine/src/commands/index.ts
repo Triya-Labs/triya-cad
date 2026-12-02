@@ -275,6 +275,7 @@ export {
   type LinetypeRequest,
   type LinetypeRow,
 } from './linetype';
+export { colorCommand, colorTyped, type ColorRequest } from './color';
 export {
   LWDEFAULT,
   LWDEFAULT_INITIAL,

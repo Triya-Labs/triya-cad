@@ -51,7 +51,8 @@ const PIN_CANVAS = `.canvas-area { flex: none !important; width: ${CANVAS.width}
 
 /** Chrome drawn over the canvas (the navigation bar), hidden from the shots: its text is set in
  * the system UI font, which differs between machines. */
-const HIDE_CHROME = '.nav-bar { visibility: hidden !important; }';
+// M11-15: the health notice a drawing with problems opens with is chrome too.
+const HIDE_CHROME = '.nav-bar, .health-notice { visibility: hidden !important; }';
 
 /** Differing regions named in a failure; the rest are left to the diff picture. */
 const MAX_REGIONS = 8;

@@ -36,6 +36,7 @@ import {
   type PaletteName,
 } from './palette-stack';
 import { PaletteRail } from './PaletteRail';
+import type { HealthProblem } from './health-state';
 
 /** Pixels a tab or the stack moves before it drags (a click below that), as the drawing tabs. */
 const DRAG_START = 5;
@@ -89,10 +90,13 @@ function useViewport(): { width: number; height: number } {
 export function PaletteDock({
   render,
   rail: railShown = true,
+  problems,
 }: {
   render: (p: PaletteName) => ReactNode;
   /** The Palettes rail shows; Clean Screen (Ctrl+0, M7-06) hides it. */
   rail?: boolean;
+  /** The drawing's health problems, counted on the rail's Health button (M11-15). */
+  problems?: readonly HealthProblem[] | undefined;
 }) {
   const stack = paletteStack;
   const layout = useSyncExternalStore(stack.subscribe, stack.layout);
@@ -635,6 +639,7 @@ export function PaletteDock({
           navRef={rail}
           shown={shown}
           side={railSide}
+          problems={problems}
           onToggle={(p) => stack.toggle(p)}
         />
       )}

@@ -49,9 +49,16 @@ test('lists the version, units, missing fonts, references and unknown objects', 
   const fontRows = fonts.getByRole('table', { name: 'Missing fonts' });
   await expect(fontRows.getByRole('rowheader', { name: 'consola.ttf' })).toBeVisible();
   await expect(fontRows.getByRole('row', { name: /ltypeshp\.shx/ })).toContainText('Not drawn');
-  await expect(fontRows.getByRole('row', { name: /arial\.ttf/ })).toContainText('Standard');
   // TrueType fonts draw with the bundled default stand-in (M1-72).
-  await expect(fontRows.getByRole('row', { name: /arial\.ttf/ })).toContainText('oet-simplex');
+  await expect(fontRows.getByRole('row', { name: /consola\.ttf/ })).toContainText('oet-simplex');
+  // M11-15: Arial is drawn by its own planned stand-in (DEC-114), so it is substituted, not
+  // missing.
+  await expect(fontRows.getByRole('row', { name: /arial\.ttf/ })).toHaveCount(0);
+  const substituted = palette
+    .getByRole('group', { name: 'Substituted fonts' })
+    .getByRole('table', { name: 'Substituted fonts' });
+  await expect(substituted.getByRole('row', { name: /arial\.ttf/ })).toContainText('Standard');
+  await expect(substituted.getByRole('row', { name: /arial\.ttf/ })).toContainText('oet-simplex');
 
   const refs = palette.getByRole('group', { name: /^References/ });
   await expect(refs).toContainText('.\\image.JPG');
@@ -126,4 +133,48 @@ test('follows the drawing on screen and is keyboard operable', async ({ page, br
   await palette.getByRole('button', { name: 'Close Health' }).press('Enter');
   await expect(palette).toBeHidden();
   await expect(rail(page)).toHaveAttribute('aria-expanded', 'false');
+});
+
+// M11-15 (H-002, PRD FR-Z4 "on open"): a drawing with problems says so as it opens, and the rail's
+// Health button counts them; a new drawing (H-004) has none.
+test('a drawing with problems shows a notice and a count on open; a new drawing has none', async ({
+  page,
+}) => {
+  await open(page, DWG);
+  const notice = page.locator('.health-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(/^This drawing has \d+ health problems: Units, /);
+  await expect(notice).toContainText('Missing fonts');
+  await expect(notice).toContainText('References');
+  const count = rail(page).locator('.palette-rail-count');
+  const n = Number(/(\d+) health problems/.exec((await notice.innerText()) ?? '')?.[1]);
+  await expect(count).toHaveText(String(n));
+  await expect(rail(page)).toHaveAttribute('title', /^Health: \d+ problems: Units, Missing fonts/);
+
+  // Show Health opens the palette on them, and the notice goes.
+  await notice.getByRole('button', { name: 'Show Health' }).click();
+  const palette = page.getByRole('complementary', { name: 'Health' });
+  await expect(palette).toBeVisible();
+  await expect(notice).toBeHidden();
+  await expect(palette.getByRole('group', { name: /^Units/ }).locator('summary')).toHaveText(
+    'Units (1)',
+  );
+
+  // A new drawing: no notice, no count, no missing fonts; its fonts are substituted by design.
+  await palette.getByRole('button', { name: 'Close Health' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expectShown(page, 'Drawing1.dxf');
+  await expect(rail(page).locator('.palette-rail-count')).toHaveCount(0);
+  await expect(rail(page)).not.toHaveAttribute('title', /.+/);
+  await rail(page).click();
+  await expect(
+    palette.getByRole('group', { name: /^Missing fonts/ }).locator('summary'),
+  ).toHaveText('Missing fonts (0)');
+  await expect(palette.getByRole('group', { name: /^Unused items/ }).locator('summary')).toHaveText(
+    /Unused items \(\d+\)/,
+  );
+  await expect(
+    palette.getByRole('table', { name: 'Substituted fonts' }).getByRole('rowheader'),
+  ).toHaveText(['arial.ttf', 'isocp.shx', 'romans.shx', 'simplex.shx']);
+  await expect(notice).toHaveCount(0);
 });

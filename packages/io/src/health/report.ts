@@ -4,7 +4,7 @@
 // only; the I/O worker, which only gathers facts, does not load the font and pattern code.
 
 import { bundledPatterns } from '@triya/hatch';
-import type { InlineFont } from '@triya/engine';
+import type { HealthChecks, InlineFont, PurgeHealth } from '@triya/engine';
 import { inlineFont, styleFont, type MTextFont } from '@triya/text';
 import type { DrawingFacts, DrawingReference } from './facts';
 
@@ -13,7 +13,12 @@ export type { DrawingFacts, DrawingReference } from './facts';
 /** The app's loaded fonts, as `FontBook` provides them, asked without recording anything. */
 export interface HealthFonts {
   /** How a text font draws: its own face, a stand-in (by file key), or nothing. */
-  resolve(font: MTextFont): { readonly face?: unknown; readonly substitute?: string };
+  resolve(font: MTextFont): {
+    readonly face?: unknown;
+    readonly substitute?: string;
+    /** The stand-in is the bundled font planned for this very font (DEC-044, DEC-114). */
+    readonly equivalent?: true;
+  };
   /** Whether a big font or shape file is loaded. */
   hasShx(name: string): boolean;
 }
@@ -61,7 +66,13 @@ export interface HealthReport {
     readonly measurement: 'imperial' | 'metric';
   };
   readonly fonts: {
+    /** Fonts drawn with another font that is not their own planned stand-in, or with nothing. */
     readonly missing: readonly MissingFont[];
+    /**
+     * Fonts drawn with the bundled stand-in planned for them (M11-15): an SHX font's Hershey
+     * equivalent (DEC-044), Arial's (DEC-114). Listed, not a problem.
+     */
+    readonly substituted: readonly MissingFont[];
     /** Font files that could not be read or parsed, with this drawing's styles naming each. */
     readonly errors: readonly (FontError & { readonly styles: readonly string[] })[];
     /** This drawing's fonts drawn with a face installed on this computer, and which face. */
@@ -102,9 +113,17 @@ export function healthReport(facts: DrawingFacts, sources: HealthSources): Healt
   const patterns = sources.patterns ?? bundledPatterns();
   // Font name → what draws it and the styles naming it. Asked of this drawing's styles only:
   // the app's one FontBook serves every open drawing.
-  const missingFonts = new Map<string, { substitute: string | undefined; styles: Set<string> }>();
-  const miss = (font: string, style: string, substitute: string | undefined) => {
-    const m = missingFonts.get(font) ?? { substitute, styles: new Set<string>() };
+  const missingFonts = new Map<
+    string,
+    { substitute: string | undefined; equivalent: boolean; styles: Set<string> }
+  >();
+  const miss = (
+    font: string,
+    style: string,
+    substitute: string | undefined,
+    equivalent = false,
+  ) => {
+    const m = missingFonts.get(font) ?? { substitute, equivalent, styles: new Set<string>() };
     m.styles.add(style);
     missingFonts.set(font, m);
   };
@@ -115,7 +134,8 @@ export function healthReport(facts: DrawingFacts, sources: HealthSources): Healt
       continue;
     }
     const r = fonts.resolve(styleFont(s));
-    if (!r.face || r.substitute !== undefined) miss(s.font, s.name, r.substitute);
+    if (!r.face || r.substitute !== undefined)
+      miss(s.font, s.name, r.substitute, r.equivalent === true);
     // A big font's characters have no stand-in either.
     if (s.bigFont && !fonts.hasShx(s.bigFont)) miss(s.bigFont, s.name, undefined);
   }
@@ -128,17 +148,27 @@ export function healthReport(facts: DrawingFacts, sources: HealthSources): Healt
     if (r.face && r.substitute === undefined) continue;
     const row = [...missingFonts.keys()].find((k) => fontKey(k) === fontKey(font.name));
     const key = row ?? font.name;
-    if (!row) missingFonts.set(key, { substitute: r.substitute, styles: new Set() });
+    if (!row)
+      missingFonts.set(key, {
+        substitute: r.substitute,
+        equivalent: r.equivalent === true,
+        styles: new Set(),
+      });
     inline.set(key, (inline.get(key) ?? 0) + f.objects);
   }
-  const missing = [...missingFonts]
+  const rows = [...missingFonts]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([font, m]) => ({
-      font,
-      substitute: m.substitute,
-      styles: [...m.styles].sort(),
-      ...(inline.has(font) && { inline: inline.get(font)! }),
+      equivalent: m.equivalent,
+      row: {
+        font,
+        substitute: m.substitute,
+        styles: [...m.styles].sort(),
+        ...(inline.has(font) && { inline: inline.get(font)! }),
+      },
     }));
+  const missing = rows.filter((r) => !r.equivalent).map((r) => r.row);
+  const substituted = rows.filter((r) => r.equivalent).map((r) => r.row);
   const naming = stylesNaming(facts);
   const byFont = <T extends { font: string }>(a: T, b: T) =>
     a.font.toLowerCase() < b.font.toLowerCase()
@@ -161,7 +191,7 @@ export function healthReport(facts: DrawingFacts, sources: HealthSources): Healt
       name: INSUNITS[facts.insUnits] ?? `Unknown (${facts.insUnits})`,
       measurement: facts.measurement,
     },
-    fonts: { missing, errors, installed },
+    fonts: { missing, substituted, errors, installed },
     references: facts.references.map((r) => ({ ...r, status: 'unchecked' as const })),
     patterns: {
       missing: facts.patternHatches
@@ -243,3 +273,60 @@ const INSUNITS: readonly string[] = [
   'US Survey Yards',
   'US Survey Miles',
 ];
+
+/** One kind of problem the report finds (M11-15): the Health palette's card, and how many. */
+export interface HealthProblem {
+  /** The card's id (`health-<id>` names its heading). */
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
+}
+
+/**
+ * The problems a drawing's health report finds (M11-15, H-002, H-004), in the Health palette's
+ * order: what the drafter can act on, as PRD FR-Z4 lists it. Units that are missing or disagree
+ * with MEASUREMENT, zero-length geometry, empty text, duplicate objects, fonts drawn with a
+ * stand-in that is not their own (those drawn by their planned stand-in are listed as
+ * substituted, DEC-044, DEC-114), font files the drawing names that do not read, dimensions that
+ * override their style, references not found and hatch patterns missing. Unused items are not:
+ * templates carry unused styles, layers and blocks on purpose (AutoCAD's too), so a new drawing
+ * has some. Nor are the observations listed without a fix: dynamic blocks and constraints
+ * present, unknown objects kept, entities Triya does not draw, and dimensions whose stored block
+ * differs from what Triya draws.
+ */
+export function healthProblems(
+  report: HealthReport,
+  engine: {
+    readonly checks: HealthChecks;
+    readonly purge: PurgeHealth;
+    /** References the References palette looked for and did not find. */
+    readonly missingReferences: number;
+  },
+): HealthProblem[] {
+  const { checks, purge } = engine;
+  const all: HealthProblem[] = [
+    { id: 'units', title: 'Units', count: checks.units.problems.length },
+    { id: 'zero-length', title: 'Zero-length geometry', count: purge.zeroLength },
+    { id: 'empty-text', title: 'Empty text objects', count: purge.emptyText },
+    {
+      id: 'duplicates',
+      title: 'Duplicate objects',
+      count: checks.duplicates.duplicates + checks.duplicates.overlaps,
+    },
+    { id: 'fonts', title: 'Missing fonts', count: report.fonts.missing.length },
+    {
+      id: 'font-errors',
+      title: 'Font errors',
+      // The app's font errors are listed whatever the drawing; those it names are its problem.
+      count: report.fonts.errors.filter((e) => e.styles.length > 0).length,
+    },
+    {
+      id: 'dimension-overrides',
+      title: 'Dimension overrides',
+      count: checks.dimensionOverrides.dimensions,
+    },
+    { id: 'references', title: 'References', count: engine.missingReferences },
+    { id: 'patterns', title: 'Missing hatch patterns', count: report.patterns.missing.length },
+  ];
+  return all.filter((p) => p.count > 0);
+}

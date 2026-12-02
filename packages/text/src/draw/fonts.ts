@@ -4,7 +4,8 @@
 // synchronous view the renderer and layout use once they are in memory.
 //
 // Font resolution (ARCHITECTURE.md §8): the style's font by file name, else by TrueType family,
-// else the bundled Hershey font that stands in for that SHX name (M1-09), else the alternate
+// else the bundled Hershey font that stands in for that SHX name (M1-09) or TrueType font
+// (Arial, M11-15), else the alternate
 // font (AutoCAD's FONTALT, itself through the same name map), else the default bundled font,
 // else nothing. Every font drawn with another one is reported (`missing`, `substitutions`).
 
@@ -12,7 +13,7 @@ import type { MTextBase, MTextCharStyle, MTextFont } from '../mtext/parse';
 import type { MTextMeasure } from '../mtext/layout';
 import type { ShxFont } from '../shx/font';
 import type { TtfFont } from '../ttf/font';
-import { DEFAULT_BUNDLED_FONT, SHX_EQUIVALENTS } from '../hershey/catalog';
+import { DEFAULT_BUNDLED_FONT, SHX_EQUIVALENTS, TRUETYPE_EQUIVALENTS } from '../hershey/catalog';
 
 export type TextFace =
   | { readonly kind: 'shx'; readonly font: ShxFont }
@@ -74,6 +75,17 @@ export interface FontBookOptions {
   readonly alternate?: string;
 }
 
+/**
+ * How a font draws: its own face, or the loaded font (by file key) that stands in for it, or
+ * nothing. `equivalent`: the stand-in is the bundled font planned for this very font (DEC-044,
+ * DEC-114), not FONTALT or the default, which serve any font.
+ */
+export interface FontResolution {
+  readonly face?: TextFace;
+  readonly substitute?: string;
+  readonly equivalent?: true;
+}
+
 /** Loaded fonts by file name and family. */
 export class FontBook implements TextFonts {
   readonly #shx = new Map<string, ShxFont>();
@@ -84,10 +96,7 @@ export class FontBook implements TextFonts {
    * What `resolve` found for each font asked for since a font was last added (M10-01 part 2b):
    * every run of text asks, and most drawings name a handful of fonts.
    */
-  readonly #resolved = new Map<
-    string,
-    { readonly face?: TextFace; readonly substitute?: string }
-  >();
+  readonly #resolved = new Map<string, FontResolution>();
   /** Requested font names that were drawn with another font or not at all. */
   readonly missing = new Set<string>();
   /** Requested font name → the loaded font (by file key) that drew it instead, for the health report. */
@@ -121,7 +130,7 @@ export class FontBook implements TextFonts {
    * font (by file key) that stands in for it, or nothing. The health report asks this per
    * drawing, as `missing` and `substitutions` gather every drawing the book has drawn.
    */
-  resolve(font: MTextFont): { readonly face?: TextFace; readonly substitute?: string } {
+  resolve(font: MTextFont): FontResolution {
     const key = `${font.kind}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}${font.name}`;
     let r = this.#resolved.get(key);
     if (!r) {
@@ -131,12 +140,29 @@ export class FontBook implements TextFonts {
     return r;
   }
 
-  #lookUp(font: MTextFont): { readonly face?: TextFace; readonly substitute?: string } {
+  #lookUp(font: MTextFont): FontResolution {
     const found = this.#find(font);
     if (found) return { face: found };
-    const key = this.#substitute(font.name);
+    // The bundled equivalent of the very font named comes first, as it is closer than FONTALT,
+    // which stands in for any font (DEC-044).
+    const own = this.#equivalent(fileKey(font.name));
+    const key = own ?? this.#fallback();
     if (key === undefined) return {};
-    return { face: { kind: 'shx', font: this.#shx.get(key)! }, substitute: key };
+    return {
+      face: { kind: 'shx', font: this.#shx.get(key)! },
+      substitute: key,
+      ...(own !== undefined && { equivalent: true as const }),
+    };
+  }
+
+  /** The loaded bundled font that stands in for this very font (DEC-044, DEC-114), if any. */
+  #equivalent(key: string): string | undefined {
+    const name = Object.hasOwn(SHX_EQUIVALENTS, key)
+      ? SHX_EQUIVALENTS[key]
+      : Object.hasOwn(TRUETYPE_EQUIVALENTS, key)
+        ? TRUETYPE_EQUIVALENTS[key]
+        : undefined;
+    return name !== undefined && this.#shx.has(name) ? name : undefined;
   }
 
   /** Whether an SHX file (a big font or shape file) of this name is loaded. */
@@ -145,18 +171,14 @@ export class FontBook implements TextFonts {
   }
 
   /**
-   * The loaded SHX font that draws a font that is not loaded. The bundled equivalent of the
-   * very font the style names comes first, as it is closer than FONTALT, which stands in for
-   * any font (DEC-044).
+   * The loaded SHX font that draws a font with no equivalent of its own: FONTALT (itself through
+   * the name map when not loaded), else the default bundled font.
    */
-  #substitute(name: string): string | undefined {
+  #fallback(): string | undefined {
     const loaded = (key: string | undefined) => (key && this.#shx.has(key) ? key : undefined);
-    const equivalent = (key: string) =>
-      Object.hasOwn(SHX_EQUIVALENTS, key) ? loaded(SHX_EQUIVALENTS[key]) : undefined;
     const alt = this.#alternate === undefined ? undefined : fileKey(this.#alternate);
     return (
-      equivalent(fileKey(name)) ??
-      (alt === undefined ? undefined : (loaded(alt) ?? equivalent(alt))) ??
+      (alt === undefined ? undefined : (loaded(alt) ?? this.#equivalent(alt))) ??
       loaded(DEFAULT_BUNDLED_FONT)
     );
   }

@@ -77,9 +77,11 @@ export { documentObjects, PassthroughStore } from './export/passthrough';
 export { documentInit, openDocument, openDocumentModel, type OpenedDocument } from './map/document';
 export { drawingFacts, type DrawingFacts, type DrawingReference } from './health/facts';
 export {
+  healthProblems,
   healthReport,
   type FontError,
   type HealthFonts,
+  type HealthProblem,
   type HealthReport,
   type HealthSources,
   type MissingFont,

@@ -2263,6 +2263,21 @@ button {
   color: var(--accent);
 }
 
+/* M11-15: the Health button's count of the drawing's health problems. */
+.palette-rail-count {
+  display: inline-block;
+  min-width: 16px;
+  margin-top: 4px;
+  padding: 2px 0;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+
 /* A button under More Palettes stays in the page, unseen and out of the flow, to be measured. */
 .palette-rail button[data-overflow] {
   position: absolute;

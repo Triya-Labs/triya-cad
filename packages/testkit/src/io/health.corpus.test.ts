@@ -44,9 +44,10 @@ describe('health report on the public corpus', () => {
     expect(r.version.code).toBe(summarizeDocument(doc, detectFormat(bytes)).version);
     expect(r.version.release, r.version.code).toBeDefined();
     expect(r.units.name).not.toMatch(/^Unknown/);
-    // Only bundled fonts are loaded, so every style font is missing; text fonts draw with a
-    // bundled stand-in, shape files and big fonts with nothing.
-    const missing = new Map(r.fonts.missing.map((m) => [m.font, m]));
+    // Only bundled fonts are loaded, so every style font is missing or substituted by its own
+    // stand-in (M11-15); text fonts draw with a bundled stand-in, shape files and big fonts with
+    // nothing.
+    const missing = new Map([...r.fonts.missing, ...r.fonts.substituted].map((m) => [m.font, m]));
     for (const s of facts.textStyles) {
       if (bundled.has(s.font.toLowerCase().replace(/\.shx$/, ''))) continue;
       const m = missing.get(s.font);
@@ -75,7 +76,7 @@ describe('health report on the public corpus', () => {
       { type: 'AEC_WINDOW', reason: 'not mapped yet', count: 2 },
     ]);
     expect(aec.unknownObjects.byType.some((o) => o.type.startsWith('AEC_'))).toBe(true);
-    expect(aec.fonts.missing).toContainEqual({
+    expect(aec.fonts.substituted).toContainEqual({
       font: 'romans.shx',
       substitute: 'oet-simplex',
       styles: ['Annotative', 'Arch-Dim', 'RomanS'],
@@ -126,8 +127,16 @@ describe('health report on the public corpus', () => {
       files: all.length,
       withReferences: all.filter((r) => r.references.length > 0).length,
       missingFonts: sum((r) => r.fonts.missing.length),
+      substitutedFonts: sum((r) => r.fonts.substituted.length),
       missingPatterns: sum((r) => r.patterns.missing.length),
-    }).toEqual({ files: 129, withReferences: 22, missingFonts: 262, missingPatterns: 0 });
+    }).toEqual({
+      files: 129,
+      withReferences: 22,
+      // M11-15: 162 of the 262 fonts the corpus names are drawn by their own bundled stand-in.
+      missingFonts: 100,
+      substitutedFonts: 162,
+      missingPatterns: 0,
+    });
     // Unknown-object and unmapped-entity totals are left out: they move whenever acad-ts reads
     // more of a file (M1-32, M1-33) or Triya maps more types, which is not this report's doing.
   });

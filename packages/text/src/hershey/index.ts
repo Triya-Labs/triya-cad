@@ -2,6 +2,7 @@ export {
   DEFAULT_BUNDLED_FONT,
   HERSHEY_FONTS,
   SHX_EQUIVALENTS,
+  TRUETYPE_EQUIVALENTS,
   type HersheyFontDef,
 } from './catalog';
 export {

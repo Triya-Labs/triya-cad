@@ -48,6 +48,7 @@ import type { BlockCloseRequest, BlockEditRequest } from './block-editor';
 import type { RefEditAnswer, RefEditRequest } from './refedit';
 import type { XbindRequest } from './xbind';
 import type { LinetypeAnswer, LinetypeRequest } from './linetype';
+import type { ColorRequest } from './color';
 import type { LineweightRequest } from './lweight';
 import type { XrefAttachAnswer, XrefAttachRequest } from './xref-attach';
 import type { TableCellFormatRequest } from './draw/table-data-format';
@@ -916,6 +917,8 @@ export type DialogRequest =
   /** LINETYPE's Linetype Manager (M5-08). */
   | LinetypeRequest
   | LineweightRequest
+  /** COLOR's Select Color (M11-15). */
+  | ColorRequest
   /** WBLOCK's Write Block (M5-01 part 4). */
   | WriteBlockRequest
   /** BEDIT's Edit Block Definition (M5-02 part 1). */
@@ -1242,6 +1245,8 @@ export type PromptAnswer =
       readonly linetype?: LinetypeAnswer;
       /** Lineweight Settings' lineweight chosen as OK closed it (LWEIGHT, M5-08 part 3). */
       readonly lineweight?: Lineweight;
+      /** Select Color's colour chosen as OK closed it (COLOR, M11-15). */
+      readonly color?: Color;
       /** The LayerWalk dialog's settings, with its Purge or Save Layer State (M5-06 part 4). */
       readonly laywalk?: LayerWalkAnswer;
       /** The Purge dialog's view, options and what to purge, or Confirm Purge's (M5-09 part 2). */

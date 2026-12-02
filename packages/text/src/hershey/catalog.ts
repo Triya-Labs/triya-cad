@@ -212,3 +212,14 @@ export const SHX_EQUIVALENTS: Readonly<Record<string, string>> = {
   // AutoCAD's GD&T symbol font: our re-authored symbols on the lower-case letters (M1-54).
   gdt: 'oet-gdt',
 };
+
+/**
+ * TrueType fonts (file name or family, lower case) with a bundled stand-in of their own
+ * (M11-15, DEC-114): Arial, the face of Triya's own templates' Arial style (DEC-074), which
+ * Triya cannot ship and draws from this computer's fonts when they are in use. Without them it
+ * draws with Roman Simplex, as it would by default, but as that font's planned stand-in: the
+ * health report lists it as substituted, not missing, so a new drawing reports no problem.
+ */
+export const TRUETYPE_EQUIVALENTS: Readonly<Record<string, string>> = {
+  arial: 'oet-simplex',
+};
