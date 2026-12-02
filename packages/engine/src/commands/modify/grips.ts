@@ -167,6 +167,9 @@ export function gripCommand(
     usesSelection: 'none',
     keepsSelection: true,
     async *run(ctx) {
+      // Picking the grip gives a point, which becomes LASTPOINT: a typed `@x,y` counts from the
+      // hot grip (M11-05, D-001), as Dynamic Input's does.
+      ctx.setLastPoint(hot);
       // An associative array's sizing grip edits that array alone (M3-11 part 3).
       const array = group ? undefined : arrayGripAt(ctx.model, ids, hot);
       if (array) return yield* editArrayByGrip(ctx, array.id, array.role, hot, first);

@@ -109,6 +109,9 @@ export function plineCommand(last: LastDrawn = lastDrawn()): CommandDef {
 
       for (;;) {
         const segments = vertices.length - 1;
+        // LASTPOINT follows the last vertex, so a typed `@` counts from it after Length, an arc
+        // or Undo as from a point given (M11-05, C-001).
+        ctx.setLastPoint(point());
         let answer: PromptAnswer | { kind: 'arc'; arc: BulgeArc };
         if (!arcMode) {
           const from = point();
@@ -164,6 +167,7 @@ export function plineCommand(last: LastDrawn = lastDrawn()): CommandDef {
             break;
           case 'Close':
             write(true);
+            ctx.setLastPoint({ x: vertices[0]!.x, y: vertices[0]!.y });
             return;
           case 'CLose': {
             const first = vertices[0]!;
@@ -179,6 +183,7 @@ export function plineCommand(last: LastDrawn = lastDrawn()): CommandDef {
             }
             current().bulge = bulgeOf(arc);
             write(true);
+            ctx.setLastPoint({ x: first.x, y: first.y });
             return;
           }
           case 'Length': {

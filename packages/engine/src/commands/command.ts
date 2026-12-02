@@ -76,6 +76,12 @@ export interface CommandContext {
   /** LASTPOINT: the last point given at any prompt. */
   readonly lastPoint: Vec2 | undefined;
   /**
+   * Makes `p` LASTPOINT, for a point a command arrives at without it being given (M11-05): LINE's
+   * and PLINE's last vertex after Undo, Close, Length or an arc, and a grip made hot, so a typed
+   * `@` counts from it, as in AutoCAD.
+   */
+  setLastPoint(p: Vec2): void;
+  /**
    * The objects selected at `Command:` that a command using the selection `before` took as it
    * started (PICKFIRST), for one that opens on them without a "Select objects" prompt (ULAYERS'
    * dialog, M2-56 part 1); empty when there were none or a selection prompt has taken them.
