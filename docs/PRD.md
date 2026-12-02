@@ -109,7 +109,7 @@ Full list with aliases and tiers in `COMMANDS.md`. Summary:
 - **FR-A4 Centerlines:** CENTERMARK, CENTERLINE (associative to the picked lines/circles). Must.
 - **FR-A5 Tables:** render all imported ACAD_TABLE; in-place cell editing; insert/delete rows/columns; merge/unmerge; borders/alignment; TABLE command from table style; TABLESTYLE manager (title/header/data); whole-table SCALE; table text-height rescale; grip resize of rows/columns; CSV/clipboard paste into table (fast-follow). Must (except CSV: Should).
 - **FR-A6 Annotative:** draw annotative objects as stored and preserve all their representations through DXF saves. Must. Choosing the representation per viewport and by `CANNOSCALE`: post-launch (DEC-047; it needs AutoCAD-made samples). No creation.
-- **FR-A7 Hatch:** `acad.pat`-syntax pattern engine; bundled re-authored ANSI/ISO/other patterns; user `.pat` drop; pick-internal-point boundary detection with islands (normal/outer/ignore) and gap tolerance; associative hatch off at launch; gradient fills; hatch origin/angle/scale/annotative-scale; HATCHEDIT; hatch draw order (`HPDRAWORDER`). Must.
+- **FR-A7 Hatch:** `acad.pat`-syntax pattern engine; bundled re-authored ANSI/ISO/other patterns (Triya's own `TRIYA_*` set; AutoCAD's standard names such as ANSI31, ANSI37, ISO02W100, AR-CONC and NET accepted as aliases of the matching bundled patterns, names only, M11-12); user `.pat` drop; pick-internal-point boundary detection with islands (normal/outer/ignore) and gap tolerance; associative hatch off at launch; gradient fills; hatch origin/angle/scale/annotative-scale; HATCHEDIT; hatch draw order (`HPDRAWORDER`). Must.
 - **FR-A8 Markup:** REVCLOUD, WIPEOUT, drawing-order commands (DRAWORDER, TEXTTOFRONT, HATCHTOBACK). Must.
 
 ### 6.5 Blocks and references (FR-B)
@@ -127,7 +127,7 @@ Full list with aliases and tiers in `COMMANDS.md`. Summary:
 - **FR-Y1** Layer Properties Manager (dockable, searchable, inline-edit, multi-select apply): name, on/off, freeze, lock, colour (ACI/true/book), linetype, lineweight, transparency, plot style, plot/no-plot, VP freeze, VP overrides, description. Must.
 - **FR-Y2** Layer tool row: LAYISO/LAYUNISO (with locked-fade), LAYOFF/LAYON, LAYFRZ/LAYTHW, LAYLCK/LAYULK, LAYMCUR, LAYMCH, LAYWALK, LAYERP, LAYDEL, LAYMRG, LAYCUR. Must.
 - **FR-Y3** Layer states (save/restore/edit/export/import `.las`) and layer filters (property, group, invert). Must.
-- **FR-Y4** Linetypes: `acad.lin` syntax incl. complex (text/shape) linetypes; bundled re-authored set; user `.lin` drop; LTSCALE/CELTSCALE/PSLTSCALE/MSLTSCALE. Must.
+- **FR-Y4** Linetypes: `acad.lin` syntax incl. complex (text/shape) linetypes; bundled re-authored set, the default file following MEASUREMENT (triya-drafting-iso.lin or triya-drafting.lin, which hold CENTER, DASHED, HIDDEN and PHANTOM, M11-12); user `.lin` drop; LTSCALE/CELTSCALE/PSLTSCALE/MSLTSCALE. Must.
 - **FR-Y5** Lineweights: display toggle (LWT), scale, defaults; LWDEFAULT. Must.
 - **FR-Y6** Properties: ByLayer/ByBlock/explicit colour, linetype, lineweight, transparency, plot style; MATCHPROP; PURGE (all categories, nested, zero-length, empty text); AUDIT-lite (health report). Must.
 

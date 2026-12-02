@@ -177,6 +177,7 @@ const WORKFLOWS: ManualTopic = {
       items: [
         '{HATCH} fills an area picked inside a boundary, or the objects selected, with a pattern, a solid fill or a {GRADIENT}. The Hatch and Gradient dialog sets the pattern, scale, angle, islands and associativity.',
         'An associative hatch follows its boundary as it is edited; {HATCHEDIT} or a double-click changes it.',
+        'The patterns are Triya’s own (TRIYA_LINES45 and the rest); AutoCAD’s names for the same patterns work too, in the ANSI, ISO and Other Predefined tabs of the pattern palette and at the command line: ANSI31 hatches with TRIYA_LINES45’s lines and keeps the name ANSI31.',
         'Your own .pat files add patterns (see [Your own files](#files/support-files)).',
       ],
     },
@@ -188,6 +189,7 @@ const WORKFLOWS: ManualTopic = {
         '{LAYISO}, {LAYOFF}, {LAYFRZ}, {LAYLCK} and their opposites act on the layers of objects you pick; {LAYMCUR} makes an object’s layer current; {LAYMRG} and {LAYDEL} merge and delete layers; {LAYWALK} steps through them.',
         '{LAYERSTATE} saves the layers’ settings as layer states, restores them, and imports and exports .las files.',
         '{LINETYPE} loads linetypes and sets {LTSCALE}; {LWEIGHT} sets the lineweights and whether they show (LWT on the status bar).',
+        'Load... and `-LINETYPE` offer the drafting linetypes (CENTER, DASHED, HIDDEN, PHANTOM and their 2 and X2 sizes) for the drawing’s units first: triya-drafting-iso.lin in a millimetre drawing, triya-drafting.lin in an inch one (`MEASUREMENT`), as AutoCAD offers acadiso.lin or acad.lin.',
         'In a layout viewport, {VPLAYER} and the palette’s VP columns freeze or recolor a layer in that viewport only.',
       ],
     },
