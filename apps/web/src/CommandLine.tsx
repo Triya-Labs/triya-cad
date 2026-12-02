@@ -6,7 +6,7 @@
 // is a front-end of the drawing's command engine, which runs in the engine worker. Dynamic
 // Input (F12) and the Ctrl+K palette (part 2) are two more front-ends, kept here beside it: they
 // send what the command line would.
-import { keywordShortcut, type Vec2 } from '@triya/engine';
+import { keywordShortcut, type TrackedPath, type Vec2 } from '@triya/engine';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CommandPalette } from './CommandPalette';
 import {
@@ -90,6 +90,7 @@ export function CommandLine({
   variables = [],
   lines,
   cursor,
+  along,
   onSettings,
   recent = [],
   ranLast = [],
@@ -106,6 +107,8 @@ export function CommandLine({
   lines: CommandLines;
   /** The world point under the cursor, for direct distance entry. */
   cursor: () => { readonly x: number; readonly y: number } | undefined;
+  /** The tracking path the cursor is on, which a direct distance goes along (M11-05). */
+  along?: () => TrackedPath | undefined;
   /** Opens the Options dialog (from the palette), on `tab` when given (M7-06 part 2). */
   onSettings: (tab?: OptionsTab) => void;
   /** Opens the Edit Aliases dialog (from the palette, M3-10). */
@@ -158,12 +161,14 @@ export function CommandLine({
   const send = (value: string, relativeTo?: Vec2) => {
     if (doc === undefined) return;
     const c = cursor();
+    const a = c && along?.();
     const seq = lines.send(doc);
     engines.command(doc, {
       kind: 'submit',
       text: value,
       seq,
       ...(c && { cursor: c }),
+      ...(a && { along: a }),
       ...(relativeTo && { relativeTo }),
     });
     lines.typed(doc, value);

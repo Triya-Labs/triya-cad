@@ -172,6 +172,15 @@ export function doubleClickCommand(
 
 /** One command's edits, in order: what the undo stack (M2-05) keeps as one step. */
 /** A grip's hover menu (M3-05 part 2): the grip under the cursor and its functions, if many. */
+/**
+ * An object snap tracking or Extension path the cursor runs on (M11-05): where it starts (the
+ * acquired point) and its world angle, radians.
+ */
+export interface TrackedPath {
+  readonly from: Vec2;
+  readonly angle: number;
+}
+
 export interface GripMenu {
   readonly grip: Vec2;
   readonly items: readonly string[];
@@ -491,6 +500,8 @@ export class PromptBus {
   /** What `@` is relative to in the input being read, when the front-end said (`submit`). */
   #relativeTo: Vec2 | undefined;
   #cursor: Vec2 | undefined;
+  /** The tracking path the cursor is on, which a direct distance goes along (`pointer`). */
+  #along: TrackedPath | undefined;
   #previewing = false;
   #queue: Promise<void> = Promise.resolve();
   readonly #history: string[] = [];
@@ -687,9 +698,14 @@ export class PromptBus {
     return this.#lastPoint;
   }
 
-  /** The cursor's world point, which a direct distance entry measures towards. */
-  pointer(p: Vec2 | undefined): void {
+  /**
+   * The cursor's world point, which a direct distance entry measures towards; `along`, the one
+   * object snap tracking or Extension path it runs on (M11-05), which the distance goes along
+   * from its start instead.
+   */
+  pointer(p: Vec2 | undefined, along?: TrackedPath): void {
     this.#cursor = p;
+    this.#along = p ? along : undefined;
   }
 
   /**
@@ -811,6 +827,7 @@ export class PromptBus {
         return;
       }
       this.#cursor = point;
+      this.#along = undefined;
       // AutoCAD refuses a pick an override found no object at with "Invalid point." and asks
       // again; its help does not say what follows, so the override stays for the next pick.
       if (o.missed && this.#collectors.at(-1)?.osnap) return this.#reject('Invalid point.');
@@ -1709,6 +1726,9 @@ export class PromptBus {
       get lastPoint() {
         return bus.#lastPoint;
       },
+      setLastPoint: (p) => {
+        bus.#lastPoint = p;
+      },
       get preselected() {
         return transparent ? [] : (bus.#pickfirst ?? []);
       },
@@ -2269,8 +2289,24 @@ export class PromptBus {
     }
   }
 
-  /** A number at a rubber-band point prompt: that far from the base towards the cursor. */
+  /**
+   * A number at a rubber-band point prompt: that far from the base towards the cursor; or, with
+   * the cursor on an object snap tracking or Extension path, that far along it from where it
+   * starts, as the tooltip's distance counts (M11-05, E-001; AutoCAD 2024 Help, "Use Object Snap
+   * Tracking": "enter a distance" to locate the point along the path).
+   */
   async #directDistance(prompt: PointPrompt, d: number, echo: string): Promise<void> {
+    const along = this.#along;
+    if (along) {
+      // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
+      const c = Math.cos(along.angle);
+      const n = Math.sin(along.angle);
+      const point = {
+        x: along.from.x + (Math.abs(c) < 1e-12 ? 0 : c) * d,
+        y: along.from.y + (Math.abs(n) < 1e-12 ? 0 : n) * d,
+      };
+      return this.#deliver({ kind: 'point', point }, echo);
+    }
     const from = prompt.rubberBand!.from;
     const to = this.#cursor;
     const len = to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;

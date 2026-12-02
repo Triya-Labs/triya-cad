@@ -69,6 +69,7 @@ import {
   viewportUcs,
   type Acquired,
   type PlanUcs,
+  type TrackedPath,
   unionBox,
   type Box,
   type ChangeSet,
@@ -320,6 +321,7 @@ export interface CanvasHooks {
   readonly onCursor: (
     p: { readonly x: number; readonly y: number } | undefined,
     ucs?: PlanUcs,
+    along?: TrackedPath,
   ) => void;
   readonly onError: (e: Error) => void;
   /**
@@ -2742,10 +2744,13 @@ export class CanvasController {
     return ucsOf(this.#header, this.#layout !== undefined);
   }
 
-  /** Tells the cursor's point, in a viewport's own UCS when one keeps it (M6-02 part 20). */
-  #cursorAt(p: Vec2 | undefined): void {
+  /**
+   * Tells the cursor's point, in a viewport's own UCS when one keeps it (M6-02 part 20), and the
+   * one tracking path it is on (M11-05), which a distance typed goes along.
+   */
+  #cursorAt(p: Vec2 | undefined, along?: TrackedPath): void {
     const own = this.#current?.geom.ucsPerViewport ? this.#ucs() : undefined;
-    this.#hooks.onCursor(p, own);
+    this.#hooks.onCursor(p, own, along);
   }
 
   /**
@@ -3978,6 +3983,10 @@ export class CanvasController {
       ];
       if (trackTip) tip = trackLabel(c.track, this.#precision());
     } else this.#overlay = acquired;
+    // On one object snap tracking or Extension path, a distance typed goes along it from the
+    // acquired point (M11-05, E-001); polar paths start at the base, as the distance does.
+    const path = !hit && c.track?.paths.length === 1 ? c.track.paths[0]! : undefined;
+    const along = path && { from: path.from, angle: path.angle };
     this.#rubberBand(point);
     this.#tip.hidden = tip === '';
     if (tip) {
@@ -3989,7 +3998,7 @@ export class CanvasController {
       this.#tip.style.left = `${this.#pointer!.offsetX + 16}px`;
       this.#tip.style.top = `${this.#pointer!.offsetY - 34}px`;
     }
-    this.#cursorAt(point);
+    this.#cursorAt(point, along);
   }
 
   /** LUPREC, for the tooltips. */
