@@ -13,8 +13,14 @@
 // The revision's handles are kept (an object of the compare drawing is the revision's object, so
 // a list row zooms to it by handle) and the pasted copies take handles above its $HANDSEED, as
 // every paste does (clipboard.ts). A copy pasted into a drawing with a definition of the same
-// name uses the revision's, as PASTECLIP does. The colours go on the objects themselves: the
-// parts of a block reference drawn in their own colour keep it (only ByBlock parts follow).
+// name uses the revision's, as PASTECLIP does.
+//
+// The colours go on the objects themselves, and a reference's parts must show its colour too
+// (M11-07, H-001, DEC-113): blocks are usually drawn on layer 0 ByLayer, and such parts take the
+// reference's layer colour, not its colour, so unchanged doors stayed yellow beside amber
+// changes. Every part of each definition the compare drawing's references draw (nested ones
+// included) is made ByBlock there, and a reference's attributes, drawn beside it rather than
+// through it, take its colour. Only the compare drawing changes: the revision is left as it is.
 import {
   ChangeSetBuilder,
   copyToClipboard,
@@ -78,6 +84,65 @@ const DRAWN_CHANGES: ReadonlySet<string> = new Set(['geometry', 'text', 'attribu
 const layerName = (model: DocumentModel, e: Entity): string =>
   model.tables.layers.get(e.layer)?.name ?? '0';
 
+const BY_BLOCK: Color = { kind: 'byBlock' };
+
+const same = (x: Color, y: Color): boolean => JSON.stringify(x) === JSON.stringify(y);
+
+/** Gives `e` the colour `color`, and its attributes (an INSERT's) too. */
+function paint(builder: ChangeSetBuilder, e: Entity, color: Color): void {
+  const g = e.geom;
+  const attributes =
+    g.kind === 'INSERT' && g.attributes.some((a) => !same(a.color, color))
+      ? g.attributes.map((a) => ({ ...a, color }))
+      : undefined;
+  if (same(e.color, color) && attributes === undefined) return;
+  builder.updateEntity(e.id, {
+    color,
+    ...(attributes && g.kind === 'INSERT' && { geom: { ...g, attributes } }),
+  });
+}
+
+/**
+ * The block an entity draws through: an INSERT's (MINSERT's), a dimension's `*D`, a table's
+ * `*T`. An external reference's is left out: its parts are its own file's, never saved with the
+ * drawing. (A multileader's block content takes its colour from the multileader's own block
+ * colour, DXF 93, and is left as it is.)
+ */
+function blockOf(builder: ChangeSetBuilder, e: Entity): Handle | undefined {
+  const block = (e.geom as { readonly block?: unknown }).block;
+  if (typeof block !== 'string') return undefined;
+  const def = builder.block(block);
+  return def && def.xrefPath === undefined && !def.name.includes('|') ? block : undefined;
+}
+
+/**
+ * Makes every part of each definition the spaces' objects draw through ByBlock, nested
+ * definitions included, so each reference shows in its own (status) colour whatever its layer.
+ */
+function byBlockDefinitions(builder: ChangeSetBuilder, spaces: readonly Handle[]): void {
+  const seen = new Set<Handle>(spaces);
+  const queue: Handle[] = [];
+  const reach = (e: Entity) => {
+    const block = blockOf(builder, e);
+    if (block !== undefined && !seen.has(block)) {
+      seen.add(block);
+      queue.push(block);
+    }
+  };
+  for (const space of spaces)
+    for (const id of builder.blockEntities(space)) {
+      const e = builder.entity(id);
+      if (e) reach(e);
+    }
+  for (let block = queue.pop(); block !== undefined; block = queue.pop())
+    for (const id of builder.blockEntities(block)) {
+      const e = builder.entity(id);
+      if (!e) continue;
+      paint(builder, e, BY_BLOCK);
+      reach(e);
+    }
+}
+
 /**
  * The compare drawing of `result` (`compareDrawings(a, b)`): a change set on `b`, which is left
  * as it is (as is `a`).
@@ -90,7 +155,7 @@ export function compareMarkup(
   const builder = new ChangeSetBuilder(b);
   const marks: Mark[] = [];
   const colour = (e: Entity, status: MarkStatus, space: string) => {
-    builder.updateEntity(e.id, { color: COMPARE_COLORS[status] });
+    paint(builder, e, COMPARE_COLORS[status]);
     marks.push({ handle: e.handle, status, layer: layerName(b, e), type: e.type, space });
   };
 
@@ -136,7 +201,7 @@ export function compareMarkup(
       const source = a.entityByHandle(init.handle)!;
       const removed = items.some((x) => x.old === source && x.item.status === 'removed');
       const status: MarkStatus = removed ? 'removed' : 'previous';
-      builder.updateEntity(copy.id, { color: COMPARE_COLORS[status] });
+      paint(builder, copy, COMPARE_COLORS[status]);
       marks.push({
         handle: copy.handle,
         status,
@@ -147,6 +212,8 @@ export function compareMarkup(
       copies.set(init.handle, copy.handle);
     });
   }
+
+  byBlockDefinitions(builder, [...blocks.values()]);
 
   return {
     change: builder.build(),
