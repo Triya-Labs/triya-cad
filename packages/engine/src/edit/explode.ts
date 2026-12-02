@@ -147,7 +147,7 @@ export function explodeObjects(
   let exploded = 0;
   let lostWidth = false;
   // The `*D` blocks of dimensions copied out of blocks are named afresh across the whole edit.
-  const names = new AnonymousNames(model);
+  const names = new AnonymousNames(model, b);
   // The text styles MTEXT runs in other fonts take, made once across the edit.
   const styles = new FontStyles(b, model);
   /** `e` replaced by `parts`, each with `e`'s properties where it draws ByBlock. */

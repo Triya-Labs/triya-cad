@@ -817,7 +817,7 @@ function pasteInto(
   const added: [TableName, ObjectCommon][] = [];
   /** Named blocks the target has already: their contents are the target's. */
   const kept = new Set<Handle>();
-  const names = new AnonymousNames(model);
+  const names = new AnonymousNames(model, b);
   const blockNames = new Map<Handle, string>();
   for (const [t, list] of Object.entries(clip.tables) as unknown as [
     TableName,

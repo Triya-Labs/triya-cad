@@ -305,7 +305,7 @@ export function makeCenterMark(
   b: ChangeSetBuilder,
   model: DocumentModel,
   m: NewCenterMark,
-  names: AnonymousNames = new AnonymousNames(model),
+  names: AnonymousNames = new AnonymousNames(model, b),
 ): Entity | undefined {
   const fields = {
     kind: m.kind,

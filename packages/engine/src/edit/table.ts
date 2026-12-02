@@ -439,7 +439,7 @@ export function writeTableBlock(
   b: ChangeSetBuilder,
   model: DocumentModel,
   id: EntityId,
-  names: AnonymousNames = new AnonymousNames(model),
+  names: AnonymousNames = new AnonymousNames(model, b),
 ): boolean {
   const e = b.entity(id);
   if (!e || e.geom.kind !== 'ACAD_TABLE') return false;

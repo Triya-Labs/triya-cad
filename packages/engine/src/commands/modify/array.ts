@@ -42,7 +42,13 @@ import {
   type ArrayPath,
 } from '../../edit/array';
 import { carryConstraints, type ParameterCopyMode } from '../../edit/constraint-copy';
-import { copyObjects, refusalMessages, transformObjects, type EditReport } from '../../edit/edit';
+import {
+  AnonymousNames,
+  copyObjects,
+  refusalMessages,
+  transformObjects,
+  type EditReport,
+} from '../../edit/edit';
 import {
   arrayItemAt,
   assocArrayOf,
@@ -157,6 +163,9 @@ const isIdentity = (t: Similarity): boolean =>
 class LiveArray {
   #copies: EntityId[] = [];
   #first: EntityId[] = [];
+  /** The anonymous blocks the copies draw through (a dimension's `*D`, a table's `*T`...). */
+  #blocks: Handle[] = [];
+  #firstBlocks: Handle[] = [];
   #item0: Similarity | undefined;
   #refused: ReadonlyMap<string, number> = new Map();
   #unannotated = 0;
@@ -170,20 +179,29 @@ class LiveArray {
   show(ctx: CommandContext, items: readonly Similarity[]): void {
     const o = mirrorOptions(ctx.model);
     ctx.edit((b) => {
-      removeCopies(b, this.#copies);
+      this.#remove(b, this.#copies, this.#blocks);
       this.#copies = [];
       this.#first = [];
+      this.#firstBlocks = [];
       const refused = new Map<string, number>();
       let unannotated = 0;
+      // One set of names for every item, so each copy's anonymous block has a name of its own
+      // (F-002: every item's dimension took `*D2`, and the drawing could not be saved).
+      const names = new AnonymousNames(ctx.model, b);
+      const had = new Set([...b.blocks()].map((d) => d.handle));
       items.forEach((t, i) => {
         if (i === 0 && isIdentity(t)) return;
-        const r = copyObjects(b, ctx.model, this.ids, t, o);
+        const r = copyObjects(b, ctx.model, this.ids, t, o, undefined, names);
         carryConstraints(b, ctx.model, r.copies, t, this.mode);
-        if (i === 0) this.#first = [...r.ids];
+        if (i === 0) {
+          this.#first = [...r.ids];
+          this.#firstBlocks = [...b.blocks()].map((d) => d.handle).filter((h) => !had.has(h));
+        }
         this.#copies.push(...r.ids);
         unannotated = Math.max(unannotated, r.unannotated);
         for (const [k, n] of r.refused) refused.set(k, Math.max(refused.get(k) ?? 0, n));
       });
+      this.#blocks = [...b.blocks()].map((d) => d.handle).filter((h) => !had.has(h));
       this.#refused = refused;
       this.#unannotated = unannotated;
     });
@@ -195,11 +213,13 @@ class LiveArray {
     const item0 = this.#item0;
     if (item0) {
       const first = new Set(this.#first);
+      const firstBlocks = new Set(this.#firstBlocks);
       ctx.edit((b) => {
-        removeCopies(b, [...first]);
+        this.#remove(b, [...first], [...firstBlocks]);
         transformObjects(b, ctx.model, this.ids, item0, mirrorOptions(ctx.model));
       });
       this.#copies = this.#copies.filter((id) => !first.has(id));
+      this.#blocks = this.#blocks.filter((h) => !firstBlocks.has(h));
     }
     for (const line of refusalMessages(this.#refused, 'arrayed')) ctx.message(line);
     if (this.#unannotated > 0) {
@@ -217,11 +237,20 @@ class LiveArray {
   associate(ctx: CommandContext, make: (b: ChangeSetBuilder) => EditReport): void {
     let report: EditReport | undefined;
     ctx.edit((b) => {
-      removeCopies(b, this.#copies);
+      this.#remove(b, this.#copies, this.#blocks);
       report = make(b);
     });
     this.#copies = [];
+    this.#blocks = [];
     for (const line of refusalMessages(report!.refused, 'arrayed')) ctx.message(line);
+  }
+
+  /** `copies` taken back with the anonymous blocks only they drew through. */
+  #remove(b: ChangeSetBuilder, copies: readonly EntityId[], blocks: readonly Handle[]): void {
+    removeCopies(b, copies);
+    const going = blocks.filter((h) => b.block(h) !== undefined);
+    for (const h of going) for (const id of b.blockEntities(h)) b.removeEntity(id);
+    for (const h of going) b.removeBlock(h);
   }
 }
 

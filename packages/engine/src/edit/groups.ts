@@ -10,6 +10,7 @@
 //   - group names are up to 31 characters, letters, digits, `$`, `-` and `_`, no spaces, and
 //     are converted to upper case.
 import type { ChangeSetBuilder } from '../model/builder';
+import { dropDrawOrderEntries } from './draw-order';
 import type { DocumentModel } from '../model/document';
 import type { EntityId } from '../model/entity-ids';
 import type { Handle } from '../model/handle';
@@ -336,6 +337,7 @@ export function removeCopies(b: ChangeSetBuilder, ids: readonly EntityId[]): voi
     b.removeEntity(id);
   }
   if (gone.size === 0) return;
+  dropDrawOrderEntries(b, gone);
   for (const o of [...b.objects()]) {
     if (o.type === 'SPATIAL_FILTER' && gone.has((o as SpatialFilter).insert)) {
       b.removeObject(o.handle);
