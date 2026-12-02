@@ -27,7 +27,7 @@ import type {
 } from '../model/types';
 import type { GeneralProps } from '../properties/sheet';
 import { insUnitsOf } from '../model/units';
-import { isXrefRecord } from '../model/xref';
+import { isXrefDependent, isXrefRecord } from '../model/xref';
 import { followedBy, moveBy, scaleAbout, turnAbout, type Similarity } from './similarity';
 import { rescaledReference, transformGeometry } from './transform';
 import { copyObjects, copyProblem, eraseObjects, type EditReport } from './edit';
@@ -68,10 +68,19 @@ export function blockNameProblem(name: string): string | undefined {
   return undefined;
 }
 
-/** The blocks a drafter can insert: named, not a layout's, not an xref's, sorted by name. */
+/**
+ * The blocks a drafter can insert: named, not a layout's, not an xref nor one an xref brings in
+ * (`xref|name`, `xref|*D1`: bound first with XBIND, G-002), sorted by name.
+ */
 export function insertableBlocks(model: DocumentModel): BlockTableRecord[] {
   return [...model.tables.blockRecords.values()]
-    .filter((r) => !r.name.startsWith('*') && !isXrefRecord(r) && model.hasBlock(r.handle))
+    .filter(
+      (r) =>
+        !r.name.startsWith('*') &&
+        !isXrefRecord(r) &&
+        !isXrefDependent(r) &&
+        model.hasBlock(r.handle),
+    )
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
 

@@ -36,6 +36,7 @@
 // setting, one per line, then the current layer; a name list matching nothing says "No matching
 // layer names found." as -XREF's lists do. Typed names end at a space, as scripts expect (Space
 // is Enter); Description's text keeps its spaces.
+import { XREF_LAYER_NOT_CURRENT, isXrefDependent } from '../model/xref';
 import type { CommandContext, CommandDef } from './command';
 import type { Prompt, PromptAnswer } from './prompt';
 import type { Handle } from '../model/handle';
@@ -205,6 +206,11 @@ async function* list(ctx: CommandContext): Sub<void> {
 
 /** `layer` made current, unless frozen (said); a layer that is off is turned on. */
 function makeCurrent(ctx: CommandContext, layer: LayerRecord): void {
+  // An xref's layer is the xref's: the drawing cannot save it as its own (G-001).
+  if (isXrefDependent(layer)) {
+    ctx.message(XREF_LAYER_NOT_CURRENT);
+    return;
+  }
   if (layer.frozen) {
     ctx.message(`Cannot make frozen layer ${quoted(layer.name)} current.`);
     return;

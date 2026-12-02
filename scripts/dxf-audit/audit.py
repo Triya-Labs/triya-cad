@@ -194,6 +194,9 @@ FIXTURE_SAVES = (
     # block filled in and saved (M5-10, packages/testkit/src/templates/templates.test.ts).
     ("assets/templates/triya-iso.dxf", "template"),
     ("assets/templates/triya-iso.dxf", "new"),
+    # Arrays of annotation objects in a new drawing from the ISO template (M11-04, F-002,
+    # packages/testkit/src/export/array-annotation.test.ts).
+    ("assets/templates/triya-iso.dxf", "array-annotation"),
     ("assets/templates/triya-ansi.dxf", "template"),
     ("assets/templates/triya-ansi.dxf", "new"),
     # The drawings "Open with no template - Imperial / Metric" opens, and a new drawing made from

@@ -20,6 +20,7 @@ import { copyViewportOverrides, dropViewportOverrides } from './viewport-overrid
 import type { Box } from '../geom/bounds';
 import type { Vec2 } from '../geom/types';
 import type { ChangeSetBuilder } from '../model/builder';
+import { dropDrawOrderEntries } from './draw-order';
 import type { ChangeSet } from '../model/changeset';
 import type { DocumentModel } from '../model/document';
 import type { EntityId } from '../model/entity-ids';
@@ -209,6 +210,8 @@ export function eraseObjects(
   for (const a of links.assocs) {
     if (gone.has(a.dimension) || assocGeometry(a).some((h) => gone.has(h))) links.disassociate(a);
   }
+  // Their draw order entries go with them.
+  dropDrawOrderEntries(b, gone);
   for (const g of links.groups) {
     const entities = g.entities.filter((h) => !gone.has(h));
     if (entities.length !== g.entities.length) {
@@ -658,7 +661,7 @@ export function copyObjects(
   /** Where the copies go: each object's own space unless given (EXPLODE copies a block's out). */
   into?: Handle,
   /** The anonymous block names taken so far in this edit (EXPLODE copies out of many blocks). */
-  names: AnonymousNames = new AnonymousNames(model),
+  names: AnonymousNames = new AnonymousNames(model, b),
 ): EditReport & { readonly copies: ReadonlyMap<Handle, Entity> } {
   const refused = new Map<string, number>();
   const copies = new Map<Handle, Entity>();
@@ -757,8 +760,15 @@ export function copyObjects(
 export class AnonymousNames {
   readonly #next = new Map<string, number>();
   readonly #model: DocumentModel;
-  constructor(model: DocumentModel) {
+  readonly #b: ChangeSetBuilder | undefined;
+  /**
+   * `b`: the edit the names are taken in. Its blocks count as well as the drawing's, so names
+   * taken by another `AnonymousNames` earlier in the same edit are never taken again (an
+   * array's preview copies a dimension once per item, each copy through its own; F-002).
+   */
+  constructor(model: DocumentModel, b?: ChangeSetBuilder) {
     this.#model = model;
+    this.#b = b;
   }
 
   take(prefix: string): string {
@@ -766,7 +776,7 @@ export class AnonymousNames {
     if (n === undefined) {
       n = 1;
       const re = new RegExp(`^\\*${prefix}(\\d+)$`, 'i');
-      for (const d of this.#model.blocks.values()) {
+      for (const d of this.#b ? this.#b.blocks() : this.#model.blocks.values()) {
         const m = re.exec(d.name);
         if (m) n = Math.max(n, Number(m[1]) + 1);
       }

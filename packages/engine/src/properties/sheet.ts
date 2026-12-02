@@ -29,8 +29,10 @@ import type {
   HatchGeometry,
   Lineweight,
   LinetypeRef,
+  SymbolTableRecord,
   Transparency,
 } from '../model/types';
+import { isXrefDependent } from '../model/xref';
 import { currentProps } from './current';
 import { polylineArea, polylineLength } from './measure';
 import {
@@ -1785,14 +1787,19 @@ function generalRows(
   es: readonly GeneralProps[],
   entities?: readonly Entity[],
 ): PropertyRow[] {
+  // An xref's layers and linetypes are not offered (G-001): the drawing's objects never take
+  // one. One the objects already have is listed, to show it.
+  const offered = (r: SymbolTableRecord, held: (e: GeneralProps) => string): boolean =>
+    !isXrefDependent(r) || es.some((e) => held(e) === r.handle);
   const layers = [...model.tables.layers.values()]
+    .filter((l) => offered(l, (e) => e.layer))
     .map((l) => ({ value: l.handle as string, label: l.name }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const linetypes: PropertyOption[] = [
     { value: 'ByLayer', label: 'ByLayer' },
     { value: 'ByBlock', label: 'ByBlock' },
     ...[...model.tables.linetypes.values()]
-      .filter((l) => !/^(BYLAYER|BYBLOCK)$/i.test(l.name))
+      .filter((l) => !/^(BYLAYER|BYBLOCK)$/i.test(l.name) && offered(l, (e) => e.linetype))
       .map((l) => ({ value: l.handle as string, label: l.name }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];

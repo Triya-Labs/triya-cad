@@ -139,6 +139,9 @@ export type AuditSaveKind =
   | 'attredef'
   // Insert Field in ATTDEF's dialog and EATTEDIT on the title-block test drawing (M5-03 part 4).
   | 'attfield'
+  // ARRAYRECT, ARRAYPOLAR and COPY's Array of a dimension, table, center mark, centerline and
+  // hatch in a new drawing from the ISO template (M11-04, F-002).
+  | 'array-annotation'
   // A bundled template as it is, and a new drawing made from it, drawn in, its title block
   // filled in and saved (M5-10).
   | 'template'

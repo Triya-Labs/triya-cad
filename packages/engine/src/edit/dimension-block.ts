@@ -66,7 +66,7 @@ export function writeDimensionBlock(
   model: DocumentModel,
   id: EntityId,
   drawn: RegeneratedParts,
-  names: AnonymousNames = new AnonymousNames(model),
+  names: AnonymousNames = new AnonymousNames(model, b),
 ): boolean {
   const e = b.entity(id);
   const g = drawn.geom;

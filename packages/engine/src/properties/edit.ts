@@ -52,6 +52,7 @@ import { multiLeaderBlockChange } from './multileader-block';
 import { multiLeaderMiscChange } from './multileader-misc';
 import { STYLE_KEY, multiLeaderStyleChange, multiLeaderStylesToMeasure } from './multileader-style';
 import type { GeneralProps } from './sheet';
+import { isXrefDependent } from '../model/xref';
 import {
   DIMVAR_DEFAULTS,
   DIMVAR_ROWS,
@@ -774,6 +775,19 @@ function generalPatch(model: DocumentModel, key: string, v: PropertyValue) {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+const XREF_DEPENDENT = 'Objects cannot be put on an xref-dependent layer or linetype.';
+
+/** Whether a General edit names a layer or linetype an xref brings in (`xref|name`). */
+function xrefDependentPatch(model: DocumentModel, patch: Partial<GeneralProps>): boolean {
+  const layer = patch.layer === undefined ? undefined : model.tables.layers.get(patch.layer);
+  const linetype =
+    patch.linetype === undefined ? undefined : model.tables.linetypes.get(patch.linetype);
+  return (
+    (layer !== undefined && isXrefDependent(layer)) ||
+    (linetype !== undefined && isXrefDependent(linetype))
+  );
+}
+
 /**
  * Sets `edit`, a General row, as the drawing's current setting (nothing selected, M2-35): the
  * header variable new objects take it from. `changed` counts the variables set.
@@ -821,6 +835,11 @@ export function applyPropertyEdit(
   });
   const general = generalPatch(model, edit.key, edit.value);
   if (general === 'invalid') return { changed: 0, refused, invalid: INVALID };
+  // An xref's layer or linetype is the xref's: objects of the drawing never take one, which the
+  // drawing could not save (G-001).
+  if (general && xrefDependentPatch(model, general as Partial<GeneralProps>)) {
+    return { changed: 0, refused, invalid: XREF_DEPENDENT };
+  }
   if (general) {
     let changed = 0;
     for (const e of editable) {

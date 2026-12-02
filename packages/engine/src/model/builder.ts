@@ -253,6 +253,11 @@ export class ChangeSetBuilder {
     return this.#blocks.get(handle);
   }
 
+  /** Every block definition as the change being built leaves it. */
+  blocks(): IterableIterator<BlockDefinition> {
+    return this.#blocks.values();
+  }
+
   object(handle: Handle): NonGraphicalObject | undefined {
     return this.#objects.get(handle);
   }

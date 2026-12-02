@@ -9,7 +9,7 @@
 // they share one, for the contextual tab AutoCAD shows for it (Hatch Editor, Image, PDF Underlay,
 // External Reference, Array).
 import type { DocumentModel } from '../model/document';
-import { isXrefRecord } from '../model/xref';
+import { isXrefDependent, isXrefRecord } from '../model/xref';
 import { isAssocArray, type Entity } from '../model/types';
 import type { EntityId } from '../model/entity-ids';
 import type { Handle } from '../model/handle';
@@ -137,7 +137,11 @@ export function ribbonProperties(model: DocumentModel, ids: readonly EntityId[])
   const rows = RIBBON_PROPERTY_KEYS.map((k) => general.find((r) => r.key === k)).filter(
     (r): r is PropertyRow => r !== undefined,
   );
+  // An xref's layers cannot be current nor take objects (G-001), so the list leaves them out
+  // (the Layer Properties Manager turns them off or freezes them); the current one still shows.
+  const current = currentLayer(model);
   const layers = [...model.tables.layers.values()]
+    .filter((l) => !isXrefDependent(l) || l.handle === current)
     .map((l) => ({
       handle: l.handle,
       name: l.name,
@@ -151,7 +155,7 @@ export function ribbonProperties(model: DocumentModel, ids: readonly EntityId[])
     count: sheet.count,
     rows,
     layers,
-    currentLayer: currentLayer(model),
+    currentLayer: current,
     ...(sheet.colorBooks && { colorBooks: sheet.colorBooks }),
     ...(selection && { selection }),
     styles: ribbonStyles(model),

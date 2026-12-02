@@ -25,6 +25,23 @@ export type DrawOrderMove =
 
 const key = (h: Handle): bigint => BigInt(`0x${h}`);
 
+/**
+ * Takes the entries of `gone` (objects erased, or copies taken back) out of the draw order tables
+ * that list them: an entry may only name an object its block holds, and AutoCAD drops an erased
+ * object's entry too. A new hatch has one (HPDRAWORDER), so without this an erased or arrayed new
+ * hatch left the drawing unsaveable (F-002).
+ */
+export function dropDrawOrderEntries(b: ChangeSetBuilder, gone: ReadonlySet<Handle>): void {
+  if (gone.size === 0) return;
+  for (const o of [...b.objects()]) {
+    if (o.type !== 'SORTENTSTABLE') continue;
+    const t = o as SortEntsTable;
+    const entries = t.entries.filter((e) => !gone.has(e.entity));
+    if (entries.length !== t.entries.length)
+      b.updateObject(t.handle, { entries } as Partial<NonGraphicalObject>);
+  }
+}
+
 /** The block's SORTENTSTABLE, as the builder will leave it. */
 export function sortTableOf(
   b: ChangeSetBuilder,

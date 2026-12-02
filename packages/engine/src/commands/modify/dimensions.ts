@@ -76,7 +76,7 @@ export async function regenerateDimensions(
     : new Map<EntityId, RegeneratedParts>();
   if (drawn.size > 0) {
     ctx.edit((b) => {
-      const names = new AnonymousNames(ctx.model);
+      const names = new AnonymousNames(ctx.model, b);
       for (const [id, r] of drawn) writeDimensionBlock(b, ctx.model, id, r, names);
     });
   }
@@ -226,7 +226,7 @@ export async function blocklessDimensionBlocks(
   const drawn = await drawDimensions(model, ids, regenerate, view);
   if (drawn.size === 0) return undefined;
   const b = new ChangeSetBuilder(model);
-  const names = new AnonymousNames(model);
+  const names = new AnonymousNames(model, b);
   for (const [id, r] of drawn) writeDimensionBlock(b, model, id, r, names);
   const change = b.build();
   return isEmptyChangeSet(change) ? undefined : change;

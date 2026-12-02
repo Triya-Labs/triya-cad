@@ -253,7 +253,7 @@ export function makeAssocArray(
   ids: readonly EntityId[],
   a: NewAssocArray,
 ): { insert: Entity | undefined; report: EditReport } {
-  const names = new AnonymousNames(model);
+  const names = new AnonymousNames(model, b);
   const zero = { x: 0, y: 0 };
   const source = b.addBlock({ name: names.take('U'), basePoint: zero, flags: 1 }).handle;
   const report = copyObjects(
@@ -435,7 +435,7 @@ export function replacementBlock(
   base: Vec2,
   transform?: TransformOptions,
 ): { block: Handle | undefined; report: EditReport } {
-  const names = new AnonymousNames(model);
+  const names = new AnonymousNames(model, b);
   const block = b.addBlock({ name: names.take('U'), basePoint: { x: 0, y: 0 }, flags: 1 }).handle;
   const report = copyObjects(
     b,

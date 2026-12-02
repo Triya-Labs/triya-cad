@@ -228,7 +228,7 @@ function centerlineCommand(): CommandDef {
             segments: lines.map((l) => l.segment),
             settings,
           },
-          new AnonymousNames(ctx.model),
+          new AnonymousNames(ctx.model, b),
         );
       });
       if (!made) ctx.message(END_TO_END);
