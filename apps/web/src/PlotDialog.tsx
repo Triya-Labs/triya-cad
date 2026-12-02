@@ -41,6 +41,10 @@
 // beside it as AutoCAD's dialog has; Apply to Layout writes the view's name (DXF 6) and "Plot
 // transparency" into the LAYOUT's PLOTTRANSPARENCY xdata. With PLOTTRANSPARENCYOVERRIDE 0 or 2
 // a note says the option is overridden (the checkbox is still what Apply to Layout writes).
+//
+// M11-02: picking a plot style table ticks "Plot with plot styles" (BUG-001), and while it is
+// unticked a note says the table is not used; a caller can open the dialog's next showing on
+// settings of its own (`plotDialog.next`: the red-line card's Plot..., G-003).
 import type { Box } from '@triya/engine';
 import { PAPER_SIZES } from '@triya/pdf';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -85,6 +89,8 @@ import {
 export const plotDialog = (() => {
   let open: number | undefined;
   let kept: { doc: number; block: string; settings: PlotSettings } | undefined;
+  /** Settings the next showing for `doc` opens on over the space's own (`next`). */
+  let opening: { doc: number; settings: Partial<PlotSettings> } | undefined;
   let done: ((pickWindow: boolean) => void) | undefined;
   const listeners = new Set<() => void>();
   const set = (v: number | undefined) => {
@@ -117,6 +123,19 @@ export const plotDialog = (() => {
       } else kept = undefined;
       set(doc);
       return new Promise((resolve) => (done = resolve));
+    },
+    /**
+     * The next time the dialog opens for `doc` (PLOT about to run), it opens on `settings` over
+     * the space's page setup: the red-line card's Plot... (G-003). Taken by that showing only.
+     */
+    next(doc: number, settings: Partial<PlotSettings>) {
+      opening = { doc, settings };
+    },
+    /** The settings `next` asked for, once. */
+    takeOpening(doc: number): Partial<PlotSettings> | undefined {
+      const o = opening?.doc === doc ? opening.settings : undefined;
+      opening = undefined;
+      return o;
     },
     /** The settings to reopen a space's dialog with, after a window was picked in it. */
     resume: (doc: number, block: string): PlotSettings | undefined =>
@@ -251,7 +270,8 @@ function PlotBody({
       setSpace(sp);
       // M2-45: Name opens on the page setup the layout has applied, if any.
       setSetupName(sp.pageSetupName ?? NONE);
-      setSettings(plotDialog.resume(doc, block) ?? defaultPlotSettings(sp));
+      const opening = plotDialog.takeOpening(doc);
+      setSettings(plotDialog.resume(doc, block) ?? { ...defaultPlotSettings(sp), ...opening });
     });
     return () => {
       live = false;
@@ -875,7 +895,12 @@ export function PlotForm({
         <select
           aria-label="Plot style table"
           value={s.table}
-          onChange={(e) => set({ table: e.currentTarget.value })}
+          onChange={(e) => {
+            // M11-02 (BUG-001): a table picked is one to plot with, so "Plot with plot styles"
+            // is ticked, as AutoCAD's dialog does when a table is chosen. None leaves it.
+            const table = e.currentTarget.value;
+            set({ table, ...(table && { plotStyles: true, lineweights: true }) });
+          }}
         >
           <option value="">None</option>
           {plotStyleTables(space).map((t) => (
@@ -889,6 +914,12 @@ export function PlotForm({
           <p className="plot-note" role="note">
             {`The page setup names ${s.table}, which is not on this device: it plots as None ` +
               'until you add the table in Settings.'}
+          </p>
+        )}
+        {s.table && !missing && !s.plotStyles && (
+          <p className="plot-note" role="note" aria-label="Plot style table not used">
+            {`Plot with plot styles is off: ${s.table} is not used, objects plot in their own ` +
+              'colours.'}
           </p>
         )}
       </Group>

@@ -53,6 +53,11 @@ export interface DocumentInit {
    */
   readonly purgePinned?: readonly Handle[];
   readonly entities?: readonly EntityInit[];
+  /**
+   * A new drawing made from a template (NEW, QNEW, M11-02): its layouts are the template's, which
+   * the session initializes the first time each is shown, as AutoCAD does (A-002).
+   */
+  readonly fromTemplate?: boolean;
 }
 
 /** Tab order, then name, as AutoCAD lists layout tabs (the order is stable for equal keys). */
@@ -179,6 +184,8 @@ export class DocumentModel {
    * make only one of its own layouts current (LAYOUT Delete of the current layout).
    */
   readonly openedLayouts: ReadonlySet<Handle>;
+  /** A new drawing made from a template (`DocumentInit.fromTemplate`, M11-02). */
+  readonly fromTemplate: boolean;
 
   readonly #header = new Map<string, HeaderValue>();
   readonly #tables: MutableTables;
@@ -230,6 +237,7 @@ export class DocumentModel {
     }
     this.#layouts.sort(byTabOrder);
     this.openedLayouts = new Set(this.#layouts.map((l) => l.handle));
+    this.fromTemplate = init.fromTemplate === true;
     for (const o of init.objects ?? []) {
       claim(o.handle, 'object handle');
       this.#objects.set(o.handle, createRecord(o));

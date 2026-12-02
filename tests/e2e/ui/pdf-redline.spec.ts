@@ -128,14 +128,20 @@ test('open a PDF, calibrate it, mark it up on REDLINE and plot it with the page'
   await page.waitForTimeout(1000);
   await shot(page, '2-marked-up');
 
-  // Plot...: the Plot dialog on model space; OK plots the page with the markup.
+  // Plot...: the Plot dialog on model space, as it opens (M11-02, G-003): the whole page, Extents
+  // fitted to the paper and centred, with the plot style table None so the markup stays red
+  // (the drawing's Model page setup names monochrome.ctb, M11-01). OK plots the page with it.
   await card.getByRole('button', { name: 'Plot...' }).click();
   const dialog = page.getByRole('dialog', { name: /^Plot - / });
   await expect(dialog.getByRole('heading')).toHaveText('Plot - Model');
-  await dialog.getByLabel('What to plot').selectOption('extents');
-  // The drawing's Model page setup plots with monochrome.ctb (M11-01, DEC-111), so all black;
-  // the red-liner picks the table None to plot the markup in its own red, as the card says.
-  await dialog.getByLabel('Plot style table').selectOption('');
+  await expect(dialog.getByLabel('What to plot')).toHaveValue('extents');
+  await expect(dialog.getByLabel('Fit to paper')).toBeChecked();
+  await expect(dialog.getByLabel('Center the plot')).toBeChecked();
+  await expect(dialog.getByLabel('Plot style table')).toHaveValue('');
+  await expect(dialog.getByRole('img', { name: /^Plot area/ })).toHaveAttribute(
+    'data-off-paper',
+    'false',
+  );
   await shot(page, '3-plot-dialog');
   const [download] = await Promise.all([
     page.waitForEvent('download'),

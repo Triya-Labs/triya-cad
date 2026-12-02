@@ -415,6 +415,40 @@ describe('queries', () => {
     expect(index.drawnExtents('FFFF')).toBeUndefined();
   });
 
+  it("leaves a layout's own paper-space viewport out of its extents (M11-02, A-004)", () => {
+    // AutoCAD's layout Extents (PLOT What to plot, ZOOM E) are the sheet's drawn objects: the
+    // overall viewport (DXF 69 id 1), which frames the whole paper view, is not one of them.
+    const model = blockModel();
+    const b = new ChangeSetBuilder(model);
+    const viewport = (id: number, x: number, y: number, width: number, height: number) =>
+      ({
+        kind: 'VIEWPORT',
+        center: { x, y },
+        width,
+        height,
+        id,
+        status: id,
+        flags: 32800,
+        viewCenter: { x: 0, y: 0 },
+        viewHeight: height,
+        viewDirection: { x: 0, y: 0, z: 1 },
+        viewTarget: { x: 0, y: 0, z: 0 },
+        twist: 0,
+        lensLength: 50,
+        frontClip: 0,
+        backClip: 0,
+        frozenLayers: [],
+        plotStyleSheet: '',
+        renderMode: 0,
+      }) as EntityGeometry;
+    b.addEntity({ owner: PAPER_SPACE, layer: LAYER_0, geom: viewport(1, 210, 148.5, 462, 326.7) });
+    b.addEntity({ owner: PAPER_SPACE, layer: LAYER_0, geom: viewport(2, 200, 150, 380, 260) });
+    model.apply(b.build());
+    const index = SpatialIndex.build(model, { tol });
+    // The fixture's paper-space line (1,1)-(2,2) and the floating viewport's frame.
+    expect(index.drawnExtents(PAPER_SPACE)).toEqual(box(1, 1, 390, 280));
+  });
+
   it('bounds an unclipped PDF underlay by its page once the app reads it (M1-20)', () => {
     const model = blockModel();
     const b = new ChangeSetBuilder(model);

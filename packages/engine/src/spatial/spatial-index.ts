@@ -327,13 +327,20 @@ export class SpatialIndex {
    * entities' boxes, as the index bounds them now, so text counts by its glyphs once fonts
    * load (M1-35). XLINEs and RAYs are left out, as AutoCAD's extents leave them out, and so
    * is anything without known bounds (text no loaded font serves); undefined when nothing
-   * has a known extent.
+   * has a known extent. A layout's own paper-space viewport (DXF 69 id 1) is left out too
+   * (M11-02, A-004): it frames the whole paper view, not something drawn on the sheet, and
+   * AutoCAD's layout Extents leave it out.
    */
   drawnExtents(block: Handle): Box | undefined {
     const entries = this.#trees.get(block)?.entries;
     if (!entries) return undefined;
     let out: Box = EMPTY_BOX;
-    for (const b of entries.values()) if (b.kind === 'box') out = unionBox(out, b.box);
+    for (const [id, b] of entries) {
+      if (b.kind !== 'box') continue;
+      const g = this.#model.entity(id)?.geom;
+      if (g?.kind === 'VIEWPORT' && g.id === 1) continue;
+      out = unionBox(out, b.box);
+    }
     return out.minX <= out.maxX && out.minY <= out.maxY ? out : undefined;
   }
 
