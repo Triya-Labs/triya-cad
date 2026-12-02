@@ -1,4 +1,4 @@
-// M5-04 part 4: IMAGECLIP, IMAGEADJUST, IMAGEQUALITY and IMAGEFRAME run on the PromptBus over
+// M5-04 part 4: IMAGECLIP, IMAGEADJUST, TRANSPARENCY (M11-14), IMAGEQUALITY and IMAGEFRAME run on the PromptBus over
 // ezdxf's images.dxf, saved as AC1032 DXF and read back: each image's clip (DXF 71/91/14,
 // 280, 290), brightness, contrast and fade (281–283) and the drawing's RASTERVARIABLES (70, 71)
 // are written where AutoCAD keeps them, IMAGEFRAME 2 kept through the save (acad-ts patch 0188),
@@ -111,6 +111,9 @@ describe('image command saves (M5-04 part 4)', () => {
       imageAdjust: { brightness: now.brightness, contrast: now.contrast, fade: 25 },
     });
     expect(bus.command, log.join('\n')).toBeUndefined();
+    // TRANSPARENCY (M11-14, G-006): C's background transparent, DXF 70 bit 8.
+    await run('TRANSPARENCY', [c!], ['ON'], true);
+    expect((model.entity(c!.id)!.geom as ImageGeometry).displayFlags & 8).toBe(8);
     await bus.script(['IMAGEQUALITY', 'D', 'IMAGEFRAME', '2']);
     expect(raster(model)).toMatchObject({ frame: 2, quality: 'draft' });
 
@@ -123,7 +126,7 @@ describe('image command saves (M5-04 part 4)', () => {
     for (const e of [a!, b!, c!]) {
       const was = expected(e.handle);
       const now = read(e.handle);
-      for (const k of ['clipping', 'brightness', 'contrast', 'fade'] as const) {
+      for (const k of ['clipping', 'brightness', 'contrast', 'fade', 'displayFlags'] as const) {
         expect(now[k], `${e.handle} ${k}`).toBe(was[k]);
       }
       expect(now.clip.type).toBe(was.clip.type);

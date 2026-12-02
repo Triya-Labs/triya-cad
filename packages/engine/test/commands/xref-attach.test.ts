@@ -202,6 +202,30 @@ describe('XATTACH: the xref and its reference', () => {
     expect(t.inserts()[0]?.scale).toEqual({ x: 1000, y: 1000, z: 1000 });
   });
 
+  it('asks the units of a unitless file and scales by them (M11-14, B-007)', async () => {
+    const t = drawing({ insUnits: 4 });
+    await t.bus.script(['XATTACH']);
+    await t.ok({ fileName: 'sketch.dxf', units: 0 }, FIXED);
+    expect(t.log).toContain('Drawing "sketch" has no units.');
+    expect(t.bus.promptText).toBe(
+      'Specify the units it was drawn in [Inches/Feet/Millimeters/Centimeters/MEters/Unitless] <Millimeters>:',
+    );
+    await t.bus.submit('F');
+    expect(t.inserts()[0]?.scale.x).toBeCloseTo(304.8, 9);
+    expect(t.xrefs()[0]?.units).toBe(2);
+    // Attached again through the same xref, which has units now: nothing asked.
+    await t.bus.script(['XATTACH']);
+    await t.ok({ fileName: 'sketch.dxf', units: 0 }, FIXED);
+    expect(t.bus.promptText).toBe('Command:');
+    expect(t.inserts()).toHaveLength(2);
+    // A unitless host asks nothing.
+    const u = drawing({ insUnits: 0 });
+    await u.bus.script(['XATTACH']);
+    await u.ok({ fileName: 'sketch.dxf', units: 0 }, FIXED);
+    expect(u.bus.promptText).toBe('Command:');
+    expect(u.inserts()[0]?.scale).toEqual({ x: 1, y: 1, z: 1 });
+  });
+
   it('references a file the drawing has an xref of through that xref', async () => {
     const t = drawing();
     await t.bus.script(['XATTACH']);

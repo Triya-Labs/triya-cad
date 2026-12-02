@@ -368,6 +368,7 @@ describe('palette search', () => {
       'TINSERT',
       // M4-11: the Geometric Tolerance dialog.
       'TOLERANCE',
+      'TRANSPARENCY',
       'TRIM',
       // M2-23: the undo commands run in every drawing.
       'U',
