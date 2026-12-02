@@ -1,0 +1,24 @@
+diff --git a/src/Math/MathHelper.ts b/src/Math/MathHelper.ts
+index a642ac6..22bd64e 100644
+--- a/src/Math/MathHelper.ts
++++ b/src/Math/MathHelper.ts
+@@ -15,11 +15,17 @@ export class MathHelper {
+   /**
+    * Degrees that `degToRad` turns back into exactly `radians`. Files store angles in degrees and
+    * readers convert them with `degToRad`; `radToDeg` can land one ulp away from the value read,
+-   * so a save would move the angle. Tries the doubles next to `radToDeg(radians)`.
++   * so a save would move the angle. Tries the doubles next to `radToDeg(radians)`. Of the
++   * degrees that read back the same, the one of 15 significant digits comes first: 15° typed is
++   * degToRad(15), which radToDeg makes 14.999999999999998 though 15 reads back to it as well.
+    */
+   static radToDegRoundTrip(radians: number): number {
+     const degrees = MathHelper.radToDeg(radians);
+-    if (!Number.isFinite(degrees) || MathHelper.degToRad(degrees) === radians) return degrees;
++    if (!Number.isFinite(degrees)) return degrees;
++    const short = Number(degrees.toPrecision(15));
++    // `!==` keeps -0 (0 === -0), so it is written as read.
++    if (short !== degrees && MathHelper.degToRad(short) === radians) return short;
++    if (MathHelper.degToRad(degrees) === radians) return degrees;
+     const value = new Float64Array(1);
+     const bits = new BigInt64Array(value.buffer);
+     for (let step = 1n; step <= 4n; step++) {

@@ -133,6 +133,70 @@ describe('savedTabChange', () => {
     expect(model.layouts.find((l) => l.handle === '1E')?.namedUcs).toBe('30');
   });
 
+  it('writes the extents measured of model space and of the current layout (M11-03)', () => {
+    // B-004: saves kept $EXTMIN/$EXTMAX and $PEXTMIN/$PEXTMAX as the file was opened (1E+20 to
+    // -1E+20 in a new drawing). AutoCAD writes the model space's extents and the current
+    // layout's paper space extents (DXF reference, HEADER: "X, Y, and Z drawing extents
+    // lower-left corner (in WCS)"); the app measures them, text by its glyphs.
+    const box = (minX: number, minY: number, maxX: number, maxY: number) => ({
+      minX,
+      minY,
+      maxX,
+      maxY,
+    });
+    const extents = {
+      [MODEL_SPACE]: box(0, 0, 100, 75),
+      [PAPER_SPACE]: box(-1, -2, 300, 200),
+      [SHEET_2]: box(5, 5, 50, 40),
+    };
+    const v = (x: number, y: number) => ({ x, y, z: 0 });
+    const read = (cs: ReturnType<typeof savedTabChange>, model: DocumentModel) => {
+      model.apply(cs);
+      return ['$EXTMIN', '$EXTMAX', '$PEXTMIN', '$PEXTMAX'].map((n) => model.header.get(n));
+    };
+    // On the Model tab, the paper extents are the current layout's.
+    let model = DocumentModel.create(twoLayouts(true));
+    expect(read(savedTabChange(model, MODEL_SPACE, extents), model)).toEqual([
+      v(0, 0),
+      v(100, 75),
+      v(-1, -2),
+      v(300, 200),
+    ]);
+    // A layout shown becomes current: its extents go in the header, after the switch.
+    model = DocumentModel.create(twoLayouts(true));
+    expect(read(savedTabChange(model, SHEET_2, extents), model)).toEqual([
+      v(0, 0),
+      v(100, 75),
+      v(5, 5),
+      v(50, 40),
+    ]);
+    // A space with nothing of known extent is AutoCAD's empty one, 1E+20 to -1E+20.
+    model = DocumentModel.create(twoLayouts(true));
+    const empty = [
+      { x: 1e20, y: 1e20, z: 1e20 },
+      { x: -1e20, y: -1e20, z: -1e20 },
+    ];
+    expect(
+      read(savedTabChange(model, MODEL_SPACE, { [MODEL_SPACE]: null, [PAPER_SPACE]: null }), model),
+    ).toEqual([...empty, ...empty]);
+    // A space not measured keeps what the drawing says.
+    model = DocumentModel.create(twoLayouts(true));
+    const was = model.header.get('$PEXTMIN');
+    expect(
+      read(savedTabChange(model, MODEL_SPACE, { [MODEL_SPACE]: box(1, 2, 3, 4) }), model)[2],
+    ).toEqual(was);
+    // A drawing with no LAYOUT objects (a minimal DXF) still saves its model space's.
+    model = DocumentModel.create({ ...twoLayouts(), layouts: [] });
+    expect(read(savedTabChange(model, MODEL_SPACE, extents), model).slice(0, 2)).toEqual([
+      v(0, 0),
+      v(100, 75),
+    ]);
+    // Extents the drawing already states change nothing.
+    model = DocumentModel.create(twoLayouts(true));
+    model.apply(savedTabChange(model, MODEL_SPACE, extents));
+    expect(isEmpty(savedTabChange(model, MODEL_SPACE, extents))).toBe(true);
+  });
+
   it('does nothing for a block that is no tab', () => {
     expect(isEmpty(savedTabChange(DocumentModel.create(twoLayouts(true)), '99'))).toBe(true);
   });

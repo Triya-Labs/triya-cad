@@ -701,6 +701,10 @@ export class ChangeSetBuilder {
   }
 
   /** A header variable as it will be after this change set. */
+  headerAfter(name: string): HeaderValue | undefined {
+    return this.#headerValue(name);
+  }
+
   #headerValue(name: string): HeaderValue | undefined {
     const change = this.#header.get(name);
     return change ? change.after : this.#model.header.get(name);

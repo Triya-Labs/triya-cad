@@ -75,6 +75,48 @@ class JudgeTest(unittest.TestCase):
             ],
         )
 
+    def test_an_unedited_save_measures_its_dimensions_as_the_source(self) -> None:
+        # M11-03 (F-001): ezdxf works out a linear dimension's measurement from its points and
+        # rotation; a save that moved the rotation where ezdxf does not read it measured 0.
+        source = {"143": 120.0, "C8": 176.0}
+        saved = {"143": 0.0, "C8": 176.0}
+
+        def measure(path: Path) -> dict[str, float]:
+            if path.parent == Path("/corpus/public"):
+                return source
+            return saved if path.name.endswith((".unedited.dxf", ".resaved.dxf")) else {}
+
+        report = gate.judge(
+            FILES, self.saves, Path("/corpus"), {}, fake_audit({}), lambda _s, _x: None, {},
+            measure=measure,
+        )
+        self.assertEqual(
+            report.failures,
+            [
+                f"{gate.save_name(DXF, kind)}: ezdxf measures DIMENSION 143 as 0, the source as 120"
+                for kind in ("unedited", "resaved")
+            ],
+        )
+        saved["143"] = 120.0 + 1e-12
+        report = gate.judge(
+            FILES, self.saves, Path("/corpus"), {}, fake_audit({}), lambda _s, _x: None, {},
+            measure=measure,
+        )
+        self.assertEqual(report.failures, [])
+        # A dimension the save no longer has is the round-trip suite's to catch, not this check's.
+        del saved["143"]
+        report = gate.judge(
+            FILES, self.saves, Path("/corpus"), {}, fake_audit({}), lambda _s, _x: None, {},
+            measure=measure,
+        )
+        self.assertEqual(
+            report.failures,
+            [
+                f"{gate.save_name(DXF, kind)}: ezdxf measures DIMENSION 143 as missing, the source as 120"
+                for kind in ("unedited", "resaved")
+            ],
+        )
+
     def test_clean_saves_pass(self) -> None:
         report = self.run_judge({})
         self.assertEqual(report.failures, [])
@@ -315,6 +357,47 @@ class ViewCategoriesTest(unittest.TestCase):
                 gate.view_categories(path), {"Front": "Elevations", "Top": None, "Plain": None}
             )
 
+
+
+@unittest.skipUnless(importlib.util.find_spec("ezdxf"), "ezdxf not installed")
+class DimensionMeasurementsTest(unittest.TestCase):
+    def test_measures_linear_and_aligned_dimensions_by_handle(self) -> None:
+        import ezdxf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = ezdxf.new("R2018", setup=True)
+            msp = doc.modelspace()
+            vertical = msp.add_linear_dim(base=(-20, 60), p1=(0, 0), p2=(0, 120), angle=90)
+            vertical.render()
+            aligned = msp.add_aligned_dim(p1=(0, 0), p2=(30, 40), distance=5)
+            aligned.render()
+            msp.add_radius_dim(center=(0, 0), radius=5, angle=45).render()
+            path = Path(tmp) / "dims.dxf"
+            doc.saveas(path)
+            handles = (vertical.dimension.dxf.handle, aligned.dimension.dxf.handle)
+            got = gate.dimension_measurements(path)
+            self.assertEqual(set(got), set(handles))
+            self.assertAlmostEqual(got[handles[0]], 120)
+            self.assertAlmostEqual(got[handles[1]], 50)
+            # F-001's shape: AcDbAlignedDimension twice and the angle after AcDbRotatedDimension.
+            text = path.read_text()
+            h = handles[0]
+            start = text.index(f"DIMENSION\n  5\n{h}\n")
+            end = text.index("\n  0\n", start)
+            entity = text[start:end]
+            aligned_part = entity[entity.index("100\nAcDbAlignedDimension") :]
+            broken = entity.replace(
+                aligned_part,
+                aligned_part.replace(" 50\n90.0\n", "")
+                .replace("100\nAcDbRotatedDimension", "100\nAcDbRotatedDimension\n 50\n90.0"),
+            )
+            self.assertNotEqual(broken, entity)
+            path.write_text(text[:start] + broken + text[end:])
+            self.assertAlmostEqual(gate.dimension_measurements(path)[h], 0)
+            # A file without linear dimensions is not read at all.
+            empty = Path(tmp) / "empty.dxf"
+            ezdxf.new("R2018").saveas(empty)
+            self.assertEqual(gate.dimension_measurements(empty), {})
 
 if __name__ == "__main__":
     unittest.main()

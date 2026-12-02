@@ -71,6 +71,7 @@ import {
   LeaderLine,
   LeaderRoot,
   Line,
+  MathHelper,
   Matrix4,
   SpatialFilter,
   AcdbPlaceHolder,
@@ -3419,5 +3420,103 @@ describe('acad-ts local patches', () => {
       // A layout without them still reads none.
       expect(back.layouts!.get('Model')?.ucs ?? null).toBeNull();
     }
+  });
+
+  it('0199 a DXF DIMLINEAR writes AcDbAlignedDimension once, with its rotation before AcDbRotatedDimension', () => {
+    // DXF reference, DIMENSION, "Aligned Dimension Group Codes" and "Linear and Rotated Dimension
+    // Group Codes": a rotated dimension is 100 AcDbAlignedDimension, 13, 14, 50 (its angle), 52
+    // (the oblique, when set), then 100 AcDbRotatedDimension. DimensionLinear extends
+    // DimensionAligned, so the writer ran both branches: AcDbAlignedDimension came twice and 50
+    // after AcDbRotatedDimension, where ezdxf (and other readers) find no rotation and measure a
+    // vertical dimension as 0 (testing campaign F-001).
+    const doc = new CadDocument(ACadVersion.AC1032);
+    const vertical = new DimensionLinear();
+    vertical.firstPoint = new XYZ(0, 0, 0);
+    vertical.secondPoint = new XYZ(0, 120, 0);
+    vertical.definitionPoint = new XYZ(-20, 120, 0);
+    vertical.rotation = Math.PI / 2;
+    const oblique = new DimensionLinear();
+    oblique.secondPoint = new XYZ(30, 0, 0);
+    oblique.extLineRotation = Math.PI / 6;
+    const aligned = new DimensionAligned();
+    aligned.secondPoint = new XYZ(4, 3, 0);
+    for (const d of [vertical, oblique, aligned]) doc.entities!.add(d);
+    for (const binary of [false, true]) {
+      const bytes = writeCadDocument(doc, { format: 'dxf', binary });
+      const back = readCadDocument(bytes, 'dxf');
+      const same = <T>(d: T): T => back.getCadObject(Number((d as Line).handle)) as T;
+      expect(same(vertical)).toBeInstanceOf(DimensionLinear);
+      expect(same(vertical).rotation).toBe(Math.PI / 2);
+      expect(same(oblique)).toBeInstanceOf(DimensionLinear);
+      expect(same(oblique).extLineRotation).toBe(Math.PI / 6);
+      expect(same(aligned)).not.toBeInstanceOf(DimensionLinear);
+      if (binary) continue;
+      // The tags of each dimension after its AcDbDimension subclass.
+      const text = new TextDecoder().decode(bytes);
+      const tags = (d: Line): string[] => {
+        const at = text.search(
+          new RegExp(
+            `\\n *0\\r?\\nDIMENSION\\r?\\n *5\\r?\\n${d.handle.toString(16).toUpperCase()}\\r?\\n`,
+          ),
+        );
+        const end =
+          text.indexOf('\n  0\r\n', at + 1) === -1
+            ? text.indexOf('\n  0\n', at + 1)
+            : text.indexOf('\n  0\r\n', at + 1);
+        const lines = text
+          .slice(at, end)
+          .split(/\r?\n/)
+          .map((l) => l.trim());
+        const pairs: string[] = [];
+        for (let i = 1; i + 1 < lines.length; i += 2) pairs.push(`${lines[i]} ${lines[i + 1]}`);
+        const from = pairs.indexOf('100 AcDbAlignedDimension');
+        return pairs
+          .slice(from)
+          .filter((t) => /^(100|13|14|50|52) /.test(t))
+          .map((t) => t.replace(/^(13|14) .*/, '$1'));
+      };
+      expect(tags(vertical as unknown as Line)).toEqual([
+        '100 AcDbAlignedDimension',
+        '13',
+        '14',
+        '50 90',
+        '100 AcDbRotatedDimension',
+      ]);
+      expect(tags(oblique as unknown as Line)).toEqual([
+        '100 AcDbAlignedDimension',
+        '13',
+        '14',
+        '50 0',
+        '52 30',
+        '100 AcDbRotatedDimension',
+      ]);
+      expect(tags(aligned as unknown as Line)).toEqual(['100 AcDbAlignedDimension', '13', '14']);
+    }
+  });
+
+  it('0200 a DXF angle is written as the shortest degrees that read back to it', () => {
+    // radToDeg(degToRad(15)) is 14.999999999999998, which degToRad also maps to degToRad(15), so
+    // the writer kept the noisy value: a style's 15° oblique and a hatch's 30° pattern angle
+    // were saved as 14.999999999999998 and 29.999999999999996 (testing campaign F-009).
+    for (const degrees of [15, 30, 60, 7.5, 120, 330, -15, 0.1, 33.3, 45, 90]) {
+      expect(MathHelper.radToDegRoundTrip(MathHelper.degToRad(degrees))).toBe(degrees);
+    }
+    // Every angle a file gave still reads back to the very radians written, -0 included.
+    for (let i = 0; i < 2000; i++) {
+      const r = MathHelper.degToRad(i * 0.18300917 - 183.123456789);
+      expect(MathHelper.degToRad(MathHelper.radToDegRoundTrip(r))).toBe(r);
+    }
+    expect(Object.is(MathHelper.radToDegRoundTrip(-0), -0)).toBe(true);
+    const doc = new CadDocument(ACadVersion.AC1032);
+    doc.updateCollections(true, true);
+    const style = new TextStyle('NOTES');
+    style.obliqueAngle = MathHelper.degToRad(15);
+    doc.textStyles!.add(style);
+    const text = new TextDecoder().decode(writeCadDocument(doc, { format: 'dxf' }));
+    const at =
+      text.indexOf('\nNOTES\r\n') === -1 ? text.indexOf('\nNOTES\n') : text.indexOf('\nNOTES\r\n');
+    expect(text.slice(at, at + 200)).toMatch(/\n *50\r?\n15\r?\n/);
+    const back = readCadDocument(new TextEncoder().encode(text), 'dxf');
+    expect(back.textStyles!.get('NOTES')!.obliqueAngle).toBe(MathHelper.degToRad(15));
   });
 });

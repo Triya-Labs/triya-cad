@@ -365,6 +365,50 @@ def view_categories(save: Path) -> dict[str, str | None]:
 # What ezdxf must read back from a save, where its corpus suite wrote `<save>.<what>.json` beside it.
 READ_BACK = {"categories": view_categories}
 
+# ezdxf's DIMENSION type of a linear (rotated) and an aligned dimension, in the low bits of DXF 70.
+LINEAR_DIMTYPES = (0, 1)
+# The kinds of save that change nothing, whose dimensions must measure as the source's.
+UNCHANGED_KINDS = ("unedited", "resaved")
+
+
+def dimension_measurements(path: Path) -> dict[str, float]:
+    """Each linear and aligned DIMENSION's measurement in ``path`` as ezdxf works it out from its
+    points and rotation (not its stored text), by handle; {} for a file without one.
+
+    M11-03 (F-001): saves wrote a rotated dimension's angle where ezdxf does not read it, so it
+    measured vertical dimensions as 0 while Triya, reading its own shape back, saw nothing wrong.
+    """
+    if b"AcDbAlignedDimension" not in path.read_bytes():
+        return {}
+    import ezdxf
+    from ezdxf import recover
+
+    # As audit_file reads: recover for ASCII, which some corpus sources need; readfile for binary.
+    binary = path.read_bytes()[:18] == b"AutoCAD Binary DXF"
+    doc = ezdxf.readfile(str(path)) if binary else recover.readfile(str(path))[0]
+    out: dict[str, float] = {}
+    for entity in doc.entitydb.values():
+        if entity.dxftype() != "DIMENSION" or entity.dimtype not in LINEAR_DIMTYPES:
+            continue
+        out[entity.dxf.handle] = float(entity.get_measurement())
+    return out
+
+
+def measurement_failures(name: str, save: Path, source: Path, measure) -> list[str]:
+    """Where ezdxf measures a linear or aligned dimension of ``save`` other than of ``source``."""
+    want = measure(source)
+    if not want:
+        return []
+    have = measure(save)
+    out: list[str] = []
+    for handle, value in want.items():
+        got = have.get(handle)
+        if got is None:
+            out.append(f"{name}: ezdxf measures DIMENSION {handle} as missing, the source as {value:g}")
+        elif abs(got - value) > 1e-9 * max(1.0, abs(value)):
+            out.append(f"{name}: ezdxf measures DIMENSION {handle} as {got:g}, the source as {value:g}")
+    return out
+
 
 def read_back_failures(name: str, save: Path, read_back: dict) -> list[str]:
     """Where ezdxf reads ``save`` differently from what its corpus suite says it saved."""
@@ -399,9 +443,11 @@ def judge(
     limitation=ezdxf_limitation,
     read_back=READ_BACK,
     fixtures: tuple[tuple[str, str], ...] = (),
+    measure=None,
 ) -> Report:
     """Audit the saves of ``files`` and the ``fixtures`` saves; ``audit``, ``limitation`` and
-    ``read_back`` are injectable for the tests."""
+    ``read_back`` are injectable for the tests. With ``measure`` (``dimension_measurements``), the
+    saves that change nothing of each DXF source must measure its dimensions as the source does."""
     report = Report()
     known = {f["path"] for f in files}
     for path in sorted(set(exceptions) - known):
@@ -442,6 +488,8 @@ def judge(
                 else:
                     report.failures.append(f"{name}: {x.stage} {x.code} {x.message}")
             report.failures.extend(read_back_failures(name, save, read_back))
+            if measure and kind in UNCHANGED_KINDS and f.get("format") != "dwg":
+                report.failures.extend(measurement_failures(name, save, corpus_dir / path, measure))
         for code in sorted(set(allowed) - seen):
             report.failures.append(f"{path}: exception {code} is stale, no save reports it")
     for path, kind in fixtures:
@@ -505,7 +553,15 @@ def main(argv: list[str]) -> int:
     saves = [p for p in sorted(args.saves.glob("*.dxf")) if p.name != CANARY]
     audit = cached(audit_all(saves + sources))
     broken = canary(args.saves, audit=audit)
-    report = judge(files, args.saves, args.corpus, exceptions, audit=audit, fixtures=FIXTURE_SAVES)
+    report = judge(
+        files,
+        args.saves,
+        args.corpus,
+        exceptions,
+        audit=audit,
+        fixtures=FIXTURE_SAVES,
+        measure=dimension_measurements,
+    )
     if broken:
         report.failures.insert(0, broken)
     for line in report.allowed:
