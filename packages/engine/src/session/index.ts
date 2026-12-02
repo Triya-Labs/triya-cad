@@ -80,6 +80,7 @@ import {
   placeLayout,
   savedTabChange,
   withPlotTransparency,
+  type SavedExtents,
 } from '../edit/layouts';
 import {
   addPageSetup,
@@ -1229,10 +1230,11 @@ export class EngineSession {
   /**
    * The tab shown, `block` its space's, as a save records it (M10-29, `savedTabChange`): a change
    * set for the saved file only, applied after the drawing's change log; undefined when the
-   * drawing names that tab already.
+   * drawing names that tab already. With `extents`, the spaces' extents as the app measured them
+   * go in the header too (M11-03).
    */
-  savedTab(block: Handle): ChangeSet | undefined {
-    const change = savedTabChange(this.model, block);
+  savedTab(block: Handle, extents?: SavedExtents): ChangeSet | undefined {
+    const change = savedTabChange(this.model, block, extents);
     return Object.keys(change).length > 0 ? change : undefined;
   }
 

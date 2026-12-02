@@ -17,6 +17,7 @@ import type {
   HealthChecks,
   PaperView,
   PurgeHealth,
+  SavedExtents,
 } from '@triya/engine';
 import type { LibraryAnswer, LibraryItem } from '@triya/library';
 
@@ -29,8 +30,13 @@ export type EngineRequest =
   | { readonly type: 'save-blocks'; readonly id: number }
   /** The view each layout shown is saved in (M2-47 part 1). */
   | { readonly type: 'save-views'; readonly id: number; readonly layouts: readonly PaperView[] }
-  /** The tab shown, which a save records (M10-29): the block of its space. */
-  | { readonly type: 'save-tab'; readonly id: number; readonly block: Handle }
+  /** The tab shown, which a save records (M10-29): the block of its space; the spaces' extents (M11-03). */
+  | {
+      readonly type: 'save-tab';
+      readonly id: number;
+      readonly block: Handle;
+      readonly extents?: SavedExtents;
+    }
   /** What the Health palette's purge card counts (M5-09 part 3). */
   | { readonly type: 'purge-health'; readonly id: number }
   /** What the Health palette's drawing checks find (M8-07). */

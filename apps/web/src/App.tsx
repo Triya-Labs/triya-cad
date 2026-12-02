@@ -17,6 +17,7 @@ import type {
   Layout,
   PdfDefinition,
   GroupGrip,
+  SavedExtents,
   ShortcutMenuItem,
   Vec2,
   ViewReply,
@@ -1185,12 +1186,36 @@ async function savedChanges(doc: OpenDocument): Promise<readonly ChangeSet[]> {
   }
   if (papers) changes.push(papers);
   // The tab shown (M10-29): TILEMODE and the current layout, so the drawing reopens on it as
-  // AutoCAD's does (M10-28); the Block Editor's tab is the space it opened from.
+  // AutoCAD's does (M10-28); the Block Editor's tab is the space it opened from. With it the
+  // extents of model space and the current layout (M11-03, B-004), as AutoCAD writes them.
+  const extents = await measuredSpaces(doc, changes);
   const tab = await engines
-    .savedTab(doc.id, doc.blockEditor?.from ?? doc.block)
+    .savedTab(doc.id, doc.blockEditor?.from ?? doc.block, extents)
     .catch(() => undefined);
   if (tab) changes.push(tab);
   return changes;
+}
+
+/**
+ * Each space's extents as the drawing's renderer measures them for a save (M11-03): model space
+ * and every layout, text by its glyphs, null for a space with nothing of known extent. A space
+ * the renderer could not measure is left out, and the save keeps what the drawing says of it.
+ */
+async function measuredSpaces(
+  doc: OpenDocument,
+  changes: readonly ChangeSet[],
+): Promise<SavedExtents | undefined> {
+  const canvas = controllersOf(doc.id)[0];
+  if (!canvas || doc.opened.modelSpace === undefined) return undefined;
+  const measured = await Promise.all(
+    spacesOf(doc, changes).map(({ block }) =>
+      canvas.measureSpace(block).then(
+        (box) => [[block, box ?? null] as const],
+        () => [],
+      ),
+    ),
+  );
+  return Object.fromEntries(measured.flat());
 }
 
 /** DWGNAME of a drawing named `name`: an unsaved one is Drawing1.dxf. */

@@ -23,7 +23,9 @@ import type { ChangeSet } from '../model/changeset';
 import type { DocumentModel } from '../model/document';
 import type { Handle } from '../model/handle';
 import type { EntityId } from '../model/entity-ids';
+import type { Box } from '../geom/bounds';
 import type { Entity, HeaderValue, Layout, LayoutPlot, ObjectCommon, Xdata } from '../model/types';
+import type { Vec3 } from '../geom/types';
 import { metric } from './center-settings';
 import { blockDrawOrder, sortTableOf } from './draw-order';
 import { copiedProps, copyObjects, refusalMessages } from './edit';
@@ -75,19 +77,86 @@ export function currentSheetLayout(model: DocumentModel): Layout | undefined {
  * block as `*Paper_Space`), and a named paper-space UCS goes with its layout (M10-31: the layout
  * that was current keeps `$PUCSNAME` / `$PUCSBASE` in its DXF 345 / 346, and the header names the
  * new current layout's).
+ *
+ * With `extents`, the save writes the extents the app measured (M11-03, B-004): `$EXTMIN` /
+ * `$EXTMAX` of model space and `$PEXTMIN` / `$PEXTMAX` of the layout current after the switch,
+ * as AutoCAD updates them on a save; those of a drawing without layouts too.
  */
-export function savedTabChange(model: DocumentModel, block: Handle): ChangeSet {
+export function savedTabChange(
+  model: DocumentModel,
+  block: Handle,
+  extents?: SavedExtents,
+): ChangeSet {
   const b = new ChangeSetBuilder(model);
   const layout = model.layouts.find((l) => l.blockRecord === block);
-  if (!layout) return b.build();
-  const tile = isModelLayout(model, layout);
-  const was = model.header.get('$TILEMODE');
-  const on = was === undefined || was === true || was === 1;
   const current = currentSheetLayout(model);
-  if (!tile && current && current !== layout) b.setCurrentLayout(layout.handle);
-  if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
+  const tile = layout === undefined || isModelLayout(model, layout);
+  if (layout) {
+    const was = model.header.get('$TILEMODE');
+    const on = was === undefined || was === true || was === 1;
+    if (!tile && current && current !== layout) b.setCurrentLayout(layout.handle);
+    if (on !== tile) b.setHeader('$TILEMODE', typeof was === 'boolean' ? tile : tile ? 1 : 0);
+  }
+  if (extents) {
+    // A drawing with no LAYOUT objects (R12, minimal DXF) still has its model space.
+    const modelSpace = [...model.tables.blockRecords.values()].find(
+      (r) => r.name.toUpperCase() === '*MODEL_SPACE',
+    )?.handle;
+    // After the switch above, the header's paper extents are the layout that is current now.
+    const sheet = tile ? current?.blockRecord : layout.blockRecord;
+    setExtents(b, '$EXTMIN', '$EXTMAX', modelSpace, extents);
+    setExtents(b, '$PEXTMIN', '$PEXTMAX', sheet, extents);
+  }
   return b.build();
 }
+
+/**
+ * Each space's extents as the app measured them for a save (M11-03), by block: model space's
+ * and the layouts', text by its glyphs; null for a space with nothing of known extent.
+ */
+export type SavedExtents = Readonly<Record<Handle, Box | null>>;
+
+/**
+ * Header extents `min`/`max` set to space `block`'s measure, as AutoCAD writes them on a save
+ * (B-004; DXF reference, HEADER, $EXTMIN: "X, Y, and Z drawing extents lower-left corner (in
+ * WCS)"; DEC-111). A 2D measure has Z 0; an empty space is AutoCAD's 1E+20 to -1E+20. A space not
+ * measured keeps what the drawing says, and extents it already states change nothing.
+ */
+function setExtents(
+  b: ChangeSetBuilder,
+  min: string,
+  max: string,
+  block: Handle | undefined,
+  extents: SavedExtents,
+): void {
+  if (block === undefined || !(block in extents)) return;
+  const box = extents[block];
+  const [lo, hi]: [Vec3, Vec3] = box
+    ? [
+        { x: box.minX, y: box.minY, z: 0 },
+        { x: box.maxX, y: box.maxY, z: 0 },
+      ]
+    : [EMPTY_EXTENTS.min, EMPTY_EXTENTS.max];
+  for (const [name, value] of [
+    [min, lo],
+    [max, hi],
+  ] as const) {
+    const now = b.headerAfter(name);
+    const same =
+      typeof now === 'object' &&
+      now.x === value.x &&
+      now.y === value.y &&
+      'z' in now &&
+      now.z === value.z;
+    if (!same) b.setHeader(name, value);
+  }
+}
+
+/** AutoCAD's extents of an empty space (EXTMIN / EXTMAX of a new drawing). */
+const EMPTY_EXTENTS = {
+  min: { x: 1e20, y: 1e20, z: 1e20 },
+  max: { x: -1e20, y: -1e20, z: -1e20 },
+} as const;
 
 /** Why `name` cannot name a layout (other than `self`), or undefined. */
 export function layoutNameProblem(
