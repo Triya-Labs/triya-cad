@@ -150,6 +150,9 @@ test('a drawing with problems shows a notice and a count on open; a new drawing 
   const count = rail(page).locator('.palette-rail-count');
   const n = Number(/(\d+) health problems/.exec((await notice.innerText()) ?? '')?.[1]);
   await expect(count).toHaveText(String(n));
+  // The count does not widen the rail (nor narrow every canvas when it comes).
+  const navigation = page.getByRole('navigation', { name: 'Palettes' });
+  const railWidth = (await navigation.boundingBox())!.width;
   await expect(rail(page)).toHaveAttribute('title', /^Health: \d+ problems: Units, Missing fonts/);
   await expect(rail(page)).toHaveAccessibleName(`Health ${n} problems`);
 
@@ -167,6 +170,7 @@ test('a drawing with problems shows a notice and a count on open; a new drawing 
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expectShown(page, 'Drawing1.dxf');
   await expect(rail(page).locator('.palette-rail-count')).toHaveCount(0);
+  expect((await navigation.boundingBox())!.width).toBe(railWidth);
   await expect(rail(page)).not.toHaveAttribute('title', /.+/);
   await rail(page).click();
   await expect(

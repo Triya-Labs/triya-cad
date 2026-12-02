@@ -2264,12 +2264,15 @@ button {
 }
 
 /* M11-15: the Health button's count of the drawing's health problems. */
+/* As wide as the button's line of text or less, and top-aligned in it: a wider count widened the
+   rail when it came, and every canvas with it. */
 .palette-rail-count {
   display: inline-block;
-  min-width: 16px;
+  width: 14px;
   margin-top: 4px;
   padding: 2px 0;
-  border-radius: 8px;
+  vertical-align: top;
+  border-radius: 7px;
   background: var(--danger-bg);
   color: var(--danger-text);
   font-size: 11px;
