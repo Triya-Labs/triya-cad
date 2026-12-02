@@ -1008,6 +1008,37 @@ describe('A save records the tab shown', () => {
     expect(isEmptyChangeSet(savedTabChange(two, layout(two, 'Layout2').blockRecord))).toBe(true);
   });
 
+  it('writes the extents measured of model space and the layout current after it (M11-03)', () => {
+    // B-004: the app measures each space for a save. A layout made current brings its own
+    // extents into the header, which the save checks against its LAYOUT: both are the measure.
+    // The header states Layout1's extents, as AutoCAD keeps the current layout's there.
+    const agreeing = readCadDocument(drawing(ACadVersion.AC1032, 'dxf', { headerAgrees: true }));
+    const one = agreeing.layouts!.get('Layout1')!;
+    agreeing.header!.paperSpaceExtMin = new XYZ(one.minExtents.x, one.minExtents.y, 0);
+    agreeing.header!.paperSpaceExtMax = new XYZ(one.maxExtents.x, one.maxExtents.y, 0);
+    const bytes = writeCadDocument(agreeing, { format: 'dxf' });
+    const box = (n: number) => ({ minX: -n, minY: -n / 2, maxX: 10 * n, maxY: 5 * n });
+    for (const [name, n] of [
+      ['Model', 1],
+      ['Layout1', 2],
+      ['Layout2', 3],
+    ] as const) {
+      const model = open(bytes);
+      const extents = Object.fromEntries(
+        ['Model', 'Layout1', 'Layout2'].map((l, i) => [layout(model, l).blockRecord, box(i + 1)]),
+      );
+      model.apply(savedTabChange(model, layout(model, name).blockRecord, extents));
+      const doc = readCadDocument(exportDocument(readCadDocument(bytes), model, { format: 'dxf' }));
+      const corner = (p: { x: number; y: number; z: number }) => [p.x, p.y, p.z];
+      expect(corner(doc.header!.modelSpaceExtMin)).toEqual([-1, -0.5, 0]);
+      expect(corner(doc.header!.modelSpaceExtMax)).toEqual([10, 5, 0]);
+      // On Model the current layout stays Layout1.
+      const paper = name === 'Model' ? 2 : n;
+      expect(corner(doc.header!.paperSpaceExtMin)).toEqual([-paper, -paper / 2, 0]);
+      expect(corner(doc.header!.paperSpaceExtMax)).toEqual([10 * paper, 5 * paper, 0]);
+    }
+  });
+
   it('reopens on a layout that names a UCS, which goes with it (M10-31)', () => {
     const bytes = withNamedUcs();
     const two = readCadDocument(savedOn(bytes, 'Layout2'));

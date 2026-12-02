@@ -17,6 +17,7 @@ import type {
   HealthChecks,
   PaperView,
   PurgeHealth,
+  SavedExtents,
 } from '@triya/engine';
 import type { LibraryAnswer, LibraryItem } from '@triya/library';
 import type { ChangeLink } from '@triya/render';
@@ -208,8 +209,12 @@ export class Engines {
    * The tab shown, `block` its space's, as a save records it (M10-29): TILEMODE and the current
    * layout, for the saved file only; undefined when the drawing names that tab already.
    */
-  async savedTab(doc: number, block: Handle): Promise<ChangeSet | undefined> {
-    return this.#engines.get(doc)?.savedTab(block);
+  async savedTab(
+    doc: number,
+    block: Handle,
+    extents?: SavedExtents,
+  ): Promise<ChangeSet | undefined> {
+    return this.#engines.get(doc)?.savedTab(block, extents);
   }
 
   /**

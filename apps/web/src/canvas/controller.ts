@@ -963,6 +963,15 @@ export class CanvasController {
   }
 
   /**
+   * A space's extents as the renderer measures them now, after everything sent to it (text by
+   * its glyphs): this canvas's or another space of the drawing, for a save's header (M11-03).
+   * Undefined when nothing in it has a known extent.
+   */
+  measureSpace(block: Handle): Promise<Box | undefined> {
+    return this.#host.extents(block);
+  }
+
+  /**
    * ZOOM Extents. A layout without entities shows its sheet. Until the renderer first measured
    * the space, which it answers a moment after the drawing first shows (its text bounded by its
    * glyphs), this zooms to the extents the drawing opened with, which guess text without fonts,

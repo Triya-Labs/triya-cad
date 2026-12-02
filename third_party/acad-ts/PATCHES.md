@@ -3610,3 +3610,37 @@ AutoCAD's TILEMODE system variable has an initial value of 1 (the Model tab). `C
 `DxfObjectsSectionReader._readLayout` has no case for group codes 345 and 346, so a DXF LAYOUT's named UCS and base UCS handles are lost on reading, although the DXF writer writes them (`Layout.ucs`, `Layout.baseUCS`) and `CadLayoutTemplate` already resolves `namesUcsHandle` and `baseUcsHandle` for the DWG reader. This adds the two cases, so a DXF round trip keeps both references.
 
 </details>
+
+### 0199 — a DXF DIMLINEAR writes AcDbAlignedDimension once, with its rotation before AcDbRotatedDimension
+
+- **File:** `third_party/acad-ts-patches/0199-dxf-dimlinear-writes-aligned-subclass-once-and-rotation-before-marker.patch`
+- **Touches:** `src/IO/DXF/DxfStreamWriter/DxfSectionWriterBase.ts`
+- **Symptom:** every rotated (linear) DIMENSION saved to DXF had `100 AcDbAlignedDimension`, 13, 14 twice, then `100 AcDbRotatedDimension` and its rotation (50) after the marker: `DimensionLinear` extends `DimensionAligned`, so `_writeDimension` ran both `instanceof` branches, and `_writeDimensionLinear` called `_writeDimensionAligned` again before writing 50. acad-ts reads its own shape back (its 50 case takes the angle anywhere), but ezdxf and other readers find no rotation where the DXF reference puts it and measure a vertical dimension as 0 (Triya's testing campaign F-001: the flanged-shaft sample's 120, 45, 40, 32 and 27 read as 0, 0, 0, 0 and 5).
+- **Fix:** one branch per dimension (a `DimensionLinear` takes the linear branch only), and the rotation is written in AcDbAlignedDimension after 14 and before 52 and the AcDbRotatedDimension marker, as the DXF reference ("Linear and Rotated Dimension Group Codes") and AutoCAD order it, in degrees through `radToDegRoundTrip`.
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0199 a DXF DIMLINEAR writes AcDbAlignedDimension once, with its rotation before AcDbRotatedDimension" (a vertical, an oblique and an aligned dimension: their tags in order, and each read back from text and binary DXF). CI's ezdxf gate (`scripts/dxf-audit/audit.py`, `dimension_measurements`) also measures every linear and aligned dimension of each unchanged corpus save against its source.
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** Write a rotated DIMENSION's AcDbAlignedDimension once, with group 50 before AcDbRotatedDimension
+
+`DxfSectionWriterBase._writeDimension` tests `dim instanceof DimensionAligned` and then `dim instanceof DimensionLinear`; `DimensionLinear` extends `DimensionAligned`, so a linear dimension runs both, and `_writeDimensionLinear` calls `_writeDimensionAligned` once more. The result has `100 AcDbAlignedDimension` with 13 and 14 twice, then `100 AcDbRotatedDimension` followed by 50. The DXF reference lists 50 (and 52) in the aligned subclass, before the empty AcDbRotatedDimension marker, and AutoCAD writes it there; readers that follow the reference (ezdxf among them) find no rotation and measure a vertical dimension along X. This makes the two branches exclusive and writes 50 after 14, before 52 and the marker. acad-ts's own reader accepts both layouts, so files written before the fix still read.
+
+</details>
+
+### 0200 — a DXF angle is written as the shortest degrees that read back to it
+
+- **File:** `third_party/acad-ts-patches/0200-rad-to-deg-round-trip-prefers-fifteen-digits.patch`
+- **Touches:** `src/Math/MathHelper.ts`
+- **Symptom:** an angle typed as 15° is stored as `degToRad(15)`, and `radToDeg` of it is 14.999999999999998, which `degToRad` maps to the same radians, so `radToDegRoundTrip` (patch 0033) kept it: a text style's 15° oblique and a hatch's 30° pattern angle were saved as 14.999999999999998 and 29.999999999999996 (Triya's testing campaign F-009); other programs' property panels may show the long value.
+- **Fix:** `radToDegRoundTrip` first tries `radToDeg` rounded to 15 significant digits and returns it when it reads back to the same radians; otherwise it keeps 0033's search. Every value still reads back to exactly the radians written (a -0 stays -0).
+- **Test:** `packages/io/test/acad-ts-patches.test.ts` → "0200 a DXF angle is written as the shortest degrees that read back to it" (15, 30, 60, 7.5, 120, 330 and -15 degrees come back as typed, 2,000 angles read back exactly, and a STYLE's 15° oblique is written as 15).
+- **Upstream status:** PR text drafted below, not yet submitted (owner submits). Upstream suite not rerun with this patch (see top of file).
+
+<details><summary>Upstream PR text</summary>
+
+**Title:** `radToDegRoundTrip`: prefer the 15-digit value when it round-trips
+
+`MathHelper.radToDegRoundTrip` returns `radToDeg(r)` whenever `degToRad` maps it back to `r`. For common angles several doubles do, and `radToDeg` picks a noisy one: `radToDeg(degToRad(15))` is `14.999999999999998`, so a 15° angle is written to DXF as 14.999999999999998 (30° as 29.999999999999996, 60° as 59.99999999999999). This tries `radToDeg(r)` rounded to 15 significant digits first and keeps it when it converts back to the same `r`, so the written value is exactly what was read or typed and still round-trips bit for bit.
+
+</details>
