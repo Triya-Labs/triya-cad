@@ -2400,6 +2400,8 @@ async function open(
     readonly untitled?: boolean;
     /** Edits the new drawing starts with, unsaved (the compare drawing, M8-06). */
     readonly changes?: readonly ChangeSet[];
+    /** A new drawing from a template: its layouts are initialized as first shown (M11-02). */
+    readonly fromTemplate?: boolean;
   } = {},
 ): Promise<number | undefined> {
   store.startOpening(file.name);
@@ -2423,7 +2425,11 @@ async function open(
     // On the tab it was saved on (M10-28), as AutoCAD opens a drawing.
     const id = store.opened(file.name, opened, savedSpace(opened)!, saved, edits, options);
     // The drawing's authoritative document goes to its engine worker (M1-67).
-    engines.start(id, opened.init, recovered?.changes ?? options.changes);
+    engines.start(
+      id,
+      options.fromTemplate ? { ...opened.init, fromTemplate: true } : opened.init,
+      recovered?.changes ?? options.changes,
+    );
     tellSessionVariables(id);
     tellAliases(id);
     void fieldEvent(id, 'open', dwgName(file.name));
@@ -2501,7 +2507,7 @@ async function newDrawing(
   return open(
     { name, getFile: async () => new Blob([(await template.load()) as Uint8Array<ArrayBuffer>]) },
     undefined,
-    { untitled: true },
+    { untitled: true, fromTemplate: true },
   );
 }
 

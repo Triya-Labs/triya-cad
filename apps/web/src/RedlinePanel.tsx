@@ -1,8 +1,11 @@
 // The red-line card over a drawing opened from a PDF on the start screen (M7-07, redline.ts):
 // the offer to calibrate the page's scale with two picks, the steps while SCALE asks for them,
 // or why the PDF could not be attached. M8-04: then the markup on layer REDLINE, its commands
-// and Plot... a click away until Done.
+// and Plot... a click away until Done. M11-02 (G-003): Plot... opens the Plot dialog on the whole
+// page, Extents fitted to the paper and centred, with the plot style table None so the markup
+// plots in its own red, whatever the drawing's Model page setup says.
 import { useSyncExternalStore } from 'react';
+import { plotDialog } from './PlotDialog';
 import { REDLINE_LAYER, redline } from './redline';
 
 /** The markup's buttons: the command each runs, as the ribbon's buttons run theirs. */
@@ -60,7 +63,7 @@ export function RedlinePanel({
           <p>
             Mark up <strong>{state.file}</strong>: what you draw goes on layer{' '}
             <strong>{REDLINE_LAYER}</strong> in red, over the page. Turn the layer off to see the
-            page alone; Plot prints the page with the markup (plot style table None keeps it red).
+            page alone; Plot prints the whole page with the markup in red.
           </p>
           <div className="redline-actions">
             {MARKUP.map((m) => (
@@ -72,6 +75,15 @@ export function RedlinePanel({
                   // As the ribbon's buttons: a click leaves the focus on the page, so the keys
                   // typed for the command's prompts reach the command line, not this button.
                   if (e.detail > 0) e.currentTarget.blur();
+                  if (m.command === 'PLOT') {
+                    plotDialog.next(doc, {
+                      area: 'extents',
+                      fit: true,
+                      center: true,
+                      offset: { x: 0, y: 0 },
+                      table: '',
+                    });
+                  }
                   onRun(m.command);
                 }}
               >

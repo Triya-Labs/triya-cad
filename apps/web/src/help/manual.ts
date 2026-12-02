@@ -215,7 +215,7 @@ const WORKFLOWS: ManualTopic = {
       id: 'layouts',
       title: 'Layouts and viewports',
       items: [
-        'A layout is a sheet of paper; its viewports show the model at a scale. The tabs under the drawing switch between Model and the layouts, and a drawing saved on a layout opens on it, as in AutoCAD; the + after the last tab adds a layout, and {LAYOUT} adds, copies, renames and deletes them. A new drawing from Triya ISO or Triya ANSI has Layout1 and Layout2, each an A3 (or Tabloid) sheet with one viewport; {PAGESETUP} applies another sheet size (ISO A4 to A0, ANSI A to E), and {INSERT} places the TRIYA-TITLE-BLOCK and TRIYA-REVISION-TABLE blocks.',
+        'A layout is a sheet of paper; its viewports show the model at a scale. The tabs under the drawing switch between Model and the layouts, and a drawing saved on a layout opens on it, as in AutoCAD; the + after the last tab adds a layout, and {LAYOUT} adds, copies, renames and deletes them. A new drawing from Triya ISO or Triya ANSI has Layout1 and Layout2, each an A3 (or Tabloid) sheet with one viewport, which zooms to the drawing the first time the layout is shown once something is drawn; {PAGESETUP} applies another sheet size (ISO A4 to A0, ANSI A to E), and {INSERT} places the TRIYA-TITLE-BLOCK and TRIYA-REVISION-TABLE blocks.',
         '{MVIEW} and {VPORTS} make viewports; double-click inside one (or {MSPACE}) to work in the model through it, outside (or {PSPACE}) to return to the paper. {VPMAX} enlarges the viewport to the drawing area for a while.',
         'Each viewport keeps its scale; the status bar’s annotation scale sets the scale annotative text and dimensions show at.',
         '{PAGESETUP} sets each layout’s paper, plot area, scale and plot style table, kept for every plot.',
@@ -225,7 +225,7 @@ const WORKFLOWS: ManualTopic = {
       id: 'plotting',
       title: 'Plotting and publishing',
       items: [
-        '{PLOT} ([[Ctrl+P]]) plots the space shown to a PDF: paper size, plot area (Layout, Extents, Display, Limits or Window), scale, offset, orientation and plot style table, as AutoCAD’s Plot dialog has them.',
+        '{PLOT} ([[Ctrl+P]]) plots the space shown to a PDF: paper size, plot area (Layout, Extents, Display, Limits or Window), scale, offset, orientation and plot style table, as AutoCAD’s Plot dialog has them. Picking a plot style table ticks Plot with plot styles; with that unticked the table is not used, and the dialog says so.',
         '{PREVIEW} shows the sheet as it will plot. The PREVIEW button on the status bar does too.',
         'Plot style tables (.ctb by color, .stb by name) set pens: AutoCAD’s standard ones come with Triya, and your own are added in Options > Plot and Publish.',
         '{PUBLISH} plots several layouts, from this drawing and others, into one PDF with a bookmark for each sheet, or to SVG or PNG files; the sheet list saves as a .dsd file.',
@@ -237,7 +237,7 @@ const WORKFLOWS: ManualTopic = {
       title: 'Red-lining a PDF',
       items: [
         'Open PDF... on the start screen opens a PDF in a new drawing at its printed size. Calibrate scale takes two picks on the page and the distance they really are.',
-        'Then mark it up on layer REDLINE, in red: {REVCLOUD}, {TEXT} and {MLEADER} draw over the page, and {PLOT} plots the page with the markup.',
+        'Then mark it up on layer REDLINE, in red: {REVCLOUD}, {TEXT} and {MLEADER} draw over the page, and the card’s Plot... plots the whole page, fitted to the paper, with the markup in red.',
       ],
     },
     {

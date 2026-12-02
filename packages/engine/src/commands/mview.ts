@@ -336,6 +336,48 @@ export async function addLayoutViewport(ctx: CommandContext): Promise<boolean> {
   return true;
 }
 
+/**
+ * A template's layout first shown (M11-02, `templateLayoutInitCommand`): each of the space's
+ * floating plan viewports that is on and not display locked shows model space's extents, as ZOOM
+ * Extents in it would; its frame on the sheet stays. Nothing when there is nothing to fit.
+ */
+export async function fitLayoutViewports(ctx: CommandContext): Promise<void> {
+  const fitted = ctx.model
+    .blockEntities(ctx.space)
+    .map((id) => ctx.model.entity(id))
+    .filter((e): e is Entity & { geom: ViewportGeometry } => {
+      const g = viewportOf(e);
+      return (
+        g !== undefined &&
+        g.id !== 1 &&
+        (g.flags & (VIEWPORT_LOCKED | VIEWPORT_OFF)) === 0 &&
+        g.twist === 0 &&
+        g.viewDirection.x === 0 &&
+        g.viewDirection.y === 0 &&
+        g.viewDirection.z > 0
+      );
+    });
+  if (fitted.length === 0) return;
+  const extents = await modelExtents(ctx);
+  if (!extents) return;
+  ctx.edit((b) => {
+    for (const e of fitted) {
+      const g = e.geom;
+      const frame = box(
+        g.center.x - g.width / 2,
+        g.center.y - g.height / 2,
+        g.center.x + g.width / 2,
+        g.center.y + g.height / 2,
+      );
+      const view = viewportFit(frame, extents);
+      if (!view) continue;
+      // DXF 12/22 is the view centre about the target (17/27/37), a plan view's in its x and y.
+      const viewCenter = { x: view.center.x - g.viewTarget.x, y: view.center.y - g.viewTarget.y };
+      b.updateEntity(e.id, { geom: { ...g, viewCenter, viewHeight: view.height } });
+    }
+  });
+}
+
 const zeroLayer = (ctx: CommandContext): Handle | undefined =>
   [...ctx.model.tables.layers.values()].find((l) => l.name === '0')?.handle;
 

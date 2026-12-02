@@ -10,7 +10,7 @@
 // undo step; undone, the layout is not given another when shown again, as it has been shown.
 import type { CommandContext, CommandDef, CommandGenerator } from './command';
 import { windowDialog } from './file';
-import { addLayoutViewport } from './mview';
+import { addLayoutViewport, fitLayoutViewports } from './mview';
 
 /** An app variable that is a switch, or AutoCAD's initial value where no app keeps it. */
 async function appSwitch(ctx: CommandContext, name: string, initial: 0 | 1): Promise<boolean> {
@@ -35,6 +35,24 @@ export function layoutInitCommand(): CommandDef {
       if (emptyLayout(ctx) && (await appSwitch(ctx, 'LAYOUTCREATEVIEWPORT', 1))) {
         await addLayoutViewport(ctx);
       }
+    },
+  };
+}
+
+/**
+ * A new drawing's template layout shown for the first time (M11-02, A-002): AutoCAD initializes
+ * a template's layout as it is first shown, its viewport showing the drawing's extents, where
+ * Triya's templates keep the view they were saved with. Each floating viewport of the layout is
+ * zoomed to model space's extents, as ZOOM Extents in it would, one LAYOUT undo step.
+ */
+export function templateLayoutInitCommand(): CommandDef {
+  return {
+    name: 'LAYOUT',
+    usesSelection: 'none',
+    keepsSelection: true,
+    // eslint-disable-next-line require-yield -- initializing a layout never prompts
+    async *run(ctx): CommandGenerator {
+      await fitLayoutViewports(ctx);
     },
   };
 }
