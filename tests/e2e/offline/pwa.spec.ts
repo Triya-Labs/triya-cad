@@ -223,7 +223,8 @@ test('drops fonts and a CTB, edits, saves and plots a PDF with no connection', a
   const active = page.locator('.doc-tab[data-active="true"]');
   await expect(active).toHaveAttribute('data-dirty', 'true');
 
-  // Save: with no File System Access the DXF downloads (an AC1027 drawing is saved as AC1032).
+  // Save: with no File System Access the DXF downloads (an AC1027 drawing is saved as AC1032,
+  // under a new name that cannot replace the original, M11-08).
   await page.evaluate(() => {
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
   });
@@ -231,7 +232,7 @@ test('drops fonts and a CTB, edits, saves and plots a PDF with no connection', a
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
   ]);
-  expect(saved.suggestedFilename()).toBe('hatch_text_box_in_hole.dxf');
+  expect(saved.suggestedFilename()).toBe('hatch_text_box_in_hole-2018.dxf');
   const dxf = readFileSync((await saved.path())!, 'latin1');
   expect(/\$ACADVER\r?\n\s*1\r?\n(\w+)/.exec(dxf)?.[1]).toBe('AC1032');
   expect(linesIn(dxf)).toBe(linesIn(readFileSync(FONT_DRAWING, 'latin1')) + 1);
