@@ -3105,6 +3105,14 @@ button {
   background: var(--chrome-hover);
 }
 
+/* The degrees of freedom at the manager's foot (M11-10). */
+.parameters-dof {
+  margin: 0;
+  padding: 4px 8px;
+  border-top: 1px solid var(--chrome-border);
+  color: var(--chrome-text-muted);
+}
+
 /* The filter tree beside the list and the sorting headers (M9-03 part 12), as the Layer palette's. */
 .parameters-body .parameters-table-wrap {
   min-width: 0;
@@ -4259,6 +4267,12 @@ button {
   color: var(--accent);
   border-color: var(--chrome-border);
   background: var(--chrome-bg-raised);
+}
+
+/* The degrees of freedom (M11-10): in the danger colours while a constraint conflicts. */
+.status-toggle.constraint-dof[data-trouble='true'] {
+  color: var(--danger-text);
+  background: var(--danger-bg);
 }
 
 /* The Ctrl+K palette (M2-02 part 2): a search box over the drawing, near the top. */

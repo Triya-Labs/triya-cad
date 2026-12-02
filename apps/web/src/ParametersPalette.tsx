@@ -32,6 +32,7 @@ import {
 } from 'react';
 import type { Handle, ParameterEdit, ParameterGroupInfo, ParameterInfo } from '@triya/engine';
 import type { OpenDocument } from './documents';
+import { ConstraintStatusLine } from './ConstraintStatus';
 import { engines } from './engine/registry';
 import { RenameField } from './LayerFilterTree';
 import {
@@ -64,9 +65,16 @@ function EditCell({
   onCommit: (v: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
+  // Text typed and not yet committed. Rows the engine sends meanwhile (another edit's, or the
+  // palette's own opening send landing late) must not put the old value back over it: the
+  // typing was lost and Enter then committed nothing (M11-10).
+  const typing = useRef(false);
   // The engine's next rows show what the edit made, or put back a refused one (the same value).
-  useEffect(() => setDraft(value), [value, sent]);
+  useEffect(() => {
+    if (!typing.current) setDraft(value);
+  }, [value, sent]);
   const commit = () => {
+    typing.current = false;
     if (draft !== value) onCommit(draft);
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -76,6 +84,7 @@ function EditCell({
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      typing.current = false;
       setDraft(value);
     }
   };
@@ -86,7 +95,10 @@ function EditCell({
       value={draft}
       readOnly={readOnly}
       spellCheck={false}
-      onChange={(e) => setDraft(e.currentTarget.value)}
+      onChange={(e) => {
+        typing.current = true;
+        setDraft(e.currentTarget.value);
+      }}
       onKeyDown={key}
       onBlur={commit}
     />
@@ -725,6 +737,7 @@ export function ParametersPalette({ doc, onClose }: { doc: OpenDocument; onClose
           </div>
         )}
       </div>
+      <ConstraintStatusLine doc={doc} />
       {menu && (
         <ParameterMenu
           label={menu.kind === 'row' ? `Parameter ${menu.row.name}` : `Filter ${menu.node.name}`}

@@ -499,6 +499,51 @@ describe('expressions drive geometry', () => {
     nearPt(v[3]!, { x: 0, y: 10 });
   });
 
+  it('an edit that drives another parameter through an expression keeps the shape in place (D-002)', () => {
+    // M11-10, finding D-002: four lines joined by AUTOCONSTRAIN's coincident, horizontal,
+    // parallel and perpendicular constraints, d1 the bottom width by its two points, d2 the
+    // right side by the object, then d2 = d1/2. Setting d1 changes d2 too; both values are
+    // held at once and the rectangle must grow and shrink from its first point, as a single
+    // edit does, and come back to where it was.
+    const { d, m, add, geometric, set } = setup();
+    const bottom = d.line(0, 0, 100, 0);
+    const right = d.line(100, 0, 100, 50);
+    const top = d.line(100, 50, 0, 50);
+    const left = d.line(0, 50, 0, 0);
+    geometric(con('coincident', pt(bottom, 'end'), pt(right, 'start')));
+    geometric(con('coincident', pt(right, 'end'), pt(top, 'start')));
+    geometric(con('coincident', pt(top, 'end'), pt(left, 'start')));
+    geometric(con('coincident', pt(left, 'end'), pt(bottom, 'start')));
+    geometric(con('horizontal', curve(bottom)));
+    geometric(con('parallel', curve(bottom), curve(top)));
+    geometric(con('perpendicular', curve(bottom), curve(right)));
+    geometric(con('parallel', curve(right), curve(left)));
+    add(dim('horizontal', [pt(bottom, 'start'), pt(bottom, 'end')], { parameter: 'd1' }));
+    add(dim('vertical', [curve(right)], { parameter: 'd2' }));
+    set('d2', 'd1/2');
+    // Fully sized, only free to move: the two of a translation left (D-003's display).
+    expect(m.diagnose(d.lookup)).toMatchObject({ ok: true, dofs: 2, constraints: 10 });
+    const corners = () => {
+      const b = d.geom(bottom, 'LINE');
+      const t = d.geom(top, 'LINE');
+      return [b.start, b.end, t.start, t.end];
+    };
+    const expectRect = (w: number, h: number) => {
+      const [p0, p1, p2, p3] = corners();
+      nearPt(p0!, { x: 0, y: 0 });
+      nearPt(p1!, { x: w, y: 0 });
+      nearPt(p2!, { x: w, y: h });
+      nearPt(p3!, { x: 0, y: h });
+    };
+    expectRect(100, 50);
+    set('d1', '150');
+    expectRect(150, 75);
+    set('d1', '200');
+    expectRect(200, 100);
+    set('d1', '100');
+    expectRect(100, 50);
+  });
+
   it('refuses a value the geometry cannot take, leaving the table and the drawing as they were', () => {
     const { d, m, add, geometric } = setup();
     const base = d.line(0, 0, 10, 0);

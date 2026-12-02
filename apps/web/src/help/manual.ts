@@ -248,6 +248,7 @@ const WORKFLOWS: ManualTopic = {
         'Geometric constraints keep objects in relation: {GCHORIZONTAL}, {GCPERPENDICULAR}, {GCPARALLEL}, {GCTANGENT}, {GCCOINCIDENT} and the rest, or {GEOMCONSTRAINT} for any. {AUTOCONSTRAIN} adds them to a sketch at once.',
         'Dimensional constraints fix sizes: {DCLINEAR}, {DCALIGNED}, {DCRADIUS}, {DCDIAMETER} and {DCANGULAR}, or {DIMCONSTRAINT}. Their names (`d1`) can be used in other constraints’ expressions, managed in {PARAMETERS}.',
         '{CONSTRAINTBAR} shows and hides the bars of constraint icons; {DELCONSTRAINT} removes constraints; {CONSTRAINTSETTINGS} sets what shows and what is inferred.',
+        'How constrained a sketch is shows on the status bar as DOF, the degrees of freedom left (0: fully constrained), for the objects selected or the whole drawing, and at the foot of {PARAMETERS}; it turns red while a constraint conflicts.',
         'Constraints are saved in the DXF for Triya; AutoCAD keeps them in the file but does not read them.',
       ],
     },

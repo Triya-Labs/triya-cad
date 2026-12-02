@@ -235,6 +235,8 @@ export interface ModelDiagnosis {
   readonly ok: boolean;
   /** Degrees of freedom left in the constrained geometry (unconstrained entities not counted). */
   readonly dofs: number;
+  /** The constraints diagnosed (driving ones: reference dimensional constraints solve nothing). */
+  readonly constraints: number;
   readonly conflicting: readonly Handle[];
   readonly redundant: readonly Handle[];
   readonly partiallyRedundant: readonly Handle[];
@@ -448,6 +450,7 @@ export class ConstraintModel {
         changed,
         lookup,
         own && side === 'first' ? own : undefined,
+        own,
       );
       if (!r.ok) {
         undo();
@@ -597,29 +600,48 @@ export class ConstraintModel {
   /**
    * Solves a group whose driving values `changed` were set, holding their first objects; the
    * second instead for `firstSide`, set from its first side (a triangular grip, M9-03 part 11).
+   * `primary` is the constraint whose own value was edited, when it is one of `changed`.
+   *
+   * Values changed together (d2 = d1/2, then d1 set: M11-10, finding D-002) can have first
+   * objects that cannot all stay: d1 holds the rectangle's corner, d2 the far side d1 moves.
+   * Rather than giving up every hold (the whole shape then drifts in a least-change solve),
+   * the holds (and the shapes kept) are dropped one constraint at a time from the last, the
+   * edited value's kept longest, so the shape grows from where it is as it does for a single edit.
    */
   #resolveValues(
     group: readonly AnyConstraint[],
     changed: readonly DimensionalConstraint[],
     lookup: EntityLookup,
     firstSide?: DimensionalConstraint,
+    primary?: DimensionalConstraint,
   ): EditResult {
     const build = this.#build(lookup);
     try {
       for (const c of group) build.tryConstrain(c);
-      const holds = changed.flatMap((c) =>
+      const ordered =
+        primary && changed.includes(primary)
+          ? [primary, ...changed.filter((c) => c !== primary)]
+          : changed;
+      const holds = ordered.map((c) =>
         dimensionHolds(c, lookup, c === firstSide ? 'first' : 'second'),
       );
-      if (
-        !solveHolding(
-          build,
-          holds,
-          changed.flatMap((c) => c.refs),
-          undefined,
-          changed,
-          firstSide,
-        )
-      ) {
+      const refs = changed.flatMap((c) => c.refs);
+      // Each attempt holds the first n constraints' first objects and keeps their second
+      // objects' shape (Build.keep), n from all of them down to the edited one alone.
+      const attempts = ordered.map((_, i) => ordered.length - i);
+      const solved =
+        attempts.some((n) =>
+          solveHolding(
+            build,
+            holds.slice(0, n).flat(),
+            refs,
+            undefined,
+            ordered.slice(0, n),
+            firstSide,
+            false,
+          ),
+        ) || solveHolding(build, [], refs, undefined, changed, firstSide);
+      if (!solved) {
         const named = build.diagnose().conflicting;
         return refusal(
           'overconstrained',
@@ -762,11 +784,16 @@ export class ConstraintModel {
     return solved();
   }
 
-  /** Degrees of freedom, conflicting, redundant and invalid constraints, group by group. */
-  diagnose(lookup: EntityLookup): ModelDiagnosis {
+  /**
+   * Degrees of freedom, conflicting, redundant and invalid constraints, group by group. With
+   * `entities` (M11-10, D-003: the selection's), only the constrained groups that hold one of
+   * them; `constraints` counts the constraints of the groups diagnosed.
+   */
+  diagnose(lookup: EntityLookup, entities?: ReadonlySet<Handle>): ModelDiagnosis {
     const out = {
       ok: true,
       dofs: 0,
+      constraints: 0,
       conflicting: [] as Handle[],
       redundant: [] as Handle[],
       partiallyRedundant: [] as Handle[],
@@ -777,6 +804,8 @@ export class ConstraintModel {
       if (done.has(c.handle)) continue;
       const group = this.#group(c.refs.map((r) => r.entity));
       for (const g of group) done.add(g.handle);
+      if (entities && !group.some((g) => g.refs.some((r) => entities.has(r.entity)))) continue;
+      out.constraints += group.length;
       const build = this.#build(lookup);
       try {
         for (const g of group) if (!build.tryConstrain(g)) out.invalid.push(g.handle);
@@ -1071,7 +1100,8 @@ function solveEditKeeping(
  * Then the old tiers, with a tier between holding the others and holding only the first
  * object where the objects joined to the second move too but keep their lengths. The Help
  * does not say which end a line turns about for Parallel or Perpendicular; the start, as
- * for Horizontal (the reference carries no pick point).
+ * for Horizontal (the reference carries no pick point). `unheld` false leaves out the last
+ * tier, holding nothing, for a caller that tries fewer holds first (#resolveValues).
  */
 function solveHolding(
   build: Build,
@@ -1080,8 +1110,9 @@ function solveHolding(
   kind?: GeometricKind,
   keeps: readonly DimensionalConstraint[] = [],
   firstSide?: DimensionalConstraint,
+  unheld = true,
 ): boolean {
-  if (!held.length) return build.solveChecked();
+  if (!held.length) return unheld && build.solveChecked();
   // Horizontal and Vertical hold only a line's start: the line itself turns.
   const turning =
     kind === 'horizontal' || kind === 'vertical'
@@ -1128,7 +1159,7 @@ function solveHolding(
           },
         ]),
     first,
-    () => undefined,
+    ...(unheld ? [() => undefined] : []),
   ];
   for (const tier of tiers) {
     const values = build.snapshot();

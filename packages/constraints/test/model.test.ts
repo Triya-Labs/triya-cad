@@ -794,6 +794,23 @@ describe('degrees of freedom and over-constrained geometry', () => {
     expect(diag).toMatchObject({ ok: true, dofs: 1, conflicting: [], redundant: [] });
   });
 
+  it("counts a selection's groups only, with how many constraints they hold (M11-10, D-003)", () => {
+    // The status bar shows the selection's degrees of freedom (PRD FR-X3): the constrained
+    // groups that hold a selected object, an unconstrained object adding nothing.
+    const { d, m, add } = setup();
+    const a = d.line(0, 0, 10, 0);
+    const b = d.line(0, 5, 10, 6);
+    const free = d.line(0, 9, 4, 9);
+    add(con('fix', curve(a)));
+    add(con('horizontal', curve(b)));
+    expect(m.diagnose(d.lookup)).toMatchObject({ dofs: 3, constraints: 2 });
+    expect(m.diagnose(d.lookup, new Set([a]))).toMatchObject({ dofs: 0, constraints: 1 });
+    expect(m.diagnose(d.lookup, new Set([b, free]))).toMatchObject({ dofs: 3, constraints: 1 });
+    expect(m.diagnose(d.lookup, new Set([free]))).toMatchObject({ dofs: 0, constraints: 0 });
+    add(con('coincident', pt(a, 'start'), pt(b, 'start')));
+    expect(m.diagnose(d.lookup, new Set([b]))).toMatchObject({ dofs: 1, constraints: 3 });
+  });
+
   it('refuses a constraint that contradicts the others, and leaves the geometry', () => {
     const { d, m, add } = setup();
     const a = d.line(0, 0, 10, 0);
