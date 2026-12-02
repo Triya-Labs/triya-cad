@@ -77,6 +77,7 @@ import {
   type BlockTableRecord,
   type CodedObject,
   type DimStyleRecord,
+  type DimVarValue,
   type DxfGroup,
   type Entity,
   type EntityInit,
@@ -686,21 +687,91 @@ export function pastePlacement(
   return move ? followedBy(scale, move) : scale;
 }
 
+/** A dimension's own entity kinds. */
+const DIMENSION_KINDS = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
+
+/** DSTYLE override code of DIMSCALE (AutoCAD DXF reference, DIMSTYLE group 40). */
+const DIMSCALE_CODE = 40;
+
+/**
+ * The names of the Clipboard's dimension styles a paste into `model` brings in: those `model`
+ * has no style of the same name for (a style it has is its own, `pasteInto`).
+ */
+export function dimStylesBroughtIn(model: DocumentModel, clip: Clipboard): string[] {
+  const have = new Set([...model.tables.dimStyles.values()].map((s) => s.name.toUpperCase()));
+  return (clip.tables.dimStyles ?? []).map((s) => s.name).filter((n) => !have.has(n.toUpperCase()));
+}
+
+/**
+ * The Clipboard with its annotation sizes scaled by `k`, the ratio of a paste into other units
+ * (M11-08, B-002): each dimension style's overall scale (DIMSCALE, which multiplies every DIMVAR
+ * that sets a size, distance or offset: AutoCAD 2024 Help, "DIMSCALE"), each dimension's own
+ * DIMSCALE override and each text style's fixed height, so pasted dimensions keep their text and
+ * arrows the size they were and stay so when regenerated. A DIMSCALE of 0 (sizes fitted to a
+ * layout viewport's scale) is left as it is. Only what the paste brings in uses the scaled
+ * records: a style the target has already is the target's.
+ */
+function sizesScaled(clip: Clipboard, k: number): Clipboard {
+  const scale = (v: DimVarValue | undefined): number | undefined => {
+    const n = typeof v === 'number' ? v : 1;
+    return n === 0 ? undefined : n * k;
+  };
+  const dimStyles = clip.tables.dimStyles?.map((s) => {
+    const to = scale(s.vars['DIMSCALE']);
+    return to === undefined ? s : { ...s, vars: { ...s.vars, DIMSCALE: to } };
+  });
+  const textStyles = clip.tables.textStyles?.map((s) =>
+    s.height > 0 ? { ...s, height: s.height * k } : s,
+  );
+  const acad = clip.tables.appIds?.find((r) => r.name.toUpperCase() === 'ACAD')?.handle;
+  const entities = clip.entities.map((e) => {
+    if (!DIMENSION_KINDS.has(e.geom.kind) || acad === undefined || !e.xdata) return e;
+    const xdata = e.xdata.map((app) => {
+      if (app.appId !== acad) return app;
+      const v = app.values;
+      const at = v.findIndex((x) => x.code === 1000 && x.value === 'DSTYLE');
+      if (at < 0) return app;
+      const values = [...v];
+      for (let i = at + 2; i + 1 < v.length && v[i]!.code === 1070; i += 2) {
+        const value = v[i + 1]!.value;
+        if (v[i]!.value !== DIMSCALE_CODE || typeof value !== 'number' || value === 0) continue;
+        values[i + 1] = { ...v[i + 1]!, value: value * k };
+      }
+      return { ...app, values };
+    });
+    return { ...e, xdata };
+  });
+  return {
+    ...clip,
+    entities,
+    tables: {
+      ...clip.tables,
+      ...(dimStyles && { dimStyles }),
+      ...(textStyles && { textStyles }),
+    },
+  };
+}
+
 /**
  * PASTECLIP: the Clipboard's objects pasted into `owner` with its base point at `at` (PASTEORIG:
  * `at` is the base point itself), scaled into `model`'s units (or `units`, see `pasteScale`).
- * Returns the objects pasted.
+ * With `sizes`, a paste into other units scales the annotation sizes it brings in to match
+ * (`sizesScaled`). Returns the objects pasted, and the dimensions the scale changed the
+ * measurement of, to be regenerated.
  */
 export function pasteObjects(
   b: ChangeSetBuilder,
   model: DocumentModel,
-  clip: Clipboard,
+  given: Clipboard,
   owner: Handle,
   at: Vec2,
   units?: number,
   constraints?: PastedConstraints,
+  sizes = false,
 ): EditReport {
-  const t = pastePlacement(model, clip, at, units);
+  const t = pastePlacement(model, given, at, units);
+  const k = pasteScale(model, given, units);
+  const clip = sizes && k !== 1 ? sizesScaled(given, k) : given;
   const copies = new Map<Handle, Entity>();
   const report = pasteInto(b, model, clip, owner, { t, evaluate: true, copies });
   // The constraints among the objects pasted (M9-10), where the paste is told how to carry them.
@@ -989,8 +1060,13 @@ function pasteInto(
   }
 
   const ids = top.map((e) => e.id);
-  if (t) transformObjects(b, model, ids, t);
-  return { ids, refused: new Map(), unannotated: 0 };
+  const moved = t ? transformObjects(b, model, ids, t) : undefined;
+  return {
+    ids,
+    refused: new Map(),
+    unannotated: 0,
+    ...(moved?.regenerate?.length && { regenerate: moved.regenerate }),
+  };
 }
 
 /**
