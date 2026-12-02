@@ -79,6 +79,11 @@ function session() {
         xrefAttach: { file: { fileName, units }, settings: { ...FIXED, ...settings } },
       } as PromptAnswer,
     });
+    // A unitless file attached to colors.dxf (inches) asks its units (M11-14, B-007): Unitless
+    // keeps it as these saves expect, unscaled and its BLOCK_RECORD units 0.
+    if (log.at(-1)?.endsWith('has no units.')) {
+      await s.command({ kind: 'submit', text: 'U' });
+    }
   };
   return { s, model: s.model, log, attach };
 }
