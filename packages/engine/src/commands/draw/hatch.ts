@@ -6,7 +6,7 @@
 //   Select objects or [picK internal point/Undo]:
 //   Select objects or [Add boundaries]:                                      (remove Boundaries)
 //   Retain polyline boundary? [Yes/No] <N>:  Specify start point:
-//     Specify next point or [Arc/Length/Undo]:
+//     Specify next point or [Arc/Close/Length/Undo]:          (Close after two segments)
 //     Specify start point for new island boundary or <apply hatch>:          (draW boundary)
 // Each pick point adds the area around it (edit/hatch-boundary.ts), each Select objects the
 // closed objects chosen, previewed; Enter makes one hatch of them all, or one per area with
@@ -686,7 +686,12 @@ async function* drawBoundary(ctx: CommandContext, run: HatchRun): Sub<boolean> {
       return true;
     }
     // Esc cancels the command; nothing else ends the path without its points.
-    const path = (yield* nextPoints(ctx, a.point, { prefix: '', closed: true, total: false }))!;
+    const path = (yield* nextPoints(ctx, a.point, {
+      prefix: '',
+      closed: true,
+      total: false,
+      close: true,
+    }))!;
     const vertices: PolylineVertex[] = path.map((v) => ({ x: v.x, y: v.y, bulge: v.bulge }));
     // A path ending where it began closes there.
     const last = vertices.at(-1)!;

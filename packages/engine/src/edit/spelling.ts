@@ -36,12 +36,16 @@ export interface SpellOptions {
   readonly ignorePunctuation: boolean;
 }
 
-/** None ignored: AutoCAD's help gives no default, and every word is checked unless asked. */
+/**
+ * Words with numbers ignored, the rest checked. AutoCAD's help gives no default; drafting text is
+ * full of sizes and part codes (M10, 2xØ18, R5) that are no misspellings, so the common drafter
+ * expectation is that they are left out (F-005). Settings... can check them.
+ */
 export const DEFAULT_SPELL_OPTIONS: SpellOptions = {
   ignoreCapitalized: false,
   ignoreMixed: false,
   ignoreUppercase: false,
-  ignoreNumbers: false,
+  ignoreNumbers: true,
   ignorePunctuation: false,
 };
 

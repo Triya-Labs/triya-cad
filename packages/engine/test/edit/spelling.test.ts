@@ -10,8 +10,17 @@ import {
   type SpellOptions,
 } from '../../src/index';
 
+// Every word checked unless an option says otherwise.
+const NONE_IGNORED: SpellOptions = {
+  ignoreCapitalized: false,
+  ignoreMixed: false,
+  ignoreUppercase: false,
+  ignoreNumbers: false,
+  ignorePunctuation: false,
+};
+
 const words = (shown: string, o: Partial<SpellOptions> = {}) =>
-  spellingWords(shown, { ...DEFAULT_SPELL_OPTIONS, ...o }).map((w) => w.word);
+  spellingWords(shown, { ...NONE_IGNORED, ...o }).map((w) => w.word);
 
 describe('spellingWords', () => {
   it('cuts a text into words, the punctuation around them left off', () => {
@@ -64,6 +73,12 @@ describe('spellingWords', () => {
       'M12',
       'plain',
     ]);
+    // By default words with numbers are left out: drafting text is full of sizes and part codes
+    // (M10, 2xØ18, R5), and AutoCAD's help gives no default (F-005); the rest are checked.
+    expect(DEFAULT_SPELL_OPTIONS).toEqual({ ...NONE_IGNORED, ignoreNumbers: true });
+    expect(
+      spellingWords('Use BOLT M10 2xØ18 R5 with nut', DEFAULT_SPELL_OPTIONS).map((w) => w.word),
+    ).toEqual(['Use', 'BOLT', 'with', 'nut']);
     // A single capital is an uppercase word, not a capitalized one.
     expect(words('A note', { ignoreCapitalized: true })).toEqual(['A', 'note']);
     expect(words('A note', { ignoreUppercase: true })).toEqual(['note']);

@@ -280,7 +280,7 @@ export function textCommand(): CommandDef {
         const typed = a.value.includes('%<')
           ? textWithFields(a.value, { ...(await fieldContextOf(ctx)), space: ctx.space })
           : { text: a.value };
-        const geom: TextGeometry = {
+        let geom: TextGeometry = {
           kind: 'TEXT',
           value: typed.text,
           ...(typed.field && { field: typed.field }),
@@ -296,7 +296,9 @@ export function textCommand(): CommandDef {
           backward: (style.generation & 2) !== 0,
           upsideDown: (style.generation & 4) !== 0,
         };
-        ctx.edit((b) => b.addEntity({ owner: ctx.space, ...props, geom }));
+        if (j.h === 3) geom = await alignedHeight(ctx, geom);
+        const made = geom;
+        ctx.edit((b) => b.addEntity({ owner: ctx.space, ...props, geom: made }));
         last = {
           style: style.handle,
           justify,
@@ -310,6 +312,22 @@ export function textCommand(): CommandDef {
       }
     },
   };
+}
+
+/**
+ * Align text with the height it is drawn at (DXF 40): its baseline's length over its width per
+ * unit of height, in the fonts the canvas draws it with, as AutoCAD writes it and LIST shows it
+ * (F-010). The renderer scales the text to its baseline whatever DXF 40 holds, so the text looks
+ * the same; unchanged when the canvas cannot measure it.
+ */
+async function alignedHeight(ctx: CommandContext, g: TextGeometry): Promise<TextGeometry> {
+  const end = g.alignmentPoint;
+  if (!end) return g;
+  const length = Math.hypot(end.x - g.position.x, end.y - g.position.y);
+  const r = await ctx.view.request({ op: 'textOutlines', texts: [g] });
+  const width = r.ok ? r.outlines?.[0]?.width : undefined;
+  if (!(length > 0) || width === undefined || !(width > 0)) return g;
+  return { ...g, height: (g.height * length) / width };
 }
 
 /** MTEXT justifications as AutoCAD names them, in attachment order 1–9. */
@@ -1162,6 +1180,8 @@ async function* editText(
       : { text: a.value };
   if (rest.kind === 'TEXT') {
     geom = { ...rest, value: typed.text, ...(typed.field && { field: typed.field }) };
+    // Align text takes the height its new text is drawn at (F-010).
+    if (geom.halign === 3) geom = await alignedHeight(ctx, geom);
   } else {
     const m: MTextGeometry = {
       ...rest,
