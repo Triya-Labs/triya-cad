@@ -17,6 +17,7 @@ import { orthoPoint } from '../input/constrain';
 import { toUcs, toWorld, ucsOf, viewportUcs, type PlanUcs } from '../input/ucs';
 import { ChangeSetBuilder } from '../model/builder';
 import { isXrefRecord } from '../model/xref';
+import { dynamicBlockOf } from '../model/dynamic-block';
 import { invertChangeSet, isEmptyChangeSet, type ChangeSet } from '../model/changeset';
 import type { DocumentModel } from '../model/document';
 import type { EntityId } from '../model/entity-ids';
@@ -163,7 +164,10 @@ export function doubleClickCommand(
   if (e.geom.kind === 'INSERT' && !hasEditableAttributes(e)) {
     const r = model?.tables.blockRecords.get(e.geom.block);
     const editable = r && !r.name.startsWith('*') && !r.name.includes('|') && !isXrefRecord(r);
-    return editable ? 'BEDIT' : undefined;
+    // A dynamic block's reference (its definition or a `*U` state) runs BEDIT too, which says
+    // why it does not open it (M11-14, G-004).
+    const dynamic = model && dynamicBlockOf(model.blocks, e.geom.block);
+    return editable || dynamic ? 'BEDIT' : undefined;
   }
   // Only a multileader of text: a block one's attributes are not edited in place yet.
   if (e.geom.kind === 'MULTILEADER' && !textEdited(e)) return undefined;

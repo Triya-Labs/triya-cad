@@ -297,6 +297,85 @@ describe('INSERT: a drawing file picked with Browse...', () => {
   });
 });
 
+describe('a unitless drawing file asks for its units (M11-14, B-007)', () => {
+  // PRD FR-F9: "block/xref insert scales by unit ratio with prompt when unitless". AutoCAD
+  // itself scales a unitless drawing by 1; Triya asks what it was drawn in, the answer kept as
+  // the block's units (Block unit) so the reference is scaled as one drawn in those units.
+  const QUESTION =
+    'Specify the units it was drawn in [Inches/Feet/Millimeters/Centimeters/MEters/Unitless] <Millimeters>:';
+
+  /** otherDrawing() with $INSUNITS 0. */
+  function unitless(): Clipboard {
+    return { ...otherDrawing(), insUnits: 0 };
+  }
+
+  it('-INSERT asks, and scales by the units given', async () => {
+    const t = drawing({ unitless: unitless() });
+    await t.bus.script(['-INSERT', 'unitless']);
+    expect(t.log).toContain('Drawing "unitless" has no units.');
+    expect(t.bus.promptText).toBe(QUESTION);
+    await t.bus.submit('I');
+    expect(t.log).toContain('Units: Inches   Conversion:  25.4000');
+    expect(t.blockNamed('unitless')!.units).toBe(1);
+    await t.bus.script(['0,0', '', '', '']);
+    expect(t.inserts()[0]!.scale).toEqual({ x: 25.4, y: 25.4, z: 25.4 });
+    // The block has units now: inserting it again asks nothing.
+    await t.bus.script(['-INSERT', 'unitless']);
+    expect(t.bus.promptText).toBe('Specify insertion point or [Basepoint/Scale/X/Y/Z/Rotate]:');
+  });
+
+  it('Enter takes the drawing’s own units (scale 1); MEters and Unitless are offered', async () => {
+    const t = drawing({ p: unitless(), q: unitless(), r: unitless() });
+    await t.bus.script(['-INSERT', 'p', '']);
+    expect(t.log).toContain('Units: Millimeters   Conversion:  1.0000');
+    await t.bus.script(['0,0', '', '', '']);
+    expect(t.inserts()[0]!.scale).toEqual({ x: 1, y: 1, z: 1 });
+    await t.bus.script(['-INSERT', 'q', 'ME']);
+    expect(t.log).toContain('Units: Meters   Conversion:  1000.0000');
+    await t.bus.script(['0,0', '', '', '']);
+    await t.bus.script(['-INSERT', 'r', 'U']);
+    expect(t.log).toContain('Units: Unitless   Conversion:  1.0000');
+    expect(t.blockNamed('r')!.units).toBe(0);
+  });
+
+  it('asks nothing in a unitless drawing, or for a file with units', async () => {
+    const t = drawing({ unitless: unitless(), frame: otherDrawing() });
+    await t.bus.script(['-INSERT', 'frame']);
+    expect(t.log).not.toContain('Drawing "frame" has no units.');
+    expect(t.bus.promptText).toBe('Specify insertion point or [Basepoint/Scale/X/Y/Z/Rotate]:');
+    await t.bus.cancel();
+    setHeader(t.model, '$INSUNITS', 0);
+    await t.bus.script(['-INSERT', 'unitless']);
+    expect(t.bus.promptText).toBe('Specify insertion point or [Basepoint/Scale/X/Y/Z/Rotate]:');
+  });
+
+  it('the Insert dialog’s Browse... asks at the command line after OK', async () => {
+    const t = drawing();
+    await t.bus.submit('INSERT');
+    await t.bus.answer({
+      kind: 'dialog',
+      action: 'ok',
+      insert: {
+        settings: { ...t.dialog('insert').settings, name: 'part', pointOnScreen: false },
+        drawing: { file: 'part.dxf', content: unitless(), redefine: false },
+      },
+    } as PromptAnswer);
+    expect(t.log).toContain('Drawing "part" has no units.');
+    expect(t.bus.promptText).toBe(QUESTION);
+    await t.bus.submit('C');
+    expect(t.bus.promptText).toBe('Command:');
+    expect(t.inserts()[0]!.scale).toEqual({ x: 10, y: 10, z: 10 });
+  });
+
+  it('Esc at the question places nothing', async () => {
+    const t = drawing({ unitless: unitless() });
+    await t.bus.script(['-INSERT', 'unitless']);
+    await t.bus.cancel();
+    expect(t.bus.promptText).toBe('Command:');
+    expect(t.inserts()).toEqual([]);
+  });
+});
+
 describe('-WBLOCK', () => {
   it('writes a new drawing of the objects, based at the point given, and erases them; OOPS restores them', async () => {
     const t = drawing();

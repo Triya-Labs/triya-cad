@@ -12,6 +12,7 @@
 //     block being edited, which may not reference itself.
 import { describe, expect, it } from 'vitest';
 import {
+  ChangeSetBuilder,
   PromptBus,
   builtinCommands,
   doubleClickCommand,
@@ -22,6 +23,7 @@ import {
   type ViewReply,
   type ViewRequest,
 } from '../../src/index';
+import { defineBlock } from '../../src/edit/blocks';
 import { MODEL_SPACE, sampleModel } from '../model/fixtures';
 import { setup } from './edit-harness';
 
@@ -143,6 +145,73 @@ describe('BEDIT', () => {
     const t = await editor();
     await t.bus.script(['-BEDIT', '']);
     expect(t.bus.promptText).toBe('Command:');
+    expect(t.editorRequests()).toEqual([]);
+  });
+});
+
+describe('dynamic blocks (M11-14, G-004)', () => {
+  // Triya does not evaluate dynamic blocks (PRD non-goal 2): a reference draws the `*U` state
+  // AutoCAD saved, so an edit to the definition would never reach it. BEDIT refuses them with
+  // REFEDIT's words (owner decision, 2026-12-02), as it refuses anonymous blocks.
+  const REFUSAL = '** An anonymous or dynamic block cannot be edited in place **';
+
+  /** The harness drawing with block B made dynamic, as AutoCAD's ACAD_ENHANCEDBLOCK makes it. */
+  async function dynamicB() {
+    const t = await editor();
+    const b = new ChangeSetBuilder(t.model);
+    b.updateBlock(B, { dynamic: { name: 'B' } });
+    t.model.apply(b.build());
+    return t;
+  }
+
+  it('-BEDIT refuses a dynamic block, asks again, and ? leaves it out', async () => {
+    const t = await dynamicB();
+    await t.bus.submit('-BEDIT');
+    await t.bus.submit('B');
+    expect(t.log.at(-1)).toBe(REFUSAL);
+    expect(t.bus.promptText).toBe('Enter block name or [?]:');
+    await t.bus.script(['?', '*']);
+    expect(t.log).not.toContain('  "B"');
+    await t.bus.submit('');
+    expect(t.editorRequests()).toEqual([]);
+    expect(await t.variable('BLOCKEDITOR')).toMatch(/BLOCKEDITOR = 0 /);
+  });
+
+  it('the dialog does not list it, and OK on its name notes the refusal', async () => {
+    const t = await dynamicB();
+    await t.bus.submit('BEDIT');
+    const d = t.dialog() as Extract<DialogRequest, { type: 'bedit' }>;
+    expect(d.blocks.map((x) => x.name)).not.toContain('B');
+    await t.bus.answer({ kind: 'dialog', action: 'ok', bedit: { name: 'B' } });
+    expect((t.dialog() as Extract<DialogRequest, { type: 'bedit' }>).note).toBe(REFUSAL);
+    await t.bus.cancel();
+    expect(t.editorRequests()).toEqual([]);
+  });
+
+  it('BEDIT on a reference to it, selected first or double-clicked, says so and opens nothing', async () => {
+    const t = await dynamicB();
+    t.state.picked = [t.id('40')];
+    await t.bus.doubleClick({ x: 100, y: 100 });
+    expect(t.log.at(-1)).toBe(REFUSAL);
+    expect(t.bus.command).toBeUndefined();
+    expect(t.dialog()).toBeUndefined();
+    expect(t.editorRequests()).toEqual([]);
+  });
+
+  it('a reference to one of its anonymous states is refused the same way', async () => {
+    const t = await dynamicB();
+    const b = new ChangeSetBuilder(t.model);
+    const state = defineBlock(b, t.model, { name: '*U5', base: { x: 0, y: 0 }, ids: [] }).block;
+    b.updateBlock(state, { dynamicOf: B });
+    t.model.apply(b.build());
+    const c = new ChangeSetBuilder(t.model);
+    c.updateEntity(t.id('40'), {
+      geom: { ...(t.model.entity(t.id('40'))!.geom as InsertGeometry), block: state },
+    });
+    t.model.apply(c.build());
+    t.state.picked = [t.id('40')];
+    await t.bus.doubleClick({ x: 100, y: 100 });
+    expect(t.log.at(-1)).toBe(REFUSAL);
     expect(t.editorRequests()).toEqual([]);
   });
 });

@@ -78,6 +78,7 @@ import { definitionEntry, wcmatch } from './modify/attributes';
 import { currentUcs } from './ucs';
 import { drawingUnits, formatDistance, formatNumber } from './units';
 import { loadPastedXrefs, xrefHandles } from './xref-attach';
+import { askDrawingUnits } from './unitless-drawing';
 import { isPaperSpace, modelSpaceOf } from './bus';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
@@ -551,17 +552,24 @@ export function insertCommand(): CommandDef {
           : name !== '' && !insertableBlock(ctx, name)
             ? name
             : undefined;
+      let read = false;
       if (file !== undefined) {
         name = eq >= 0 ? name.slice(0, eq).trim() : fileBlockName(file);
         const loaded = yield* fileBlock(ctx, name, file, eq >= 0);
         if (!loaded) return;
+        read = loaded === 'read';
       }
       const refusal = insertRefusal(ctx, name);
       if (refusal) {
         ctx.message(refusal);
         return;
       }
-      const r = blockNamed(ctx.model, name)!;
+      let r = blockNamed(ctx.model, name)!;
+      if (read) {
+        const asked = yield* askDrawingUnits(ctx, r, fileBlockName(file!));
+        if (!asked) return;
+        r = asked;
+      }
       const k = insUnitsScale(r.units, insUnitsOf(ctx.model));
       ctx.message(`Units: ${INSUNITS_NAMES[r.units]}   Conversion:  ${formatNumber(k, 4)}`);
       yield* insertBlock(ctx, r, { explode, uniform: explode || r.scalable === false });
@@ -584,14 +592,15 @@ export function fileBlockName(file: string): string {
 /**
  * -INSERT's drawing file as block `name` (`typed`: as `name=file`, else a name no block has):
  * asks before redefining a block of the name (No keeps it, to be inserted as it is), then reads
- * the file through the app and makes the block. Returns false when nothing is to be inserted.
+ * the file through the app and makes the block. Returns false when nothing is to be inserted,
+ * 'read' when the block was made from the file.
  */
 async function* fileBlock(
   ctx: CommandContext,
   name: string,
   file: string,
   typed: boolean,
-): Sub<boolean> {
+): Sub<boolean | 'read'> {
   // A name no block has is a block not found, unless a drawing file of that name answers it.
   const notFound = `Block "${name}" not found.`;
   const problem = blockNameProblem(name);
@@ -618,7 +627,7 @@ async function* fileBlock(
     ctx.message(!reply.ok ? reply.message : typed ? `File "${file}" not found.` : notFound);
     return false;
   }
-  return await blockOfDrawing(ctx, name, reply.drawing.content);
+  return (await blockOfDrawing(ctx, name, reply.drawing.content)) && 'read';
 }
 
 /** Why a drawing file cannot be block `name` (the Insert dialog's note). */
@@ -1028,11 +1037,17 @@ export async function* insertDialog(ctx: CommandContext, block?: string): Sub<vo
       drawing?.content ?? (drawing?.file === picked?.file ? picked?.content : undefined);
     picked = drawing && content ? { file: drawing.file, content } : undefined;
     note = picked ? drawingRefusal(ctx, settings.name.trim(), picked.content) : undefined;
+    let read = false;
     if (!note && picked && (drawing!.redefine || !insertableBlock(ctx, settings.name.trim()))) {
       if (!(await blockOfDrawing(ctx, settings.name.trim(), picked.content))) return;
+      read = true;
     }
     note ??= insertRefusal(ctx, settings.name.trim());
-    const r = note ? undefined : blockNamed(ctx.model, settings.name.trim())!;
+    let r = note ? undefined : blockNamed(ctx.model, settings.name.trim())!;
+    if (r && read) {
+      r = yield* askDrawingUnits(ctx, r, fileBlockName(picked!.file));
+      if (!r) return;
+    }
     const uniform = settings.uniformScale || settings.explode || r?.scalable === false;
     const s = settings.scale;
     if (!note && !settings.scaleOnScreen && (s.x === 0 || (!uniform && (s.y === 0 || s.z === 0))))

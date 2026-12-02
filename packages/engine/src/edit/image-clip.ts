@@ -120,3 +120,16 @@ export function withImageClipping(g: ImageGeometry, on: boolean): ImageGeometry 
 export function withoutImageClip(g: ImageGeometry): ImageGeometry {
   return { ...g, clip: fullImageClip(g), clipping: false };
 }
+
+/** DXF 70 bit 8: the image's background pixels are transparent (TRANSPARENCY, M11-14). */
+export const IMAGE_TRANSPARENT = 8;
+
+/** Whether an image's background is transparent (DXF 70 bit 8). */
+export const imageTransparent = (g: ImageGeometry): boolean =>
+  (g.displayFlags & IMAGE_TRANSPARENT) !== 0;
+
+/** `g` with its background transparency set `on` or off. */
+export const withImageTransparency = (g: ImageGeometry, on: boolean): ImageGeometry => ({
+  ...g,
+  displayFlags: on ? g.displayFlags | IMAGE_TRANSPARENT : g.displayFlags & ~IMAGE_TRANSPARENT,
+});

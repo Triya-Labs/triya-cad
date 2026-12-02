@@ -41,6 +41,7 @@
 import type { Vec2 } from '../geom/types';
 import type { BlockTableRecord } from '../model/types';
 import { insUnitsOf } from '../model/units';
+import { askDrawingUnits } from './unitless-drawing';
 import { XREF_OVERLAY_FLAG, isXrefRecord, xrefBringing } from '../model/xref';
 import { toWorld } from '../input/ucs';
 import {
@@ -172,13 +173,14 @@ function problemOf(answer: XrefAttachAnswer): string | undefined {
 
 /**
  * The xref of `file`: the drawing's own when it has one of the file, else a new one, which the app
- * loads. Messages as AutoCAD's ("Attach Xref "name": path", then the app's "loaded").
+ * loads, its units asked when the file has none (M11-14, B-007). Messages as AutoCAD's ("Attach
+ * Xref "name": path", then the app's "loaded"). Undefined at Esc.
  */
-async function xrefFor(
+async function* xrefFor(
   ctx: CommandContext,
   file: XrefAttachFile,
   overlay: boolean,
-): Promise<BlockTableRecord> {
+): Sub<BlockTableRecord | undefined> {
   const existing = xrefOfFile(ctx.model, file.fileName);
   if (existing) {
     // One a loaded xref brought in is the drawing's own once the drawing references it.
@@ -191,7 +193,8 @@ async function xrefFor(
     block = attachXref(b, ctx.model, file, overlay);
   });
   await loadAttached(ctx, [block]);
-  return ctx.model.tables.blockRecords.get(block)!;
+  const r = ctx.model.tables.blockRecords.get(block)!;
+  return yield* askDrawingUnits(ctx, r, r.name);
 }
 
 /** The handles of the drawing's xrefs. */
@@ -262,7 +265,8 @@ async function* xattachDialog(ctx: CommandContext, overlay?: boolean): Sub<void>
     note = problemOf(answer);
     if (note) continue;
     lastSettings.set(ctx.model, settings);
-    const r = await xrefFor(ctx, answer.file, settings.overlay);
+    const r = yield* xrefFor(ctx, answer.file, settings.overlay);
+    if (!r) return;
     const ucs = currentUcs(ctx);
     const s = settings.scale;
     const uniform = settings.uniformScale || r.scalable === false;
@@ -314,7 +318,8 @@ export async function* dashXrefAttach(ctx: CommandContext, overlay: boolean): Su
     return;
   }
   lastFile.set(ctx.model, reply.xrefFile.fileName);
-  const r = await xrefFor(ctx, reply.xrefFile, overlay);
+  const r = yield* xrefFor(ctx, reply.xrefFile, overlay);
+  if (!r) return;
   yield* insertBlock(ctx, r, { explode: false, uniform: r.scalable === false, xref: true });
 }
 
