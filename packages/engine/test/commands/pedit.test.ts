@@ -421,6 +421,27 @@ describe('PEDIT Multiple', () => {
     expect(space().filter((e) => e.geom.kind === 'LWPOLYLINE')).toHaveLength(3);
   });
 
+  it('closes a collinear gap within the fuzz distance with the default Jointype (M11-10, D-004)', async () => {
+    // Finding D-004: PLINE 0,0 10,0 and LINE 10.5,0 20,0, PEDIT M, both, Y, J, fuzz 1 said
+    // "0 segments added to polyline" and left them apart.
+    const { bus, log, space } = setup([
+      lw([
+        [0, 40],
+        [10, 40],
+      ]),
+      { kind: 'LINE', start: { x: 10.5, y: 40 }, end: { x: 20, y: 40 } },
+    ]);
+    await bus.script(['PEDIT', 'M', 'W', '-1,39', '21,41', '', 'Y', 'J', '1']);
+    expect(log).toContain('1 segments added to polyline');
+    const polys = space().filter((e) => e.geom.kind === 'LWPOLYLINE');
+    expect(polys.map((p) => xy(p.geom))).toContainEqual([
+      [0, 40],
+      [10.5, 40],
+      [20, 40],
+    ]);
+    await bus.script(['']);
+  });
+
   it('turns every polyline chosen into a spline, fit or back', async () => {
     const { bus, space } = setup([
       lw([

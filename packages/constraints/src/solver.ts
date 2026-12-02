@@ -124,6 +124,16 @@ export function constraintSolver(gcs: PlaneGcs): ConstraintSolver {
       if (!r.ok || !r.parameters?.length) return r;
       return { ...r, expressions: expressionsOf(model, r.parameters) };
     },
+    status(constraints, dimensions, lookup, tolerance, entities) {
+      const model = modelOf(gcs, tolerance, constraints, dimensions);
+      const d = model.diagnose(lookup, entities ? new Set(entities) : undefined);
+      return {
+        dofs: d.dofs,
+        constraints: d.constraints,
+        conflicting: d.conflicting.length,
+        redundant: d.redundant.length,
+      };
+    },
     parameters(dimensions) {
       const table = parameterTableOf(dimensions);
       // AutoCAD's two groups: the dimensional constraints' parameters, then the user parameters.
