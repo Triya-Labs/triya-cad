@@ -5,7 +5,8 @@
 // user-defined lines. Part 2: the rectangle hatched again on a layer -HATCH makes, in green,
 // 40% transparent, its boundaries kept as polylines. Part 3: the spline's area filled with an
 // inverted spherical gradient, red to a true colour, at 30° and not centred, and the rectangle
-// hatched once more with a pale blue background colour. The drawing is saved as AC1032 DXF
+// hatched once more with a pale blue background colour, in AutoCAD's ANSI31 (M11-12: an alias
+// of TRIYA_LINES45, so the same lines, kept under the name ANSI31). The drawing is saved as AC1032 DXF
 // (DEC-047) and read back by acad-ts: each hatch maps back as it was made, its loops' edges of
 // the same types, still drawn behind its boundary (HPDRAWORDER, a SORTENTSTABLE entry), the
 // gradient and the background colour (HATCHBACKGROUNDCOLOR xdata) as they were made.
@@ -112,7 +113,8 @@ describe('HATCH on the public corpus (M4-07)', () => {
         ...[at(10, 10), ''],
         ...['-HATCH', 'A', 'R', 'N', '', 'P', 'G', 'GR_INVSPH', '30', 'N'],
         ...['CO', '1', 'T', '10,20,30', at(150, 20), ''],
-        ...['-HATCH', 'P', 'TRIYA_LINES45', '', '', 'CO', '.', 'T', '200,220,240', at(10, 10), ''],
+        // AutoCAD's ANSI31 (M11-12): TRIYA_LINES45's lines, saved under the name typed.
+        ...['-HATCH', 'P', 'ANSI31', '', '', 'CO', '.', 'T', '200,220,240', at(10, 10), ''],
       ];
       for (const answer of script) await bus.submit(answer);
       expect(bus.promptText, f.path).toBe('Command:');
@@ -133,8 +135,15 @@ describe('HATCH on the public corpus (M4-07)', () => {
         ['_USER', 0],
         ['_USER', 0],
         ['SOLID', 1],
-        ['TRIYA_LINES45', 1],
+        ['ANSI31', 1],
       ]);
+      const ansi = hatches[5]!.geom;
+      const across = (lines: readonly HatchGeometry['patternLines'][number][]) =>
+        rounded(lines.map(({ angle, offset, dashes }) => ({ angle, offset, dashes })));
+      const placement = { angle: ansi.patternAngle, scale: ansi.patternScale };
+      expect(across(ansi.patternLines), f.path).toEqual(
+        across(patternLines(library.get('TRIYA_LINES45')!, placement)),
+      );
       expect(hatches[4]!.geom.gradient).toMatchObject({ name: 'INVSPHERICAL', shift: 1 });
       expect(hatches[5]!.geom.background).toEqual({ kind: 'rgb', r: 200, g: 220, b: 240 });
       const rectangle = [...model.entities()].find(
