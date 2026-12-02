@@ -647,11 +647,11 @@ export abstract class DxfSectionWriterBase {
     this._writer.writeVector(210, dim.normal, dimMap);
     this._writer.write(3, dim.style?.name ?? '', dimMap);
 
-    if (dim instanceof DimensionAligned) {
-      this._writeDimensionAligned(dim, map);
-    }
+    // DimensionLinear extends DimensionAligned: one branch, or AcDbAlignedDimension came twice.
     if (dim instanceof DimensionLinear) {
       this._writeDimensionLinear(dim, map);
+    } else if (dim instanceof DimensionAligned) {
+      this._writeDimensionAligned(dim, map);
     }
     if (dim instanceof DimensionRadius) {
       this._writeDimensionRadius(dim, map);
@@ -681,6 +681,9 @@ export abstract class DxfSectionWriterBase {
     this._writer.write(DxfCode.Subclass, DxfSubclassMarker.alignedDimension);
     this._writer.writeVector(13, dim.firstPoint, subclass);
     this._writer.writeVector(14, dim.secondPoint, subclass);
+    // A rotated dimension's angle comes here, before its AcDbRotatedDimension marker (DXF
+    // reference, DIMENSION, "Linear and Rotated Dimension Group Codes"), as AutoCAD writes it.
+    if (dim instanceof DimensionLinear) this._writer.write(50, MathHelper.radToDegRoundTrip(dim.rotation));
     // The oblique angle of the extension lines is optional and only stated when set (DXF
     // reference, DIMENSION: "Linear dimension types with an oblique angle have an optional
     // group code 52"), as AutoCAD writes it, in degrees.
@@ -689,9 +692,7 @@ export abstract class DxfSectionWriterBase {
 
   private _writeDimensionLinear(dim: DimensionLinear, map: DxfMap): void {
     this._writeDimensionAligned(dim, map);
-    const subclass = map.subClasses.get(DxfSubclassMarker.linearDimension);
     this._writer.write(DxfCode.Subclass, DxfSubclassMarker.linearDimension);
-    this._writer.write(50, dim.rotation, subclass);
   }
 
   private _writeDimensionRadius(dim: DimensionRadius, map: DxfMap): void {
