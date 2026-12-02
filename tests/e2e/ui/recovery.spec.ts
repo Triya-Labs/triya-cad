@@ -334,8 +334,12 @@ test('the start screen pictures each recent drawing as last autosaved or closed 
   const { page } = p;
   try {
     await p.open(DXF32);
-    // Opened, it is listed with no picture yet.
-    await expect.poll(() => recentPictures(page)).toEqual([{ name: NAME }]);
+    // Opened, it is listed, and pictured once drawn (M11-08, B-005): a drawing looked at and
+    // left without a save still has its picture.
+    await expect
+      .poll(async () => (await recentPictures(page))[0]?.digest, { timeout: 15_000 })
+      .toBeDefined();
+    const opened = (await recentPictures(page))[0]!.digest;
     await page.screenshot({ path: test.info().outputPath('1-drawing-open.png') });
 
     // An edit is autosaved within 5 s, and the drawing is pictured then.
@@ -343,7 +347,7 @@ test('the start screen pictures each recent drawing as last autosaved or closed 
     await expect.poll(() => snapshots(page), { timeout: 10_000 }).toHaveLength(1);
     await expect
       .poll(async () => (await recentPictures(page))[0]?.digest, { timeout: 10_000 })
-      .toBeDefined();
+      .not.toBe(opened);
     const autosaved = (await recentPictures(page))[0]!.digest;
 
     // Closed with its changes thrown away, it keeps the picture of its last autosave.

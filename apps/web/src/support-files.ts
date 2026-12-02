@@ -235,18 +235,35 @@ export class SupportFileStore {
   }
 
   async add(name: string, bytes: Uint8Array): Promise<void> {
-    const r = this.#kind.read(name, bytes);
-    if ('error' in r) {
-      this.#update({ error: r.error });
-      return;
+    await this.addAll([{ name, bytes }]);
+  }
+
+  /**
+   * Adds files picked or dropped together, one after the other, then says what became of each
+   * (M11-08, B-009): the notices of those added, and the reason of each one refused, so no
+   * file's refusal is lost behind a later file's success.
+   */
+  async addAll(files: readonly StoredSupportFile[]): Promise<void> {
+    const notices: string[] = [];
+    const errors: string[] = [];
+    for (const f of files) {
+      const r = await this.#addOne(f.name, f.bytes);
+      if (r.notice !== undefined) notices.push(r.notice);
+      if (r.error !== undefined) errors.push(r.error);
     }
+    this.#update({
+      ...(notices.length > 0 && { notice: notices.join(' ') }),
+      ...(errors.length > 0 && { error: errors.join(' ') }),
+    });
+  }
+
+  async #addOne(name: string, bytes: Uint8Array): Promise<{ notice?: string; error?: string }> {
+    const r = this.#kind.read(name, bytes);
+    if ('error' in r) return { error: r.error };
     if (this.#kind.verify) {
       this.#update({ notice: `Checking ${name}…` });
       const problem = await this.#kind.verify(name, bytes);
-      if (problem !== undefined) {
-        this.#update({ error: problem });
-        return;
-      }
+      if (problem !== undefined) return { error: problem };
     }
     const key = keyOf(name);
     const old = this.#entries.find((e) => e.key === key);
@@ -256,13 +273,13 @@ export class SupportFileStore {
       ...this.#entries.filter((e) => e !== old),
       { name, bytes, key, summary: r.summary },
     ]);
-    this.#update({ notice: r.notice });
     try {
       if (old && old.name !== name) await this.#persistence.remove(old.name);
       await this.#persistence.put({ name, bytes });
     } catch {
-      this.#update({ error: `${name} ${KEEP_FAILED}.` });
+      return { notice: r.notice, error: `${name} ${KEEP_FAILED}.` };
     }
+    return { notice: r.notice };
   }
 
   async remove(name: string): Promise<void> {

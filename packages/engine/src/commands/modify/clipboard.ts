@@ -28,10 +28,18 @@
 // unitless drawing is in (PRD FR-F9: "insert scales by unit ratio with prompt when unitless";
 // M3-09), Enter keeping AutoCAD's way (Unitless, nothing scaled). The answer is for that paste
 // only: the drawing's INSUNITS is not changed (UNITS sets it).
+//
+// A paste scaled into other units says so in one line (M11-08, B-002), and PASTECLIP and
+// PASTEORIG keep pasted dimensions true and legible: the dimension styles they bring in are
+// scaled to match (`pasteObjects`' sizes), and the dimensions regenerated, as SCALE regenerates
+// one (M2-10 part 3), so their text states what they measure in the drawing's units. PASTEBLOCK's
+// block stays in the source's units, its reference scaled, so its dimensions and styles stay as
+// they were.
 import type { Box } from '../../geom/bounds';
 import type { Vec2 } from '../../geom/types';
 import {
   copyToClipboard,
+  dimStylesBroughtIn,
   pasteAsBlock,
   pasteObjects,
   pasteScale,
@@ -39,7 +47,7 @@ import {
 } from '../../edit/clipboard';
 import { point, scaleAbout } from '../../edit/similarity';
 import { transformGeometry } from '../../edit/transform';
-import { eraseObjects, refusalMessages } from '../../edit/edit';
+import { eraseObjects, refusalMessages, type EditReport } from '../../edit/edit';
 import type { EntityId } from '../../model/entity-ids';
 import type { Handle } from '../../model/handle';
 import type { EntityGeometry, MTextGeometry } from '../../model/types';
@@ -54,6 +62,9 @@ import { currentProps } from '../../properties/current';
 import { insUnitsOf } from '../../model/units';
 import type { Prompt, PromptAnswer } from '../prompt';
 import { loadPastedXrefs, xrefHandles } from '../xref-attach';
+import { INSUNITS_NAMES } from '../drawing-units';
+import { formatNumber } from '../units';
+import { regenerateDimensions } from './dimensions';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
 
@@ -291,6 +302,33 @@ async function* pasteUnits(
   return from === 0 ? { clip: { ...clip, insUnits: code } } : { clip, units: code };
 }
 
+/**
+ * The line a paste into other units ends with (M11-08, B-002): what it was scaled by, from what
+ * units to what, and the dimension styles it brought in scaled to match (`styles`; those with a
+ * DIMSCALE of 0 are not scaled). Nothing for a paste that was not scaled.
+ */
+function unitsNote(
+  ctx: CommandContext,
+  clip: Clipboard,
+  units: number | undefined,
+  styles: readonly string[],
+): void {
+  const k = pasteScale(ctx.model, clip, units);
+  if (k === 1) return;
+  const name = (code: number) => INSUNITS_NAMES[code] ?? 'Unitless';
+  const from = name(clip.insUnits ?? 0);
+  const to = name(units ?? insUnitsOf(ctx.model));
+  const scaled = styles.filter((n) => {
+    const s = clip.tables.dimStyles?.find((d) => d.name === n);
+    return s?.vars['DIMSCALE'] !== 0;
+  });
+  const match =
+    scaled.length === 0
+      ? ''
+      : `; dimension ${scaled.length === 1 ? 'style' : 'styles'} ${scaled.join(', ')} scaled to match`;
+  ctx.message(`Scaled by ${formatNumber(k, 4)} from ${from} to ${to}${match}.`);
+}
+
 /** "Specify insertion point:" with the Clipboard's objects at the cursor. */
 async function* insertionPoint(
   ctx: CommandContext,
@@ -375,7 +413,13 @@ export function pasteClipCommand(): CommandDef {
       const mode = await parameterCopyModeOf(ctx, carrying);
       const solve: Handle[] = [];
       const carry = { mode, sameDrawing: found.sameDrawing, solve };
-      ctx.edit((b) => pasteObjects(b, ctx.model, paste.clip, ctx.space, at, paste.units, carry));
+      const styles = dimStylesBroughtIn(ctx.model, paste.clip);
+      let report: EditReport | undefined;
+      ctx.edit((b) => {
+        report = pasteObjects(b, ctx.model, paste.clip, ctx.space, at, paste.units, carry, true);
+      });
+      await regenerateDimensions(ctx, report?.regenerate ?? []);
+      unitsNote(ctx, paste.clip, paste.units, styles);
       await solvePasted(ctx, solve);
       await loadPastedXrefs(ctx, before);
     },
@@ -396,6 +440,7 @@ export function pasteBlockCommand(): CommandDef {
       const props = currentProps(ctx.model);
       const before = xrefHandles(ctx);
       ctx.edit((b) => pasteAsBlock(b, ctx.model, paste.clip, ctx.space, props, at, paste.units));
+      unitsNote(ctx, paste.clip, paste.units, []);
       await loadPastedXrefs(ctx, before);
     },
   };
@@ -419,7 +464,13 @@ export function pasteOrigCommand(): CommandDef {
       const mode = await parameterCopyModeOf(ctx, clip.constraints !== undefined);
       const solve: Handle[] = [];
       const carry = { mode, sameDrawing: false, solve };
-      ctx.edit((b) => pasteObjects(b, ctx.model, clip, ctx.space, clip.base, units, carry));
+      const styles = dimStylesBroughtIn(ctx.model, clip);
+      let report: EditReport | undefined;
+      ctx.edit((b) => {
+        report = pasteObjects(b, ctx.model, clip, ctx.space, clip.base, units, carry, true);
+      });
+      await regenerateDimensions(ctx, report?.regenerate ?? []);
+      unitsNote(ctx, clip, units, styles);
       await solvePasted(ctx, solve);
       await loadPastedXrefs(ctx, before);
     },

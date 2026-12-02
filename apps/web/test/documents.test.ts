@@ -5,6 +5,7 @@ import type { OpenResult } from '@triya/io';
 import { describe, expect, it } from 'vitest';
 import {
   DocumentStore,
+  alreadyOpen,
   inLayout,
   inPaperSpace,
   layoutsOf,
@@ -14,6 +15,7 @@ import {
   viewportMaximized,
   type OpenDocument,
 } from '../src/documents';
+import { drawingFile, type SaveHandle } from '../src/save';
 
 const opened = {} as OpenResult;
 
@@ -328,5 +330,56 @@ describe('the Block Editor', () => {
     // Closing a closed editor changes nothing.
     s.closeBlockEditor(id);
     expect(doc().block).toBe('58');
+  });
+});
+
+// M11-08 (B-001): opening a file that is already open shows its tab instead of a second copy
+// that could be edited and saved over the first (AutoCAD 2024 opens such a file read-only; one
+// editable copy is what matters). The file is the same when its handle `isSameEntry` the open
+// drawing's: the one it was opened from, or the one its last Save As wrote.
+describe('alreadyOpen (M11-08, B-001)', () => {
+  /** A file handle that is the same entry as another of the same path. */
+  const handle = (path: string, same = true): SaveHandle & { path: string } => ({
+    kind: 'file',
+    name: path.split('/').at(-1)!,
+    path,
+    getFile: () => Promise.resolve(new Blob()),
+    ...(same && {
+      isSameEntry: (other: SaveHandle) =>
+        Promise.resolve((other as { path?: string }).path === path),
+    }),
+  });
+  const withFiles = (...files: (SaveHandle | undefined)[]) => {
+    const s = new DocumentStore();
+    files.forEach((h, i) => {
+      s.startOpening(`d${i}.dxf`);
+      const file = h
+        ? drawingFile(new Uint8Array(), { format: 'dxf', version: 'AC1032' }, h)
+        : undefined;
+      s.opened(`d${i}.dxf`, opened, '1F', file);
+    });
+    return s.getSnapshot().docs;
+  };
+
+  it('finds the drawing open from the same file', async () => {
+    const docs = withFiles(undefined, handle('/a/pipe-rack.dxf'), handle('/b/pipe-rack.dxf'));
+    expect((await alreadyOpen(docs, handle('/a/pipe-rack.dxf')))?.name).toBe('d1.dxf');
+    expect((await alreadyOpen(docs, handle('/b/pipe-rack.dxf')))?.name).toBe('d2.dxf');
+    // Another file of the same name is another drawing.
+    expect(await alreadyOpen(docs, handle('/c/pipe-rack.dxf'))).toBeUndefined();
+  });
+
+  it('finds nothing where the browser cannot tell (no isSameEntry)', async () => {
+    const docs = withFiles(handle('/a/pipe-rack.dxf', false));
+    expect(await alreadyOpen(docs, handle('/a/pipe-rack.dxf', false))).toBeUndefined();
+  });
+
+  it('takes a handle the browser refuses to compare as another file', async () => {
+    const refusing: SaveHandle = {
+      ...handle('/a/x.dxf'),
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    };
+    const docs = withFiles(handle('/a/x.dxf'));
+    expect(await alreadyOpen(docs, refusing)).toBeUndefined();
   });
 });

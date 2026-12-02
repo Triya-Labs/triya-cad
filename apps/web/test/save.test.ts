@@ -148,13 +148,64 @@ describe('saveDrawing', () => {
     });
   });
 
-  it('QSAVE of an older DXF goes to Save As too', async () => {
+  // M11-08 (B-003): the original's own name suggested meant one Enter in its folder replaced
+  // it; a new name keeps it (PRD FR-F2), and the save says so.
+  it('QSAVE of an older DXF goes to Save As a new name, and says the original is kept', async () => {
     const old = handle('old.dxf');
-    const e = env(handle('old.dxf').h);
+    const e = env(handle('old-2018.dxf').h);
     const file = drawingFile(BYTES, { format: 'dxf', version: 'AC1009' }, old.h);
-    await saveDrawing('old.dxf', file, CHANGES, 'qsave', e);
-    expect(e.pick).toHaveBeenCalledWith('old.dxf');
+    expect(file.older).toBe('AutoCAD R12');
+    const r = await saveDrawing('old.dxf', file, CHANGES, 'qsave', e);
+    expect(e.pick).toHaveBeenCalledWith('old-2018.dxf');
     expect(old.h.createWritable).not.toHaveBeenCalled();
+    expect(r).toMatchObject({
+      ok: true,
+      name: 'old-2018.dxf',
+      note: 'Saved old-2018.dxf as an AutoCAD 2018 DXF; old.dxf, an AutoCAD R12 DXF, is kept as it was.',
+      file: { inPlace: true },
+    });
+    // The new file is an AC1032 DXF: no more notes.
+    if (!r.ok) throw new Error(r.message);
+    expect(r.file.older).toBeUndefined();
+    const again = await saveDrawing('old-2018.dxf', r.file, CHANGES, 'qsave', env());
+    expect(again).not.toHaveProperty('note');
+  });
+
+  it('an older DXF replaced by the drafter’s own choice is not said to be kept', async () => {
+    const old = handle('old.dxf');
+    const same = { ...handle('old.dxf').h, isSameEntry: () => Promise.resolve(true) };
+    const file = drawingFile(BYTES, { format: 'dxf', version: 'AC1015' }, old.h);
+    const r = await saveDrawing('old.dxf', file, CHANGES, 'qsave', env(same));
+    expect(r).toMatchObject({ ok: true, name: 'old.dxf' });
+    expect(r).not.toHaveProperty('note');
+  });
+
+  it('an older DXF downloaded without File System Access gets the new name too', async () => {
+    const e = env('none');
+    const file = drawingFile(BYTES, { format: 'dxf', version: 'AC1027' }, undefined);
+    const r = await saveDrawing('old.dxf', file, CHANGES, 'qsave', e);
+    expect(e.downloads.map(([n]) => n)).toEqual(['old-2018.dxf']);
+    expect(r).toMatchObject({
+      note: 'Saved old-2018.dxf as an AutoCAD 2018 DXF; old.dxf, an AutoCAD 2013 DXF, is kept as it was.',
+    });
+  });
+
+  // M11-08 (B-008): saves write ASCII DXF; over a binary one in place, the save says so.
+  it('QSAVE over a binary AC1032 DXF writes ASCII and says so', async () => {
+    const binary = new TextEncoder().encode('AutoCAD Binary DXF\r\n\x1a\0');
+    const { h } = handle('b.dxf');
+    const file = drawingFile(binary, AC1032, h);
+    expect(file.binary).toBe(true);
+    const r = await saveDrawing('b.dxf', file, CHANGES, 'qsave', env());
+    expect(r).toMatchObject({
+      ok: true,
+      name: 'b.dxf',
+      note: 'Saved b.dxf as an ASCII DXF; it was a binary DXF.',
+    });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.file.binary).toBeUndefined();
+    // An ASCII one saves with the usual "Saved b.dxf."
+    expect(drawingFile(BYTES, AC1032, h).binary).toBeUndefined();
   });
 
   it('Save As always asks, even for a file it could save in place', async () => {
