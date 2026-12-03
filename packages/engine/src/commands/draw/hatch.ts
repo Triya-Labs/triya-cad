@@ -41,6 +41,7 @@
 //   says to use its millimetre patterns in inches.
 // - LAyer names a layer the drawing may not have yet: the hatch makes it, as AutoCAD's HPLAYER
 //   does ("Values that are not already defined in the drawing will create a new layer").
+import { addAngles } from '../../geom/angle';
 import type { Box } from '../../geom/bounds';
 import { boxesOverlap, curveBounds } from '../../geom/bounds';
 import type { Curve } from '../../geom/curves';
@@ -755,5 +756,5 @@ export function userLines(
     offset: { x: -Math.sin(a) * spacing, y: Math.cos(a) * spacing },
     dashes: [],
   });
-  return double ? [family(angle), family(angle + Math.PI / 2)] : [family(angle)];
+  return double ? [family(angle), family(addAngles(angle, Math.PI / 2))] : [family(angle)];
 }

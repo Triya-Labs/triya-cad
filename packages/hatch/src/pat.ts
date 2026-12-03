@@ -10,7 +10,13 @@
 // delta-x along the line and delta-y across it, measured in the line's own direction; dashes
 // are positive, gaps negative, dots zero, and no dashes is a continuous line.
 
-import type { HatchPatternLine, Vec2 } from '@triya/engine';
+import {
+  addAngles,
+  angleDegrees,
+  degreesToRadians,
+  type HatchPatternLine,
+  type Vec2,
+} from '@triya/engine';
 
 export interface PatLine {
   /** Degrees, as written. */
@@ -137,8 +143,11 @@ export function patternLines(p: PatPattern, at: PatternPlacement): HatchPatternL
     x: v.x * c - v.y * s,
     y: v.x * s + v.y * c,
   });
+  // Added in degrees, as the file states them (M11-29): 45° + 30° in radians saved as 53 =
+  // 74.99999999999999.
+  const turned = angleDegrees(at.angle);
   return p.lines.map((l) => {
-    const a = (l.angle * Math.PI) / 180 + at.angle;
+    const a = degreesToRadians(l.angle + turned);
     const base = turn({ x: l.origin.x * at.scale, y: l.origin.y * at.scale }, cos, sin);
     return {
       angle: a,
@@ -166,5 +175,5 @@ export function userDefinedLines(
     offset: { x: -Math.sin(a) * spacing, y: Math.cos(a) * spacing },
     dashes: [],
   });
-  return double ? [family(angle), family(angle + Math.PI / 2)] : [family(angle)];
+  return double ? [family(angle), family(addAngles(angle, Math.PI / 2))] : [family(angle)];
 }
