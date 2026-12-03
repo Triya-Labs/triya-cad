@@ -1,5 +1,6 @@
 // A hatch's pattern lines laid out again (M2-35 part 3), shared by the Properties palette's
 // Angle and Scale rows and the hatch grip's Hatch Angle and Hatch Scale (M3-05 part 3).
+import { addAngles } from '../geom/angle';
 import type { Vec2 } from '../geom/types';
 import type { HatchPatternLine } from '../model/types';
 
@@ -19,7 +20,8 @@ export function relaidLines(
   return lines.map((l) => {
     const d = t({ x: l.base.x - o.x, y: l.base.y - o.y });
     return {
-      angle: l.angle + by,
+      // In degrees (M11-29), so a 45° line turned by 30° saves as 75°.
+      angle: addAngles(l.angle, by),
       base: { x: o.x + d.x, y: o.y + d.y },
       offset: t(l.offset),
       dashes: l.dashes.map((x) => x * k),

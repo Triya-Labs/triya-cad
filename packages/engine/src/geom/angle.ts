@@ -14,6 +14,35 @@ export function normalizeAngle(theta: number): number {
 }
 
 /**
+ * Degrees to radians as a DXF reader turns a file's degrees into radians (acad-ts
+ * `MathHelper.degToRad`), so the writer finds the same degrees again for the result.
+ */
+export function degreesToRadians(degrees: number): number {
+  return degrees * (Math.PI / 180);
+}
+
+/**
+ * The degrees an angle stands for: the value of 15 significant digits when it maps back to θ by
+ * the reader's conversion (`degreesToRadians`) or the command line's (`(d · π) / 180`,
+ * `parseAngleValue`), which differ in the last bit for some angles; otherwise θ's plain degrees.
+ */
+export function angleDegrees(theta: number): number {
+  const degrees = theta * (180 / Math.PI);
+  const short = Number(degrees.toPrecision(15));
+  return degreesToRadians(short) === theta || (short * Math.PI) / 180 === theta ? short : degrees;
+}
+
+/**
+ * θ + φ, added in degrees (M11-29): a pattern line's angle and the hatch angle, 45° and a typed
+ * 30°, added in radians are not the radians a reader makes of 75°, and the save wrote DXF 53 =
+ * 74.99999999999999 (F-009). An angle with nothing added to it stays as it is.
+ */
+export function addAngles(theta: number, phi: number): number {
+  if (phi === 0) return theta;
+  return degreesToRadians(angleDegrees(theta) + angleDegrees(phi));
+}
+
+/**
  * Counter-clockwise sweep from `start` to `end`, in (0, 2π]. Equal angles mean a full turn:
  * a DXF ARC from 0° to 360° or an ELLIPSE from 0 to 2π is closed, and AutoCAD has no
  * zero-length arcs.

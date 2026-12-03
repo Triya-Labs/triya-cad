@@ -113,6 +113,22 @@ describe('patternLines', () => {
     expect([round(l!.offset.x), round(l!.offset.y)]).toEqual([-4, 1]);
     expect(l!.dashes).toEqual([2, -1, 0]);
   });
+
+  it('adds the line’s angle to the hatch angle in degrees (M11-29)', () => {
+    // F-009: TRIYA_LINES45 at a typed 30° saved DXF 53 = 74.99999999999999, the sum in radians
+    // not being the radians a reader makes of 75 (`75 * (π / 180)`, acad-ts `degToRad`).
+    const lines45 = bundledPatterns().get('TRIYA_LINES45')!;
+    const [l] = patternLines(lines45, { angle: (30 * Math.PI) / 180, scale: 1 });
+    expect(l!.angle).toBe(75 * (Math.PI / 180));
+    for (const p of bundledPatterns().patterns()) {
+      for (let h = 0; h < 360; h += 7) {
+        const placed = patternLines(p, { angle: (h * Math.PI) / 180, scale: 1 });
+        expect(placed.map((x) => x.angle)).toEqual(
+          p.lines.map((x) => (x.angle + h) * (Math.PI / 180)),
+        );
+      }
+    }
+  });
 });
 
 describe('userDefinedLines', () => {
@@ -124,6 +140,11 @@ describe('userDefinedLines', () => {
     expect(a!.angle).toBe(0);
     expect(b!.angle).toBeCloseTo(Math.PI / 2, 15);
     expect([round(b!.offset.x), round(b!.offset.y)]).toEqual([-2, 0]);
+  });
+
+  it('turns the second family by 90° in degrees (M11-29)', () => {
+    const [, b] = userDefinedLines((30 * Math.PI) / 180, 2, true);
+    expect(b!.angle).toBe(120 * (Math.PI / 180));
   });
 });
 
