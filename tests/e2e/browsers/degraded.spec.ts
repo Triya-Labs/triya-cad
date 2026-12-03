@@ -15,6 +15,7 @@ import {
   expectShown,
   openWithPicker,
 } from '../app/page';
+import { gotoApp } from '../app/goto';
 import { serveBuild, type StaticApp } from '../app/static';
 import { expectTitleBarSteady } from '../app/title-bar';
 
@@ -76,7 +77,7 @@ test('the first-run notice names what this browser does differently, until it is
   page,
   browserName,
 }) => {
-  await page.goto(app.url);
+  await gotoApp(page, app.url);
   const n = notice(page);
   await expect(n).toBeVisible();
   await expect(n).toContainText('Chrome or Edge');
@@ -118,13 +119,13 @@ test('the first-run notice names what this browser does differently, until it is
 // M10-10: a click on Open that ended on a disabled Save, slid under the pointer by the offline
 // status's label changing width, opened no picker in Firefox.
 test("the title bar's buttons stay put while the offline status changes", async ({ page }) => {
-  await page.goto(app.url);
+  await gotoApp(page, app.url);
   await expectTitleBarSteady(page);
 });
 
 test('opens a drawing, edits it and saves it as a download', async ({ page, browserName }) => {
   test.setTimeout(90_000);
-  await page.goto(app.url);
+  await gotoApp(page, app.url);
   await dismissNotice(page);
   await openWithPicker(page, DWG);
   await expectShown(page, path.basename(DWG));
@@ -168,7 +169,7 @@ async function readPdf(d: Download) {
 
 test('plots the drawing to a PDF that downloads', async ({ page, browserName }) => {
   test.setTimeout(90_000);
-  await page.goto(app.url);
+  await gotoApp(page, app.url);
   await dismissNotice(page);
   await openWithPicker(page, DWG);
   await expectShown(page, path.basename(DWG));

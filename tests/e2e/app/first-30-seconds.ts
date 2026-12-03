@@ -17,6 +17,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ChangeSet, Entity, EntityId, MTextGeometry } from '@triya/engine';
 import fs from 'node:fs';
 import path from 'node:path';
+import { gotoApp } from './goto';
 import { DXF, activeCanvas, expectInputsRead, expectShown, openWithPicker } from './page';
 import { startApp } from './server';
 
@@ -116,7 +117,7 @@ const SELECT = 'Select objects:';
  * plan, 160 × 100 units from (1000000, 1000000), and returns a click at canvas fractions.
  */
 async function open(page: Page, url: string, notice: boolean) {
-  await page.goto(url);
+  await gotoApp(page, url);
   if (notice) {
     const n = page.getByRole('region', { name: 'Browser compatibility' });
     await n.getByRole('button', { name: 'OK' }).click();
