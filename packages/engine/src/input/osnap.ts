@@ -23,7 +23,12 @@
 // - EXTension and PARallel follow lines acquired by hovering, as object snap tracking does
 //   (OTRACK, `track.ts`): here they offer what may be acquired, a line's nearer end with the
 //   direction out of it (EXT) and the line under the cursor with its direction once there is a
-//   base point (PAR), as `track` hits listed after the snap points (M2-04 part 2).
+//   base point (PAR), as `track` hits listed after the snap points (M2-04 part 2). An arc's
+//   nearer end is offered for EXT too, to run on round its circle (M11-16, E-007).
+// - Extended Intersection (M11-16, E-003): at an INT or APP override's point (`offerFirst`) the
+//   object under the cursor that meets nothing there is offered as the first of two (`first`);
+//   with it (`extend`), INT and APP snap to where the object under the cursor meets it, both
+//   extended, the crossing nearest the cursor, wherever that is.
 // - In a layout's paper space, the model space objects a viewport shows are snapped to as well
 //   while the cursor is inside its frame, in paper coordinates and only within the frame (the
 //   rectangle; a non-rectangular clip is taken as its frame), skipping layers frozen in it.
