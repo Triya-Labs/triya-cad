@@ -32,7 +32,7 @@ export const DEFAULT_LIBRARY: LibraryPreferences = { favorites: [], recent: [] }
 /** How many favourites are kept, and how many recent items (AutoCAD's Recent tab keeps a few). */
 export const LIBRARY_LIMITS = { favorites: 100, recent: 10 } as const;
 
-const KINDS = new Set(['flange', 'detail', 'weld', 'surface', 'notes']);
+const KINDS = new Set(['flange', 'detail', 'weld', 'surface', 'gdt', 'datum', 'notes']);
 
 function keptItem(raw: unknown): KeptLibraryItem | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
@@ -118,10 +118,12 @@ export function libraryBlockUnits(block: LibraryBlock | undefined): number | und
 
 /**
  * What Insert asks of the drawing: the block copied out added (unless the drawing has its own)
- * and inserted at the point picked, one INSERT undo step.
+ * and inserted at the point picked, one INSERT undo step; undefined for a GD&T item.
  */
 export function libraryDrop(block: LibraryBlock): DesignCenterDrop | undefined {
-  if (block.error !== undefined || block.name === '') return undefined;
+  // A GD&T item's block is its preview: Insert places its TOLERANCE (M11-19).
+  if (block.error !== undefined || block.name === '' || block.tolerance !== undefined)
+    return undefined;
   return {
     items: block.content ? [{ category: 'blocks', name: block.name, content: block.content }] : [],
     insert: { block: block.name, onScreen: true },

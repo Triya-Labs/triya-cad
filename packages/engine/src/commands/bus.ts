@@ -121,6 +121,7 @@ import type { EntityType } from '../model/types';
 import { LAYERP, layerPreviousOf } from './layer-previous';
 import { MULTIPLE } from './multiple';
 import { designCenterCommand, type DesignCenterDrop } from './design-center';
+import { toleranceCommand } from './draw/tolerance';
 import { referencePathCommand, type ReferencePathEdit } from './reference-path';
 import { constraintGripCommand, constraintTextCommand } from './constraint-grips';
 import { constraintGripAt } from '../edit/constraint-grips';
@@ -1580,6 +1581,19 @@ export class PromptBus {
     return this.#enqueue(async () => {
       if (this.#stack.length > 0) await this.#cancel();
       await this.#start(referencePathCommand(edits), false, false);
+    });
+  }
+
+  /**
+   * The library palette's Insert of a GD&T item (M11-19): the frame `text` (TOLERANCE text)
+   * placed by TOLERANCE at the location picked, one TOLERANCE undo step. A running command is
+   * cancelled first, as a palette's Insert cancels it.
+   */
+  placeTolerance(text: string): Promise<void> {
+    return this.#enqueue(async () => {
+      if (this.#stack.length > 0) await this.#cancel();
+      if (text === '') return;
+      await this.#start(toleranceCommand(text), false, false);
     });
   }
 

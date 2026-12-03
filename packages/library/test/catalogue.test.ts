@@ -47,6 +47,8 @@ describe('the library catalogue (M8-03)', () => {
       'weld-iso',
       'surface-asme',
       'surface-iso',
+      'gdt-frame',
+      'gdt-datum',
       'notes',
     ]);
     expect(libraryEntry('saddle')?.title).toBe('Saddle support');
@@ -80,10 +82,17 @@ describe('the library catalogue (M8-03)', () => {
     expect(ids('blind b16.5')).toEqual(['flange-BL']);
     expect(ids('saddle')).toEqual(['saddle']);
     expect(ids('nozzle')).toEqual(['nozzle-set-in', 'nozzle-set-on']);
-    expect(ids('iso')).toEqual(['weld-iso', 'surface-iso']);
+    expect(ids('iso')).toEqual(['weld-iso', 'surface-iso', 'gdt-frame']);
     expect(ids('2553')).toEqual(['weld-iso']);
     expect(ids('finish')).toEqual(['surface-asme', 'surface-iso']);
     expect(ids('notes')).toEqual(['notes']);
+    // G-007: the beta's searches for GD&T found nothing (M11-19).
+    expect(ids('GD&T')).toEqual(['gdt-frame', 'gdt-datum']);
+    expect(ids('feature control')).toEqual(['gdt-frame']);
+    expect(ids('geometric tolerance')).toEqual(['gdt-frame', 'gdt-datum']);
+    expect(ids('datum')).toEqual(['gdt-datum']);
+    expect(ids('flatness')).toEqual(['gdt-frame']);
+    expect(ids('y14.5')).toEqual(['gdt-frame', 'gdt-datum']);
     expect(ids('support')).toEqual(['saddle', 'leg', 'bracket', 'skirt', 'anchor-chair']);
     expect(ids('flange')).toHaveLength(6);
     expect(ids('zzz')).toEqual([]);
@@ -115,7 +124,9 @@ describe('the library catalogue (M8-03)', () => {
     const inches = libraryContext(drawing({ insUnits: 1, measurement: 'imperial' }));
     const mm = libraryContext(drawing({ insUnits: 4 }));
     const k = mm.scale / inches.scale;
-    for (const entry of LIBRARY_ENTRIES) {
+    // A frame's tolerance is the drafter's value, written as given: its default differs by
+    // units (0.1 mm, .005 in.) and is never converted (M11-19).
+    for (const entry of LIBRARY_ENTRIES.filter((e) => e.id !== 'gdt-frame')) {
       const kept = entry.defaults(inches);
       expect(rescaleLibraryItem(kept, k), entry.id).toEqual(entry.defaults(mm));
       expect(rescaleLibraryItem(kept, 1)).toBe(kept);

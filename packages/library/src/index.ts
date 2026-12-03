@@ -1,5 +1,5 @@
-// @triya/library: Pressure-vessel symbol generators (B16.5/B16.47, nozzles, supports, welds,
-// surface texture symbols and standard notes).
+// @triya/library: Pressure-vessel symbol generators (B16.5 flanges, nozzles, supports, welds,
+// surface texture symbols, GD&T feature control frames and datum symbols, standard notes).
 // Runs in Node and in a Web Worker: no DOM or browser globals (enforced by tsconfig `lib` and ESLint).
 export { B16_5_TABLES, type B165Row } from './flanges/b16-5-tables';
 export {
@@ -75,6 +75,22 @@ export {
   type SurfaceStandard,
 } from './surface/surface';
 export {
+  DATUM_SYMBOL_DEFAULTS,
+  checkDatumSymbol,
+  checkFeatureControl,
+  datumSymbolDescription,
+  datumSymbolFrame,
+  datumSymbolName,
+  datumSymbolText,
+  featureControlDefaults,
+  featureControlDescription,
+  featureControlFrame,
+  featureControlName,
+  featureControlText,
+  type DatumSymbolSpec,
+  type FeatureControlSpec,
+} from './gdt/gdt';
+export {
   STANDARD_NOTES,
   STANDARD_NOTES_DEFAULTS,
   STANDARD_NOTE_GROUPS,
@@ -108,6 +124,7 @@ export {
   libraryEntry,
   libraryItemDescription,
   libraryItemName,
+  libraryToleranceText,
   rescaleLibraryItem,
   searchLibrary,
   type LibraryAnswer,
