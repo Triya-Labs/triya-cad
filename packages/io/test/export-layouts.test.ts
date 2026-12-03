@@ -599,6 +599,24 @@ describe('LAYOUT objects', () => {
       drawing(ACadVersion.AC1014, 'dwg'),
     );
     expect(problems).toEqual([expect.stringMatching(/AC1014 has no layouts \(R2000 added them\)/)]);
+    // M11-18: SETVAR PSLTSCALE carries the header into the current layout's flags; before R2000
+    // that is the header's change alone, which saves.
+    expect(
+      refused(
+        (b, m) => {
+          const was = m.header.get('$PSLTSCALE');
+          b.setHeader('$PSLTSCALE', typeof was === 'boolean' ? !was : was === 0 ? 1 : 0);
+        },
+        drawing(ACadVersion.AC1014, 'dwg'),
+      ),
+    ).toEqual([]);
+    // A flag the header does not state is still refused.
+    expect(
+      refused(
+        (b, m) => b.updateLayout(layout(m, 'Layout1').handle, { flags: 0 }),
+        drawing(ACadVersion.AC1014, 'dwg'),
+      ),
+    ).toEqual([expect.stringMatching(/AC1014 has no layouts/)]);
   });
 
   it('refuses a layout added or removed without its block', () => {

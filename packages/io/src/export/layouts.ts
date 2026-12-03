@@ -228,6 +228,21 @@ function states(h: HeaderValue | undefined, v: HeaderValue | undefined): boolean
   return h.x === v.x && h.y === v.y && z(h) === z(v);
 }
 
+/**
+ * Whether layout `a` differs from `b` only in the PSLTSCALE and LIMCHECK bits of its flags, and
+ * the header states them as `a` has them.
+ */
+function headerFlagsOnly(b: Layout, a: Layout, header: ReadonlyMap<string, HeaderValue>): boolean {
+  if (!same({ ...b, flags: 0 }, { ...a, flags: 0 })) return false;
+  const v = HEADER.paper;
+  const bit = (n: number) => ((a.flags ?? 0) & n) !== 0;
+  return (
+    ((b.flags ?? 0) & ~3) === ((a.flags ?? 0) & ~3) &&
+    flagOn(header.get(v.ltscale)) === bit(1) &&
+    flagOn(header.get(v.check)) === bit(2)
+  );
+}
+
 /** Each header variable of the current paper layout with what it states of layout `l`. */
 function paperHeader(l: Layout): [string, HeaderValue | undefined][] {
   const v = HEADER.paper;
@@ -312,7 +327,10 @@ export function planLayouts(
       continue;
     }
     if (noLayouts) {
-      problems.push(`${label}: ${noLayouts}`);
+      // Before R2000 the paper layout is made up from the header (map/layouts.ts), so a flag
+      // change the engine carried over from $PSLTSCALE / $PLIMCHECK (M11-18) is the header's
+      // alone, which the header writer saves.
+      if (!headerFlagsOnly(b, a, model.header)) problems.push(`${label}: ${noLayouts}`);
       continue;
     }
     const out: string[] = [];
