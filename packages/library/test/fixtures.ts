@@ -11,6 +11,7 @@ import type { LibraryPart } from '../src/index';
 export const STYLE = '11';
 export const NOTES_STYLE = '12';
 export const MODEL_SPACE = '1F';
+export const DIM_STYLE = '15';
 
 const f = (v: number) => {
   const s = v.toFixed(4);
@@ -118,6 +119,8 @@ export function drawing(
           trueTypeFlags: 0,
         },
       ],
+      // The current dimension style, which sizes a GD&T frame (M11-19).
+      dimStyles: [{ handle: DIM_STYLE, name: 'Standard', vars: { DIMTXT: 2.5, DIMGAP: 0.625 } }],
       blockRecords: [
         { handle: MODEL_SPACE, name: '*Model_Space', units: 0, explodable: true, scalable: true },
       ],

@@ -261,7 +261,7 @@ const WORKFLOWS: ManualTopic = {
       items: [
         '{COMPARE} compares two versions of a drawing: a compare drawing in a new tab shows what was added, removed and changed, each in its own color, with a table of the differences.',
         'The Health palette, on the palette rail, reports what a drawing lacks or holds that Triya keeps as it is: missing fonts, patterns and reference files, and objects of other applications. {PURGE} removes what is not used. Its rail button counts the problems the drawing has, and a drawing that opens with some says so in a notice with Show Health. Fonts drawn by the bundled font made to stand in for them are listed as substituted, which is not a problem.',
-        'The {LIBRARY} palette has standard symbols and pipe flanges to insert, and your own blocks.',
+        'The {LIBRARY} palette has standard symbols, pipe flanges and GD&T feature control frames to insert, and your own blocks. A frame from the library is a {TOLERANCE} frame: double-click it to edit it.',
       ],
     },
   ],

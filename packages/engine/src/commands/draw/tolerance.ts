@@ -65,12 +65,17 @@ async function framePreview(
   return (parts ?? []).map((p) => p.geom as EntityGeometry);
 }
 
-export function toleranceCommand(): CommandDef {
+/**
+ * TOLERANCE, or with `preset` (a frame's TOLERANCE text) the library palette's GD&T item
+ * (M11-19): its frame placed as TOLERANCE places one, without the dialog, which the palette's
+ * fields stood for, as a tool palette's tool runs its command with the tool's settings.
+ */
+export function toleranceCommand(preset?: string): CommandDef {
   return {
     name: 'TOLERANCE',
     async *run(ctx) {
-      const frame = yield* toleranceDialog(ctx, EMPTY_GDT_FRAME);
-      const text = frame ? toleranceText(frame) : '';
+      const frame = preset === undefined ? yield* toleranceDialog(ctx, EMPTY_GDT_FRAME) : undefined;
+      const text = preset ?? (frame ? toleranceText(frame) : '');
       if (text === '') return;
       const style = currentStyle(ctx);
       if (!style) return;

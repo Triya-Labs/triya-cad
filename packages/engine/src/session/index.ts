@@ -792,6 +792,11 @@ export type CommandInput =
    */
   | { readonly kind: 'design-center'; readonly drop: DesignCenterDrop }
   /**
+   * The library palette's Insert of a GD&T item (M11-19): its feature control frame or datum
+   * identifier (TOLERANCE text) placed where the drafter picks (`PromptBus.placeTolerance`).
+   */
+  | { readonly kind: 'library-tolerance'; readonly text: string }
+  /**
    * The References palette's Saved Path, Browse... and Remove Path (M5-04 part 15): the references
    * given these saved paths, one XREF undo step with the loads it brings
    * (`PromptBus.referencePath`).
@@ -1298,6 +1303,8 @@ export class EngineSession {
           ...(input.drop.library === true && { library: true }),
         });
       }
+      case 'library-tolerance':
+        return this.#bus.placeTolerance(typeof input.text === 'string' ? input.text : '');
       case 'reference-path':
         // Plain data from the app: what is not a handle and a path is left out.
         return this.#bus.referencePath(

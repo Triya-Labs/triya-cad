@@ -116,6 +116,24 @@ describe('a library block inserted on screen', () => {
     const ref = [...s.model.entities()].find((e) => e.geom.kind === 'INSERT');
     expect((ref?.geom as InsertGeometry).position).toEqual({ x: 1, y: 2 });
   });
+
+  it('places a GD&T frame from the app as a library-tolerance input (M11-19)', async () => {
+    const init = sampleInit();
+    const s = new EngineSession({
+      ...init,
+      tables: { ...init.tables, dimStyles: [{ handle: 'D1', name: 'Standard', vars: {} }] },
+    });
+    // The canvas's answer: it measures no text here.
+    s.onCommand((o) => {
+      if (o.type === 'view')
+        void s.command({ kind: 'view', id: o.id, reply: { ok: false, message: 'no' } });
+    });
+    await s.command({ kind: 'library-tolerance', text: '{\\Fgdt;c}%%v0.05%%v%%v%%v%%v' });
+    await s.command({ kind: 'submit', text: '1,2' });
+    expect(s.undoState.nextUndo).toBe('TOLERANCE');
+    const frame = [...s.model.entities()].find((e) => e.geom.kind === 'TOLERANCE');
+    expect(frame?.geom).toMatchObject({ position: { x: 1, y: 2 }, style: 'D1' });
+  });
 });
 
 describe('the library preview', () => {

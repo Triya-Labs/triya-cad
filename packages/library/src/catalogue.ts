@@ -5,8 +5,10 @@
 // the drawing's own insert adds and inserts it, or names the drawing's own block when it has it.
 import {
   ChangeSetBuilder,
+  currentDimStyle,
   designCenterItem,
   previewDrawing,
+  GDT_CHARACTERISTICS,
   type Clipboard,
   type DocumentModel,
   type Handle,
@@ -31,6 +33,21 @@ import {
   type FlangeType,
 } from './flanges/b16-5';
 import { addFlangeBlock, flangeBlockName, flangeDescription } from './flanges/block';
+import {
+  DATUM_SYMBOL_DEFAULTS,
+  addToleranceBlock,
+  checkDatumSymbol,
+  checkFeatureControl,
+  datumSymbolDescription,
+  datumSymbolName,
+  datumSymbolText,
+  featureControlDefaults,
+  featureControlDescription,
+  featureControlName,
+  featureControlText,
+  type DatumSymbolSpec,
+  type FeatureControlSpec,
+} from './gdt/gdt';
 import type { FlangeView } from './flanges/draw';
 import {
   addStandardNotesBlock,
@@ -72,6 +89,10 @@ export type LibraryItem =
     }
   | { readonly kind: 'weld'; readonly spec: WeldSymbolSpec }
   | { readonly kind: 'surface'; readonly spec: SurfaceFinishSpec }
+  /** A GD&T feature control frame (M11-19), placed as a TOLERANCE. */
+  | { readonly kind: 'gdt'; readonly spec: FeatureControlSpec }
+  /** A datum feature symbol (M11-19), placed as a TOLERANCE's datum identifier. */
+  | { readonly kind: 'datum'; readonly spec: DatumSymbolSpec }
   | { readonly kind: 'notes'; readonly spec: StandardNotesSpec };
 
 /** The palette's groups, in its order. */
@@ -81,6 +102,7 @@ export const LIBRARY_GROUPS = [
   'Supports',
   'Welding',
   'Surface texture',
+  'GD&T',
   'Notes',
 ] as const;
 
@@ -187,6 +209,9 @@ function surfaceEntry(standard: SurfaceStandard): LibraryEntry {
   };
 }
 
+/** The characteristics' names, which find the feature control frame: `position`, `flatness`. */
+const GDT_CHARACTERISTIC_WORDS = GDT_CHARACTERISTICS.map((c) => c.name.toLowerCase());
+
 export const LIBRARY_ENTRIES: readonly LibraryEntry[] = [
   flangeEntry('WN', ['WN', 'welding neck', 'hub']),
   flangeEntry('SO', ['slip on']),
@@ -209,6 +234,29 @@ export const LIBRARY_ENTRIES: readonly LibraryEntry[] = [
   weldEntry('ISO'),
   surfaceEntry('ASME'),
   surfaceEntry('ISO'),
+  {
+    id: 'gdt-frame',
+    title: 'Feature control frame',
+    group: 'GD&T',
+    standard: 'ASME Y14.5',
+    keywords: [
+      'GD&T',
+      'GDT',
+      'geometric tolerance',
+      'tolerance',
+      'ISO 1101',
+      ...GDT_CHARACTERISTIC_WORDS,
+    ],
+    defaults: ({ units }) => ({ kind: 'gdt', spec: featureControlDefaults(units) }),
+  },
+  {
+    id: 'gdt-datum',
+    title: 'Datum feature symbol',
+    group: 'GD&T',
+    standard: 'ASME Y14.5',
+    keywords: ['GD&T', 'GDT', 'datum identifier', 'geometric tolerance', 'tolerance'],
+    defaults: () => ({ kind: 'datum', spec: DATUM_SYMBOL_DEFAULTS }),
+  },
   {
     id: 'notes',
     title: 'Standard notes',
@@ -251,12 +299,15 @@ export function libraryContext(model: DocumentModel): LibraryContext {
  * `item` drawn `factor` times as large: its lengths (a detail's length fields, a symbol's text
  * height, reference line, leader and extension, the notes' height and width) multiplied, so an
  * item kept from a drawing in one unit is drawn the same size in another. A flange's sizes are
- * its standard's, in inches, and stay.
+ * its standard's, in inches, and stay; a GD&T frame's size is its dimension style's, as
+ * TOLERANCE's is, and its tolerance the drafter's value (M11-19).
  */
 export function rescaleLibraryItem(item: LibraryItem, factor: number): LibraryItem {
   if (factor === 1) return item;
   switch (item.kind) {
     case 'flange':
+    case 'gdt':
+    case 'datum':
       return item;
     case 'detail': {
       const g = detailGenerator(item.generator);
@@ -311,6 +362,10 @@ export function checkLibraryItem(item: LibraryItem): string | undefined {
       return checkWeldSymbol(item.spec);
     case 'surface':
       return checkSurfaceFinish(item.spec);
+    case 'gdt':
+      return checkFeatureControl(item.spec);
+    case 'datum':
+      return checkDatumSymbol(item.spec);
     case 'notes':
       return checkStandardNotes(item.spec);
   }
@@ -328,6 +383,10 @@ export function libraryItemName(model: DocumentModel, item: LibraryItem): string
       return weldSymbolName(item.spec);
     case 'surface':
       return surfaceFinishName(item.spec);
+    case 'gdt':
+      return featureControlName(item.spec);
+    case 'datum':
+      return datumSymbolName(item.spec);
     case 'notes':
       return standardNotesBlockName(item.spec, drawingUnits(model));
   }
@@ -345,6 +404,10 @@ export function libraryItemDescription(model: DocumentModel, item: LibraryItem):
       return weldSymbolDescription(item.spec);
     case 'surface':
       return surfaceFinishDescription(item.spec);
+    case 'gdt':
+      return featureControlDescription(item.spec);
+    case 'datum':
+      return datumSymbolDescription(item.spec);
     case 'notes':
       return `Standard notes: ${item.spec.notes.length} under "${item.spec.heading}" in ${drawingUnits(model).name.toLowerCase()}`;
   }
@@ -369,15 +432,36 @@ export function addLibraryBlock(
       return addWeldSymbolBlock(b, model, item.spec);
     case 'surface':
       return addSurfaceFinishBlock(b, model, item.spec);
+    case 'gdt':
+    case 'datum':
+      return addToleranceBlock(
+        b,
+        model,
+        libraryItemName(model, item),
+        libraryItemDescription(model, item),
+        libraryToleranceText(item)!,
+      );
     case 'notes':
       return addStandardNotesBlock(b, model, item.spec);
   }
+}
+
+/** The TOLERANCE text a GD&T item places (M11-19), or undefined for an item that is a block. */
+export function libraryToleranceText(item: LibraryItem): string | undefined {
+  if (item.kind === 'gdt') return featureControlText(item.spec);
+  if (item.kind === 'datum') return datumSymbolText(item.spec);
+  return undefined;
 }
 
 /** What the palette previews and inserts for an item in a drawing. */
 export interface LibraryBlock {
   /** The block's name; '' when the item makes none. */
   readonly name: string;
+  /**
+   * For a GD&T item, the TOLERANCE text Insert places (M11-19): the block only previews it, as
+   * a frame placed as a block could not be edited with the Geometric Tolerance dialog.
+   */
+  readonly tolerance?: string;
   /** The drawing's own block of that name, which is inserted as it is. */
   readonly existing?: Handle;
   /** The block copied out, with what it names, for a drawing without it. */
@@ -392,15 +476,21 @@ export interface LibraryBlock {
  * as DesignCenter copies a block, for the drawing's engine to add as it inserts it.
  */
 export function libraryBlock(model: DocumentModel, item: LibraryItem): LibraryBlock {
+  const tolerance = libraryToleranceText(item);
   const error =
     checkLibraryItem(item) ??
-    (item.kind !== 'flange' && item.kind !== 'detail' && currentTextStyle(model) === undefined
-      ? 'The drawing has no text style'
-      : undefined);
+    (tolerance !== undefined
+      ? currentDimStyle(model) === undefined
+        ? 'The drawing has no dimension style'
+        : undefined
+      : item.kind !== 'flange' && item.kind !== 'detail' && currentTextStyle(model) === undefined
+        ? 'The drawing has no text style'
+        : undefined);
   if (error !== undefined) return { name: '', error };
   const name = libraryItemName(model, item);
   const own = blockNamed(model, name);
-  if (own && model.hasBlock(own)) return { name, existing: own };
+  if (own && model.hasBlock(own))
+    return { name, existing: own, ...(tolerance !== undefined && { tolerance }) };
   // Only the tables: the drawing's blocks are not copied, and the new one names none of them.
   const pm = previewDrawing(model, new Set());
   if (!pm) return { name: '', error: 'The drawing has no model space' };
@@ -410,7 +500,7 @@ export function libraryBlock(model: DocumentModel, item: LibraryItem): LibraryBl
   pm.apply(b.build());
   const copied = designCenterItem(pm, 'blocks', name);
   return copied
-    ? { name, content: copied.content }
+    ? { name, content: copied.content, ...(tolerance !== undefined && { tolerance }) }
     : { name: '', error: `${name} could not be copied` };
 }
 
