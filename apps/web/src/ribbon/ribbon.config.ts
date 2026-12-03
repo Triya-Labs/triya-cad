@@ -100,6 +100,13 @@ export interface RibbonTab {
   readonly panels: readonly RibbonPanel[];
 }
 
+/**
+ * A macro's pause for the drafter's answer: AutoCAD's `\`, the engine's MACRO_PAUSE (spelt out
+ * so the help pages, which read this file, need not load the engine).
+ */
+export const PAUSE = '\\';
+const P = PAUSE;
+
 /** A primary item: a large labelled button when full, small labelled when wide, an icon below. */
 const BIG: ItemSizes = { full: 'large-label', wide: 'small-label', laptop: 'icon' };
 /** A labelled item when full and wide. */
@@ -228,15 +235,37 @@ const HOME: RibbonTab = {
       items: protect([
         cmd('line', 'Line', 'line', 'LINE', BIG),
         cmd('polyline', 'Polyline', 'polyline', 'PLINE', BIG),
+        // AutoCAD 2024's Circle and Arc drop-downs, every method in its order (C-006, M11-13).
+        // Their macros pause (`P`, AutoCAD's `\`) for a point before typing an option, as
+        // `^C^C_arc \_c` does: Start, Center, End picks the start, then types C.
         split('circle', 'Circle', 'circle-cr', BIG, [
           cmd('circle-cr', 'Center, Radius', 'circle-cr', 'CIRCLE'),
+          cmd('circle-cd', 'Center, Diameter', 'circle-cd', 'CIRCLE', LABELLED, [P, 'D']),
           cmd('circle-2p', '2-Point', 'circle-2p', 'CIRCLE', LABELLED, ['2P']),
           cmd('circle-3p', '3-Point', 'circle-3p', 'CIRCLE', LABELLED, ['3P']),
           cmd('circle-ttr', 'Tan, Tan, Radius', 'circle-ttr', 'CIRCLE', LABELLED, ['T']),
+          cmd('circle-ttt', 'Tan, Tan, Tan', 'circle-ttt', 'CIRCLE', LABELLED, [
+            '3P',
+            'TAN',
+            P,
+            'TAN',
+            P,
+            'TAN',
+          ]),
         ]),
         split('arc', 'Arc', 'arc', BIG, [
           cmd('arc-3p', '3-Point', 'arc', 'ARC'),
+          cmd('arc-sce', 'Start, Center, End', 'arc-sce', 'ARC', LABELLED, [P, 'C']),
+          cmd('arc-sca', 'Start, Center, Angle', 'arc-sca', 'ARC', LABELLED, [P, 'C', P, 'A']),
+          cmd('arc-scl', 'Start, Center, Length', 'arc-scl', 'ARC', LABELLED, [P, 'C', P, 'L']),
+          cmd('arc-sea', 'Start, End, Angle', 'arc-sea', 'ARC', LABELLED, [P, 'E', P, 'A']),
+          cmd('arc-sed', 'Start, End, Direction', 'arc-sed', 'ARC', LABELLED, [P, 'E', P, 'D']),
+          cmd('arc-ser', 'Start, End, Radius', 'arc-ser', 'ARC', LABELLED, [P, 'E', P, 'R']),
           cmd('arc-cse', 'Center, Start, End', 'arc-cse', 'ARC', LABELLED, ['C']),
+          cmd('arc-csa', 'Center, Start, Angle', 'arc-csa', 'ARC', LABELLED, ['C', P, P, 'A']),
+          cmd('arc-csl', 'Center, Start, Length', 'arc-csl', 'ARC', LABELLED, ['C', P, P, 'L']),
+          // Enter at the first prompt continues from the last line or arc drawn.
+          cmd('arc-continue', 'Continue', 'arc-continue', 'ARC', LABELLED, ['']),
         ]),
         split('rectangle', 'Rectangle', 'rectangle_landscape', LABELLED, [
           cmd('rectang', 'Rectangle', 'rectangle_landscape', 'RECTANG'),
@@ -264,7 +293,8 @@ const HOME: RibbonTab = {
           cmd('ray', 'Ray', 'ray', 'RAY'),
         ]),
         split('point', 'Point', 'point', ICON, [
-          cmd('point-multiple', 'Multiple Points', 'point', 'POINT'),
+          // AutoCAD's Multiple Points repeats POINT until Esc (C-003): MULTIPLE, answered POINT.
+          cmd('point-multiple', 'Multiple Points', 'point', 'MULTIPLE', LABELLED, ['POINT']),
           cmd('divide', 'Divide', 'divide', 'DIVIDE'),
           cmd('measure', 'Measure', 'measure', 'MEASURE'),
         ]),

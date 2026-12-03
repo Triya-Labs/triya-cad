@@ -121,6 +121,11 @@ export interface CommandContext {
   /** A line on the command line ("1 found", "Invalid number of sides."). */
   message(text: string): void;
   /**
+   * MULTIPLE's (M11-13): runs the command `name` (a name, alias or dash form) once this command
+   * ends, and again each time it ends, until Esc. Says why when it cannot: an unknown name.
+   */
+  readonly repeat?: (name: string) => string | undefined;
+  /**
    * Tells the app an event LAYERNOTIFY can alert for happened in this command (M5-25): -LAYER's
    * stAte Restore, which commits as LAYER, so its undo step cannot say it restored a state.
    */

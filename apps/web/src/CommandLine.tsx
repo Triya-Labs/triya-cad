@@ -24,7 +24,9 @@ import { DRAFTING_ITEMS, drafting, type DraftingToggle } from './drafting';
 import { cycleSnap } from './canvas/registry';
 import { engines } from './engine/registry';
 import { commandLineWindow, showsInputRow } from './command-line-window';
-import { commandItems, type PaletteItem } from './palette';
+import { commandItems, ribbonSearch, type PaletteItem } from './palette';
+import { RIBBON_TABS } from './ribbon/ribbon.config';
+import { descriptionOf } from './ribbon/tooltips';
 import { OPTIONS_TABS, type OptionsTab } from './options-dialog';
 import { paletteStack } from './palette-stack';
 import { aliasFileVersion, appRegistry as registry } from './user-aliases';
@@ -203,11 +205,18 @@ export function CommandLine({
       (a) => !a.hold && commandOf(a.id) === undefined && !OWN_KEYS.has(a.id),
     );
     const toggles = DRAFTING_ITEMS.filter((i) => !actions.some((a) => a.id === i.id));
+    // The ribbon's words for the commands, and its entries that type an option (M11-13, C-008).
+    const ribbon = ribbonSearch(RIBBON_TABS, descriptionOf);
     return [
-      ...commandItems(registry, (name) => keys(`command:${name}`)).map((i): PaletteItem => ({
+      ...commandItems(
+        registry,
+        (name) => keys(`command:${name}`),
+        (name) => ribbon.words.get(name),
+      ).map((i): PaletteItem => ({
         ...i,
         group: 'Command',
       })),
+      ...ribbon.macros.filter((m) => registry.get(m.macro!.command) !== undefined),
       ...actions.map((a) =>
         withKeys({ id: a.id, kind: 'action', label: a.label, aliases: [], group: a.group }),
       ),
@@ -262,6 +271,10 @@ export function CommandLine({
     onRan?.(item.id);
     if (item.kind === 'command') {
       if (doc !== undefined) engines.command(doc, { kind: 'invoke', name: item.id });
+    } else if (item.macro) {
+      // A ribbon entry: its command, then the keys it types, as the ribbon runs it.
+      const { command: name, keys } = item.macro;
+      if (doc !== undefined) engines.command(doc, { kind: 'invoke', name, keys });
     } else if (item.id === 'history') {
       // Shown, as a palette's command shows it (F2 itself turns it over).
       if (doc !== undefined) paletteStack.set('history');

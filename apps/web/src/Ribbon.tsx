@@ -143,9 +143,9 @@ function runItem(
     return;
   }
   if (!('command' in run) || doc === undefined) return;
-  engines.command(doc, { kind: 'invoke', name: run.command });
-  // The keywords answer the command's first prompts in order, as a ribbon macro types them.
-  for (const text of run.keys ?? []) engines.command(doc, { kind: 'submit', text });
+  // The keywords answer the command's prompts in order, as a ribbon macro types them, pausing
+  // for the drafter's answer where the macro says (M11-13).
+  engines.command(doc, { kind: 'invoke', name: run.command, ...(run.keys && { keys: run.keys }) });
 }
 
 /** A mouse click leaves the focus on the page, so Enter and Space go to the command line. */

@@ -192,6 +192,32 @@ describe('ZOOM', () => {
     ]);
     expect(bus.promptText).toBe('Specify next point or [Undo]:');
   });
+
+  // C-002 (M11-13): "Press ESC or ENTER to exit" means what it says: Esc ends only the real-time
+  // pan or zoom, and the command it ran inside resumes, as AutoCAD 2024's PAN does ("To exit
+  // panning, press Enter or Esc").
+  for (const [typed, mode] of [
+    [["'P"], 'pan'],
+    [["'Z", ''], 'zoom'],
+  ] as const) {
+    it(`Esc in a transparent real-time ${typed[0]} resumes LINE`, async () => {
+      const { bus, asked, model } = setup();
+      const lines = () => [...model.entities()].filter((e) => e.type === 'LINE').length;
+      const before = lines();
+      await bus.script(['LINE', '0,0', '10,0', ...typed]);
+      expect(bus.promptText).toBe('>>Press ESC or ENTER to exit:');
+      await bus.cancel();
+      expect(asked.slice(-2)).toEqual([
+        { op: 'realtime', mode },
+        { op: 'realtime', mode: 'none' },
+      ]);
+      expect(bus.history.at(-1)).toBe('Resuming LINE command.');
+      expect(bus.command).toBe('LINE');
+      expect(bus.promptText).toBe('Specify next point or [Undo]:');
+      await bus.script(['10,10', '']);
+      expect(lines()).toBe(before + 2);
+    });
+  }
 });
 
 describe('PAN', () => {

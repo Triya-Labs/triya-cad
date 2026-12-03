@@ -11,8 +11,11 @@ import {
   rankItems,
   recentFirst,
   rememberRun,
+  ribbonSearch,
   type PaletteItem,
 } from '../src/palette';
+import { RIBBON_TABS } from '../src/ribbon/ribbon.config';
+import { descriptionOf } from '../src/ribbon/tooltips';
 
 const items: PaletteItem[] = [
   ...commandItems(builtinCommands()),
@@ -274,6 +277,8 @@ describe('palette search', () => {
       'MREDO',
       'MSPACE',
       'MTEXT',
+      // M11-13: MULTIPLE repeats a command until Esc.
+      'MULTIPLE',
       // M6-02 part 1: MVIEW (MV).
       'MVIEW',
       'NAVBAR',
@@ -495,6 +500,63 @@ describe('palette polish (M7-06 part 2)', () => {
     };
     const openSave = { ...drafting, id: 'options:opensave', keywords: ['Recently-used files'] };
     expect(rankItems([openSave, recent], 'recent')[0]).toBe(recent);
+  });
+
+  // C-008 (M11-13): a drafter searches by the ribbon's words, one or several.
+  describe("the ribbon's words", () => {
+    const ribbon = ribbonSearch(RIBBON_TABS, descriptionOf);
+    const all: PaletteItem[] = [
+      ...commandItems(builtinCommands(), undefined, (n) => ribbon.words.get(n)),
+      ...ribbon.macros,
+      { id: 'osnap', kind: 'action', label: 'Object Snap', aliases: [] },
+    ];
+    const top = (query: string) => rankItems(all, query)[0]?.label;
+
+    it('finds each of the finding’s searches', () => {
+      expect(top('zoom extents')).toBe('Zoom: Extents');
+      expect(top('match properties')).toBe('MATCHPROP');
+      expect(top('elliptical arc')).toBe('Ellipse: Elliptical Arc');
+      expect(top('dim linear')).toBe('DIMLINEAR');
+      expect(rankItems(all, 'extents').map((i) => i.label)).toContain('Zoom: Extents');
+      expect(rankItems(all, 'extents').map((i) => i.label)).toContain('ZOOM');
+      // Two-word labels still match as before.
+      expect(top('object snap')).toBe('Object Snap');
+    });
+
+    it('needs every word, each starting a word', () => {
+      expect(rankItems(all, 'zoom nosuchword')).toEqual([]);
+      expect(top('arc start end radius')).toBe('Arc: Start, End, Radius');
+      expect(top('zoom ext')).toBe('Zoom: Extents');
+      expect(
+        rankItems(all, 'circle tan')
+          .map((i) => i.label)
+          .slice(0, 2)
+          .sort(),
+      ).toEqual(['Circle: Tan, Tan, Radius', 'Circle: Tan, Tan, Tan']);
+    });
+
+    it('marks the letters of the words matched', () => {
+      const z = all.find((i) => i.label === 'Zoom: Extents')!;
+      expect(matchedLetters(z, 'zoom ext')).toEqual([0, 1, 2, 3, 6, 7, 8]);
+    });
+
+    it('lists each ribbon entry that types an option once, with its macro', () => {
+      const extents = ribbon.macros.find((m) => m.label === 'Zoom: Extents');
+      expect(extents).toMatchObject({
+        kind: 'macro',
+        group: 'Command',
+        macro: { command: 'ZOOM', keys: ['E'] },
+      });
+      expect(ribbon.macros.find((m) => m.label === 'Point: Multiple Points')?.macro).toEqual({
+        command: 'MULTIPLE',
+        keys: ['POINT'],
+      });
+      const keys = ribbon.macros.map((m) => `${m.macro!.command} ${m.macro!.keys.join(' ')}`);
+      expect(new Set(keys).size).toBe(keys.length);
+      // Every item has a unique id the list can name it by (no spaces).
+      expect(ribbon.macros.every((m) => /^ribbon:[a-z0-9-]+$/.test(m.id))).toBe(true);
+      expect(new Set(ribbon.macros.map((m) => m.id)).size).toBe(ribbon.macros.length);
+    });
   });
 
   it('lists the items run last first, newest first, while nothing is typed', () => {

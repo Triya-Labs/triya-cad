@@ -629,7 +629,11 @@ export type CommandInput =
   | { readonly kind: 'answer'; readonly answer: PromptAnswer; readonly seq?: number }
   /** Esc; a `seq` asks for a `read` output once it has been handled, as for `submit` (M2-71). */
   | { readonly kind: 'cancel'; readonly seq?: number }
-  | { readonly kind: 'invoke'; readonly name: string }
+  /**
+   * Starts a command as the ribbon and the palette do; `keys` answer its prompts as a ribbon
+   * macro types them, `MACRO_PAUSE` waiting for the drafter (M11-13).
+   */
+  | { readonly kind: 'invoke'; readonly name: string; readonly keys?: readonly string[] }
   /**
    * The Layer Properties Manager's Select Layers on the group filter `filter` (M5-07 part 9):
    * objects selected in the drawing add their layers to it, or with `replace` become its layers.
@@ -1174,7 +1178,7 @@ export class EngineSession {
         return done.finally(() => this.#emit({ type: 'read', seq }));
       }
       case 'invoke':
-        return this.#bus.invoke(input.name);
+        return this.#bus.invoke(input.name, input.keys);
       case 'layer-filter-select':
         return this.#bus.run(layerFilterSelectCommand(input.filter, input.replace));
       case 'pick': {
