@@ -13,7 +13,7 @@
 // otherwise Browse... to it. The page list shows each page's number and size (AutoCAD shows
 // thumbnails). Left out: the insertion point's Z and Help.
 import type { DialogRequest, PdfAttachEntry, PdfAttachSettings } from '@triya/engine';
-import { INSUNITS_NAMES } from '@triya/engine';
+import { degreesToRadians, INSUNITS_NAMES } from '@triya/engine';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Modal } from './AttributeDialogs';
 import { engines } from './engine/registry';
@@ -151,7 +151,7 @@ export function PdfAttachDialog({
     scaleOnScreen,
     scale: values.scale ?? s.scale,
     rotationOnScreen,
-    rotation: values.angle === undefined ? s.rotation : (values.angle * Math.PI) / 180,
+    rotation: values.angle === undefined ? s.rotation : degreesToRadians(values.angle),
   });
   const ok = () => {
     if (!valid || !pdf) return;

@@ -16,7 +16,12 @@
 //
 // Left out (commands/attdef.ts says why): Z, Annotative (shown greyed, DEC-058), and Help, as
 // Triya's other dialogs leave it.
-import type { AttdefSettings, DialogRequest, PromptAnswer } from '@triya/engine';
+import {
+  degreesToRadians,
+  type AttdefSettings,
+  type DialogRequest,
+  type PromptAnswer,
+} from '@triya/engine';
 import { useId, useState } from 'react';
 import { Modal } from './AttributeDialogs';
 import { FieldValueInput } from './FieldValueInput';
@@ -125,7 +130,7 @@ export function AttdefDialog({ doc, request }: { doc: number; request: Request }
     justify,
     style,
     height: fixed ? fixed.height : (numbers.height ?? s.height),
-    rotation: numbers.rotation === undefined ? s.rotation : (numbers.rotation * Math.PI) / 180,
+    rotation: numbers.rotation === undefined ? s.rotation : degreesToRadians(numbers.rotation),
     width: numbers.width ?? s.width,
     alignBelow,
   });

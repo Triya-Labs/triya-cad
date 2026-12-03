@@ -15,7 +15,9 @@ export function normalizeAngle(theta: number): number {
 
 /**
  * Degrees to radians as a DXF reader turns a file's degrees into radians (acad-ts
- * `MathHelper.degToRad`), so the writer finds the same degrees again for the result.
+ * `MathHelper.degToRad`), so the writer finds the same degrees again for the result. Every
+ * typed or shown degree value becomes radians through this (M11-30): `(d · π) / 180` differs
+ * in the last bit for 70 of the 360 whole degrees, and a hatch typed at 19° saved 18.999999999999996.
  */
 export function degreesToRadians(degrees: number): number {
   return degrees * (Math.PI / 180);
@@ -23,8 +25,9 @@ export function degreesToRadians(degrees: number): number {
 
 /**
  * The degrees an angle stands for: the value of 15 significant digits when it maps back to θ by
- * the reader's conversion (`degreesToRadians`) or the command line's (`(d · π) / 180`,
- * `parseAngleValue`), which differ in the last bit for some angles; otherwise θ's plain degrees.
+ * the reader's conversion (`degreesToRadians`) or by `(d · π) / 180`, which differ in the last
+ * bit for some angles (geometry built from degrees, such as a library part's, may still use the
+ * latter); otherwise θ's plain degrees.
  */
 export function angleDegrees(theta: number): number {
   const degrees = theta * (180 / Math.PI);

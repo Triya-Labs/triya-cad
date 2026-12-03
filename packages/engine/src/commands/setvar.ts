@@ -5,6 +5,7 @@
 //   DWGCODEPAGE = "ANSI_1252" (read only)
 //   Enter variable(s) to list <*>:               (?: wild-card names, as WCMATCH takes them)
 // Which variables there are and where each is kept is `sysvars.ts`'s.
+import { degreesToRadians } from '../geom/angle';
 import type { Vec2 } from '../geom/types';
 import type { HeaderValue, ImageFrame, WipeoutFrame } from '../model/types';
 import type { CommandContext, CommandDef } from './command';
@@ -163,7 +164,7 @@ async function writeVport(
   const vport = h.state;
   // SNAPANG (radians, finite) is patched as it is (M3-06 part 7).
   if (v.name === 'SNAPANG') {
-    const n = ((value as number) * Math.PI) / 180;
+    const n = degreesToRadians(value as number);
     if (!Number.isFinite(n) || vport.snapRotation === n) return;
     ctx.edit((b) => h.write(b, { snapRotation: n }));
     return;

@@ -39,6 +39,7 @@ import { tableCellShown } from '../annotation/table';
 import { parseAngleValue, parseDistance, parseNumber } from '../commands/parse';
 import type { DrawingUnits } from '../commands/units';
 import type { TableCellRange } from './table-grid';
+import { degreesToRadians } from '../geom/angle';
 
 /** The Data type list, as the dialog orders it. */
 export const TABLE_DATA_TYPES = [
@@ -346,7 +347,7 @@ function typedAngle(text: string, format: number): number | undefined {
     const n = Number(t);
     if (format === 2) return (n * Math.PI) / 200;
     if (format === 3) return n;
-    return (n * Math.PI) / 180;
+    return degreesToRadians(n);
   }
   return parseAngleValue(t.replace(/°/g, 'd'));
 }

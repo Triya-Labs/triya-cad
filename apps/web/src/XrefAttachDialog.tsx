@@ -13,7 +13,7 @@
 // the drawing. Left out: the preview (a DXF keeps no thumbnail Triya reads), the insertion
 // point's Z, Locate using Geographic Data and Help.
 import type { DialogRequest, XrefAttachEntry, XrefAttachSettings } from '@triya/engine';
-import { INSUNITS_NAMES, insUnitsScale } from '@triya/engine';
+import { degreesToRadians, INSUNITS_NAMES, insUnitsScale } from '@triya/engine';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Modal } from './AttributeDialogs';
 import { engines } from './engine/registry';
@@ -197,7 +197,7 @@ export function XrefAttachDialog({
     },
     uniformScale: uniform,
     rotationOnScreen,
-    rotation: values.angle === undefined ? s.rotation : (values.angle * Math.PI) / 180,
+    rotation: values.angle === undefined ? s.rotation : degreesToRadians(values.angle),
   });
   const ok = () => {
     if (!valid || !xref) return;

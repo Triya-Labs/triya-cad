@@ -32,6 +32,7 @@ import { shownTwist } from './mspace';
 import { offsetCurveOf } from '../edit/offset';
 import { hatchBoundary } from '../edit/trim-edges';
 import { validViewName } from '../edit/named-view';
+import { degreesToRadians } from '../geom/angle';
 import { endPoint, startPoint } from '../geom/eval';
 import type { Vec2 } from '../geom/types';
 import {
@@ -153,7 +154,7 @@ function angleTowards(from: Vec2, to: Vec2): number | undefined {
 function exactAngle(a: number): number {
   const deg = (normAngle(a) * 180) / Math.PI;
   const whole = Math.round(deg);
-  return Math.abs(deg - whole) < 1e-9 ? normAngle((whole * Math.PI) / 180) : normAngle(a);
+  return Math.abs(deg - whole) < 1e-9 ? normAngle(degreesToRadians(whole)) : normAngle(a);
 }
 
 /**

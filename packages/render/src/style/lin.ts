@@ -9,6 +9,7 @@
 // element's end ("computed from the end of the linetype definition vertex"), which is how
 // LTYPE records store it.
 
+import { degreesToRadians } from '@triya/engine';
 import type { EmbedRotation, LinePattern, PatternElement, PatternEmbed } from './pattern';
 
 export interface LinIssue {
@@ -150,7 +151,7 @@ function angle(s: string): number {
   const m = /^(.*?)([dDrRgG]?)$/.exec(s.trim())!;
   const v = number(m[1]!, 'rotation');
   const unit = m[2]!.toLowerCase();
-  return unit === 'r' ? v : unit === 'g' ? (v * Math.PI) / 200 : (v * Math.PI) / 180;
+  return unit === 'r' ? v : unit === 'g' ? (v * Math.PI) / 200 : degreesToRadians(v);
 }
 
 function number(s: string, what: string): number {

@@ -40,6 +40,7 @@ import { FIELDEVAL, FIELDEVAL_INITIAL } from '../edit/field-eval';
 import { CENTER_VARIABLES, isCenterLength } from '../edit/center-settings';
 import { XREF_LAYER_NOT_CURRENT, isXrefDependent } from '../model/xref';
 import { PDFFRAME, PDFFRAME_INITIAL } from '../edit/pdf-frame';
+import { degreesToRadians } from '../geom/angle';
 
 export type VariableKind =
   /** A whole number, `min`–`max` when bounded. */
@@ -863,7 +864,7 @@ export function headerEntry(
   if (v.text && typeof value === 'number') {
     return v.kind === 'real' || v.kind === 'distance' ? value.toFixed(6) : String(value);
   }
-  if (v.kind === 'angle' && typeof value === 'number') return (value * Math.PI) / 180;
+  if (v.kind === 'angle' && typeof value === 'number') return degreesToRadians(value);
   if (typeof value === 'object' && was && typeof was === 'object' && 'z' in was) {
     return { x: value.x, y: value.y, z: value.z ?? 0 };
   }
@@ -889,7 +890,7 @@ export function formatValue(v: SystemVariable, value: VariableValue, u: DrawingU
       return `"${value === 256 ? 'BYLAYER' : value === 0 ? 'BYBLOCK' : value}"`;
     case 'angle':
       // Held in degrees here (`headerValue`); ANGTOS takes it into one turn (-90 shows 270).
-      return formatAngle((value * Math.PI) / 180, u);
+      return formatAngle(degreesToRadians(value), u);
     case 'real':
       return formatNumber(value, v.places ?? u.luprec);
     case 'distance':
