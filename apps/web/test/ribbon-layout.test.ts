@@ -2,11 +2,17 @@
 // DEC-017). The breakpoints, each item's size at each, the protected Home Draw/Modify/Annotation
 // panels that never compress, and the order the other Home panels give up their room in.
 import { describe, expect, it } from 'vitest';
-import { TABLE_CELL_OPTIONS, builtinCommands, type RibbonProperties } from '@triya/engine';
+import {
+  MACRO_PAUSE,
+  TABLE_CELL_OPTIONS,
+  builtinCommands,
+  type RibbonProperties,
+} from '@triya/engine';
 import { STYLE_CONTROLS, controlState, isStyleControl } from '../src/ribbon/RibbonControls';
 import { DRAFTING_ITEMS } from '../src/drafting';
 import {
   CONTEXTUAL_TABS,
+  PAUSE,
   RIBBON_TABS,
   contextualTabOf,
   type RibbonControl,
@@ -191,13 +197,36 @@ describe('the data model', () => {
     expect(labels('annotation')).toEqual(['Text', 'Dimension', 'Leader', 'Table', 'Centerline']);
     // Dropdown groups keep their split button (▾): its list starts with what the button runs.
     const circle = panel(home, 'draw').items.find((i) => i.id === 'circle')!;
+    // AutoCAD 2024's six Circle and eleven Arc methods, in its order (C-006, M11-13).
     expect(circle.menu?.map((i) => i.label)).toEqual([
       'Center, Radius',
+      'Center, Diameter',
       '2-Point',
       '3-Point',
       'Tan, Tan, Radius',
+      'Tan, Tan, Tan',
     ]);
-    expect(circle.menu?.[1]?.run).toEqual({ command: 'CIRCLE', keys: ['2P'] });
+    expect(circle.menu?.[2]?.run).toEqual({ command: 'CIRCLE', keys: ['2P'] });
+    const arc = panel(home, 'draw').items.find((i) => i.id === 'arc')!;
+    expect(arc.menu?.map((i) => i.label)).toEqual([
+      '3-Point',
+      'Start, Center, End',
+      'Start, Center, Angle',
+      'Start, Center, Length',
+      'Start, End, Angle',
+      'Start, End, Direction',
+      'Start, End, Radius',
+      'Center, Start, End',
+      'Center, Start, Angle',
+      'Center, Start, Length',
+      'Continue',
+    ]);
+    // A macro pauses for the start point, as AutoCAD's `^C^C_arc \_c`; the ribbon's pause is the
+    // engine's.
+    expect(arc.menu?.[1]?.run).toEqual({ command: 'ARC', keys: [PAUSE, 'C'] });
+    expect(PAUSE).toBe(MACRO_PAUSE);
+    const point = panel(home, 'draw').items.find((i) => i.id === 'point')!;
+    expect(point.menu?.[0]?.run).toEqual({ command: 'MULTIPLE', keys: ['POINT'] });
   });
 
   it('runs only registered commands and the drafting toggles', () => {

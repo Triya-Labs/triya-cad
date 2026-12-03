@@ -135,9 +135,9 @@ Full list with aliases and tiers in `COMMANDS.md`. Summary:
 
 - **FR-C1** AutoCAD command grammar: full standard `acad.pgp` alias set; option keywords `[Undo/Close]` with capital-letter shortcuts; coordinate entry (absolute, `@relative`, `@dist<angle`, polar/relative-polar, direct distance entry, point filters); Enter/Space repeat last; Esc cancel; Enter accepts default `<value>`; transparent commands `'ZOOM` `'PAN`; `MULTIPLE`; command history (Up/Down, F2 text window); `-COMMAND` dash variants where dialog-free input matters; system variables settable by name. Must.
 - **FR-C2** Dynamic Input: prompt at cursor, numeric fields with Tab switching, pointer/dimension/dynamic prompts, DYNMODE/DYNPICOORDS semantics. Must.
-- **FR-C3** Command palette (Ctrl+K): fuzzy search over commands, settings and recent files; discoverability only. Must.
+- **FR-C3** Command palette (Ctrl+K): fuzzy search over commands, settings and recent files, by the ribbon's words and several words at once too (M11-13); discoverability only. Must.
 - **FR-C4** User alias file (pgp-style) editable in-app and stored locally. Must.
-- **FR-C5** Keyboard shortcuts matching AutoCAD defaults (F1–F12, Ctrl+1/2/3/8/9, Ctrl+Shift+S, etc.), remappable. Must.
+- **FR-C5** Keyboard shortcuts matching AutoCAD defaults (F1–F12, Ctrl+1/2/9, Ctrl+Shift+S, etc.), remappable; the keys of features Triya does not have (Tool Palettes' Ctrl+3, QuickCalc's Ctrl+8 and the others UI_SPEC §4 lists) are left unmapped (M11-13, C-009). Must.
 
 ### 6.8 Output (FR-P)
 

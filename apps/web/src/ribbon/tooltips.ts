@@ -3,7 +3,7 @@
 // drafter learns the faster way. Descriptions are Triya's own words, by item id (an item and its
 // split entries each have one; ids shared between tabs run the same thing). Pure: the aliases
 // come from the command registry (the user's alias file included) and the keys from the keymap.
-import type { RibbonItem } from './ribbon.config';
+import { PAUSE, type RibbonItem } from './ribbon.config';
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   // Home > Draw
@@ -11,12 +11,23 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   polyline: 'Creates a single object of connected line and arc segments.',
   circle: 'Creates a circle.',
   'circle-cr': 'Creates a circle from its center point and radius.',
+  'circle-cd': 'Creates a circle from its center point and diameter.',
   'circle-2p': 'Creates a circle from the two endpoints of a diameter.',
   'circle-3p': 'Creates a circle through three points on its circumference.',
   'circle-ttr': 'Creates a circle of a given radius tangent to two objects.',
+  'circle-ttt': 'Creates a circle tangent to three objects.',
   arc: 'Creates an arc.',
   'arc-3p': 'Creates an arc through a start point, a second point and an endpoint.',
+  'arc-sce': 'Creates an arc from its start point, center and endpoint.',
+  'arc-sca': 'Creates an arc from its start point, center and included angle.',
+  'arc-scl': 'Creates an arc from its start point, center and chord length.',
+  'arc-sea': 'Creates an arc from its start point, endpoint and included angle.',
+  'arc-sed': 'Creates an arc from its start point, endpoint and tangent direction at the start.',
+  'arc-ser': 'Creates an arc from its start point, endpoint and radius.',
   'arc-cse': 'Creates an arc from its center, start point and endpoint.',
+  'arc-csa': 'Creates an arc from its center, start point and included angle.',
+  'arc-csl': 'Creates an arc from its center, start point and chord length.',
+  'arc-continue': 'Creates an arc tangent to the last line or arc drawn, from its endpoint.',
   rectangle: 'Creates a rectangle or a regular polygon as a closed polyline.',
   rectang: 'Creates a rectangular polyline from two opposite corners.',
   polygon: 'Creates an equilateral closed polyline with 3 to 1024 sides.',
@@ -449,6 +460,9 @@ const KEY_ACTION_OF: Readonly<Record<string, string>> = {
 
 export const descriptionOf = (id: string): string | undefined => DESCRIPTIONS[id];
 
+/** A macro key as its tooltip says it: a pause is the point picked there, '' is Enter (M11-13). */
+const keyText = (key: string): string => (key === PAUSE ? '(point)' : key === '' ? 'Enter' : key);
+
 /**
  * The tooltip of `item` running `now` (a split button's entry picked last, else the item): the
  * entry's name after the button's, as AutoCAD's split buttons title it.
@@ -465,7 +479,7 @@ export function tooltipOf(item: RibbonItem, now: RibbonItem, from: TooltipSource
       title,
       description,
       command: run.command,
-      ...(run.keys && { keywords: run.keys }),
+      ...(run.keys && { keywords: run.keys.map(keyText) }),
       aliases: from.aliasesOf(run.command),
       keys: from.keysOf(KEY_ACTION_OF[run.command] ?? `command:${run.command}`),
     };
