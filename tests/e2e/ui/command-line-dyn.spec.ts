@@ -406,6 +406,7 @@ test('a command typed while an Esc is answered runs on Enter (M11-31)', async ({
   await expectInputsRead(page);
   await page.keyboard.press('Enter');
   await expect(prompt(page)).toHaveText(/^Specify center point/);
+  await page.screenshot({ path: test.info().outputPath('circle-typed-during-esc.png') });
   await page.keyboard.press('Escape');
   await expect(prompt(page)).toHaveText('Command:');
 });
