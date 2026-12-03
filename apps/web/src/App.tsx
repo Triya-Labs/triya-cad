@@ -4129,6 +4129,7 @@ function ViewportCanvas({
           ...(o.shift && { shift: true }),
           ...(o.release && { release: true }),
           ...(r?.missed && { missed: true }),
+          ...(r?.extend && { extend: r.extend }),
           ...(r?.deferred && { deferred: r.deferred }),
           ...(r?.snap && { snap: r.snap }),
           ...(r?.tracks && { tracks: r.tracks }),

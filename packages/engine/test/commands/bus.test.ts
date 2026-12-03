@@ -821,6 +821,26 @@ describe('PromptBus', () => {
     await bus.cancel();
   });
 
+  // M11-16 (E-003): an INT or APP override's pick on one object that meets nothing asks "and",
+  // and the second pick gives where the two meet extended (the front-end's snap at "and").
+  it('asks "and" after an INT override picks a first object', async () => {
+    const { bus, lines, events } = setup();
+    const log = () => events.flatMap((e) => (e.type === 'log' ? [e.line] : []));
+    const before = lines().length;
+    const first = { kind: 'XLINE' as const, base: { x: 0, y: 0 }, direction: { x: 100, y: 0 } };
+    await bus.script(['LINE', '200,50', 'INT']);
+    await bus.pick({ x: 50, y: 0 }, { extend: first });
+    expect(bus.promptText).toBe('and');
+    expect(bus.prompt).toMatchObject({ kind: 'point', osnap: OSNAP.INT, extendFrom: first });
+    await bus.pick({ x: 300, y: 300 }, { missed: true });
+    expect(log().at(-1)).toBe('Invalid point.');
+    expect(bus.promptText).toBe('and');
+    await bus.pick({ x: 110, y: 0 }, { snap: { mode: 'INT', id: 1 as never } });
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    await bus.submit('');
+    expect(lines().slice(before)[0]!.end).toEqual({ x: 110, y: 0 });
+  });
+
   it('ends a command that throws, keeping and committing what it drew', async () => {
     const { bus, commits } = setup();
     await bus.script(['BOOM', '0,0']);

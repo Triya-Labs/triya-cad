@@ -89,6 +89,7 @@ import {
   type TextGeometry,
   type TextOutline,
   type TextPiece,
+  type Curve,
   type DeferredPick,
   type EnclosedSpace,
   type OsnapHit,
@@ -526,6 +527,8 @@ type Point = { readonly x: number; readonly y: number };
 export interface PickedPoint {
   readonly point: Vec2;
   readonly missed?: boolean;
+  /** An INT or APP override's pick on an object that meets nothing: its first (E-003). */
+  readonly extend?: Curve;
   readonly deferred?: DeferredPick;
   /** The object snap that gave the point and its object, which Infer reads (M9-05 part 7). */
   readonly snap?: { readonly mode: OsnapMode; readonly id: EntityId };
@@ -3776,6 +3779,11 @@ export class CanvasController {
     const modes = this.#modes();
     const p = this.#prompt;
     const deferred = p?.kind === 'point' ? p.deferred : undefined;
+    // Extended Intersection (M11-16, E-003): an INT or APP override offers the object under the
+    // cursor as the first; at its "and", the snap meets the first.
+    const extend = p?.kind === 'point' ? p.extendFrom : undefined;
+    const both = OSNAP.INT | OSNAP.APP;
+    const offerFirst = p?.kind === 'point' && !extend && ((p.osnap ?? 0) & both) !== 0;
     if (modes === 0 || !this.#view) return Promise.resolve([]);
     return this.#host
       .snap({
@@ -3785,6 +3793,8 @@ export class CanvasController {
         underlays: this.#drafting.pdfOsnap,
         ...(base && { from: base }),
         ...(deferred && { deferred }),
+        ...(extend && { extend }),
+        ...(offerFirst && { offerFirst }),
       })
       .catch(() => []);
   }
@@ -3905,7 +3915,8 @@ export class CanvasController {
     // still counts (M3-06 part 5), as the modes asked for already do.
     const aided = this.#constrain(world);
     const constrained = aided.point;
-    const hits = (await this.#snapAt(world)).filter((h) => !h.track);
+    const all = await this.#snapAt(world);
+    const hits = all.filter((h) => !h.track);
     const hit = hits[this.#cycle < hits.length ? this.#cycle : 0];
     if (hit) {
       const point = this.#along(world, hit.point);
@@ -3926,6 +3937,9 @@ export class CanvasController {
       p.osnap !== 0 &&
       !onPath('Extension', OSNAP.EXT) &&
       !onPath('Parallel', OSNAP.PAR);
+    // INT or APP on an object that meets nothing there: Extended Intersection's first (E-003).
+    const first = missed ? all.find((h) => h.first)?.first : undefined;
+    if (first) return { point: constrained, extend: first };
     // Placed on PARallel's or object snap tracking's paths: which, for Infer (M9-05 part 8).
     const tracks = aided.track ? trackedSnaps(aided.track) : [];
     return {

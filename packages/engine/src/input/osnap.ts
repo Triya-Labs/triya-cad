@@ -161,6 +161,13 @@ export interface OsnapQuery {
   readonly underlays?: boolean;
   /** The TAN and PER the prompt solves later: offered deferred, not from `from` (M3-01). */
   readonly deferred?: DeferredModes;
+  /**
+   * Extended Intersection's first object (M11-16, E-003), as a hit's `first` gave it: INT and APP
+   * then snap to where the object under the cursor meets it, both extended, wherever that is.
+   */
+  readonly extend?: Curve;
+  /** An INT or APP override's point (E-003): offer the object under the cursor as `first`. */
+  readonly offerFirst?: boolean;
 }
 
 /**
@@ -188,6 +195,11 @@ export interface OsnapHit {
   readonly track?: true;
   /** A deferred TAN or PER (M3-01 part 2): the object and the pick, which the command solves. */
   readonly deferred?: DeferredPick;
+  /**
+   * INT or APP over an object that meets nothing there (with `track`): the object, extended,
+   * which a pick takes as Extended Intersection's first (M11-16, E-003).
+   */
+  readonly first?: Curve;
 }
 
 /** Block nesting followed, and MINSERT cells taken per reference, before giving up. */
@@ -379,6 +391,34 @@ export function osnap(src: OsnapSource, q: OsnapQuery): OsnapHit[] {
         }
       }
     }
+  }
+  // Extended Intersection (M11-16, E-003; AutoCAD 2024 Help, "Object Snaps"): with a first
+  // object picked, where the object under the cursor meets it, both extended, the crossing
+  // nearest the cursor; without one, the object under the cursor is offered as the first
+  // where INT and APP found nothing.
+  const extendedMode = on('INT') ? 'INT' : on('APP') ? 'APP' : undefined;
+  if (extendedMode && q.extend) {
+    let best: { point: Vec2; id: EntityId; d: number } | undefined;
+    for (const { part } of near) {
+      for (const x of intersect(extended(part.curve), q.extend, src.tol)) {
+        const d = distance(x.point, q.point);
+        if (within(part, x.point) && (!best || d < best.d))
+          best = { point: x.point, id: part.id, d };
+      }
+    }
+    if (best) add(extendedMode, best.point, best.id);
+  } else if (
+    extendedMode &&
+    q.offerFirst &&
+    near[0] &&
+    !out.some((h) => h.mode === 'INT' || h.mode === 'APP')
+  ) {
+    const { part, nearest, d } = near[0];
+    const first = extended(part.curve);
+    tracks.push({
+      hit: { mode: extendedMode, point: nearest, id: part.id, track: true, first },
+      d,
+    });
   }
   const clipped = (h: OsnapHit) => {
     const box = parts.clips.get(h.id);

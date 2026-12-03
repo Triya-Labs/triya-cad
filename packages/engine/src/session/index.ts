@@ -48,6 +48,7 @@ import {
   restoreViewLayers,
   saveViewLayers,
 } from '../edit/view-layers';
+import type { Curve } from '../geom/curves';
 import type { DeferredPick } from '../geom/deferred';
 import { CONSTRAINT_INFER, type SnappedPoint } from '../edit/infer-constraints';
 import type { Vec2 } from '../geom/types';
@@ -647,6 +648,8 @@ export type CommandInput =
       /** The lasso dragged from the window's first corner, with `release` (M3-04 part 2). */
       readonly lasso?: Lasso;
       readonly missed?: boolean;
+      /** An INT or APP override's first object, extended (Extended Intersection, M11-16). */
+      readonly extend?: Curve;
       /** How near a grip, in drawing units, counts as on it (M2-06 grip editing). */
       readonly grip?: number;
       /** The Deferred Tangent or Perpendicular the point was snapped with (M3-01 part 2). */
@@ -1180,6 +1183,7 @@ export class EngineSession {
           ...(input.release && { release: true }),
           ...(input.lasso && { lasso: input.lasso }),
           ...(input.missed && { missed: true }),
+          ...(input.extend && { extend: input.extend }),
           ...(input.grip !== undefined && { grip: input.grip }),
           ...(input.deferred && { deferred: input.deferred }),
           ...(input.snap && { snap: input.snap }),

@@ -306,3 +306,46 @@ test('TT tracks from a temporary point; EXT runs round an arc', async ({ page })
   expect(Math.hypot(ex! - (X0 + 40), ey! - (Y0 + 80))).toBeCloseTo(15, 3);
   expect(ex!).toBeLessThan(X0 + 30);
 });
+
+// M11-16 (E-003): INT or APP typed, a click on one object that meets nothing there asks "and";
+// a click on a second gives where the two would meet if extended (AutoCAD's Extended
+// Intersection and Extended Apparent Intersection).
+test('INT and APP find where two objects meet when extended', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(app.url);
+  await openWithPicker(page, DXF);
+  await expectShown(page, path.basename(DXF));
+  await type(page, 'Z', /^Specify corner of window/);
+  await type(page, `${X0 - 20},${Y0 - 20}`, 'Specify opposite corner:');
+  await type(page, `${X0 + 240},${Y0 + 120}`, 'Command:');
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0},${Y0}`, 'Specify next point or [Undo]:');
+  await type(page, `#${X0 + 100},${Y0}`, 'Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0 + 130},${Y0 + 10}`, 'Specify next point or [Undo]:');
+  await type(page, `#${X0 + 190},${Y0 + 40}`, 'Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  const view = await viewOf(page);
+  const click = (x: number, y: number) => {
+    const p = view.at(x, y);
+    return page.mouse.click(view.box.x + p.x, view.box.y + p.y);
+  };
+  const history = page.getByRole('region', { name: 'Command line' });
+
+  for (const mode of ['INT', 'APP']) {
+    await type(page, 'L', 'Specify first point:');
+    await type(page, `${X0 + 200},${Y0 + 100}`, 'Specify next point or [Undo]:');
+    await type(page, mode, 'of');
+    await click(X0 + 50, Y0);
+    await expect(prompt(page)).toHaveText('and');
+    // Nothing under the cursor: refused, and "and" asked again.
+    await click(X0 + 60, Y0 + 90);
+    await expect(history).toContainText('Invalid point.');
+    await expect(prompt(page)).toHaveText('and');
+    await click(X0 + 160, Y0 + 25);
+    await expect(prompt(page)).toHaveText('Specify next point or [Undo]:');
+    await type(page, '', 'Command:');
+    expect((await linesAdded(page)).at(-1)).toEqual([X0 + 200, Y0 + 100, X0 + 110, Y0]);
+  }
+});

@@ -12,6 +12,7 @@
 // next command that selects takes, and the set it last selected is the Previous set.
 import type { DeferredPick } from '../geom/deferred';
 import type { Vec2 } from '../geom/types';
+import type { Curve } from '../geom/curves';
 import { OSNAP, type DeferredModes } from '../input/osnap';
 import { pointAround, type ArcAround } from '../input/track';
 import { orthoPoint } from '../input/constrain';
@@ -388,6 +389,8 @@ interface Collector {
   readonly ortho?: true;
   /** What Enter gives, where it ends the collector (TK: the last tracking point). */
   readonly enter?: () => Vec2;
+  /** Extended Intersection's first object, at its "and" (M11-16, E-003). */
+  readonly extend?: Curve;
   accept(p: Vec2): Vec2 | Collector | { readonly answer: PromptAnswer } | { readonly track: Vec2 };
 }
 
@@ -662,6 +665,7 @@ export class PromptBus {
         ...(c.deferred && { deferred: c.deferred }),
         ...(c.drag && { drag: c.drag }),
         ...(c.ortho && { ortho: true }),
+        ...(c.extend && { extendFrom: c.extend }),
       });
     }
     const frame = this.#stack.at(-1);
@@ -822,6 +826,8 @@ export class PromptBus {
       readonly lasso?: Lasso;
       readonly grip?: number;
       readonly missed?: boolean;
+      /** An INT or APP override's pick on an object that meets nothing there (E-003). */
+      readonly extend?: Curve;
       readonly deferred?: DeferredPick;
       readonly ctrl?: boolean;
       readonly gripFunction?: string;
@@ -848,6 +854,16 @@ export class PromptBus {
       // AutoCAD refuses a pick an override found no object at with "Invalid point." and asks
       // again; its help does not say what follows, so the override stays for the next pick.
       if (o.missed && this.#collectors.at(-1)?.osnap) return this.#reject('Invalid point.');
+      // INT or APP on one object: AutoCAD's Extended Intersection asks "and" for the second
+      // (M11-16, E-003; AutoCAD 2024 Help, "Object Snaps").
+      const top = this.#collectors.at(-1);
+      const both = OSNAP.INT | OSNAP.APP;
+      if (o.extend && top?.osnap !== undefined && top.osnap & both && !top.extend) {
+        this.#log(this.promptText);
+        this.#collectors.pop();
+        this.#collectors.push({ ...top, text: 'and', osnap: top.osnap & both, extend: o.extend });
+        return this.#showPrompt();
+      }
       // A click outside the current layout viewport switches to the one there (M6-02 part 9).
       if (!o.release && (await this.#clickViewport(point))) return;
       const frame = this.#stack.at(-1);

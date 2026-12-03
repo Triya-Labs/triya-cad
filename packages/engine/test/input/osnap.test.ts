@@ -580,6 +580,50 @@ describe('EXTension and PARallel acquisition (M2-04 part 2)', () => {
   });
 });
 
+// M11-16 (E-003): AutoCAD 2024 Help, "Object Snaps": Extended Intersection and Extended
+// Apparent Intersection, "the imaginary point of intersection of two objects that would
+// intersect if the objects were extended along their natural paths", found by picking one
+// object and then the other.
+describe('extended intersection (M11-16, E-003)', () => {
+  const first = e(lineGeom(0, 0, 100, 0));
+  const second = e(lineGeom(130, 10, 190, 40));
+
+  it('offers the object under the cursor as the first of two, where it meets nothing', () => {
+    const hits = snap([first, second], at(50, 1), OSNAP.INT, { offerFirst: true });
+    expect(hits).toEqual([
+      expect.objectContaining({
+        mode: 'INT',
+        track: true,
+        first: { kind: 'XLINE', base: { x: 0, y: 0 }, direction: { x: 100, y: 0 } },
+      }),
+    ]);
+    // Only where the prompt asks (an override's point), and only for INT or APP.
+    expect(snap([first, second], at(50, 1), OSNAP.INT)).toEqual([]);
+    expect(snap([first], at(50, 1), OSNAP.END, { offerFirst: true })).toEqual([
+      expect.objectContaining({ mode: 'END' }),
+    ]);
+  });
+
+  it('snaps to where the second object and the first meet, extended, wherever that is', () => {
+    const firstCurve = { kind: 'XLINE' as const, base: at(0, 0), direction: at(100, 0) };
+    for (const mode of [OSNAP.INT, OSNAP.APP]) {
+      const [hit] = snap([first, second], at(160, 25.5), mode, { extend: firstCurve });
+      expect(hit).toMatchObject({ mode: mode === OSNAP.INT ? 'INT' : 'APP' });
+      expect(hit!.point.x).toBeCloseTo(110, 9);
+      expect(hit!.point.y).toBeCloseTo(0, 9);
+      expect(hit!.track).toBeUndefined();
+    }
+    // A circle and a line meet twice: the crossing nearer the cursor.
+    const circle = e(circleGeom(0, 50, 10));
+    const [near] = snap([circle], at(9, 54), OSNAP.INT, { extend: firstCurve });
+    expect(near).toBeUndefined();
+    const vertical = { kind: 'XLINE' as const, base: at(0, 0), direction: at(0, 1) };
+    const [top] = snap([circle], at(4, 59), OSNAP.INT, { extend: vertical });
+    expect(top!.point.x).toBeCloseTo(0, 9);
+    expect(top!.point.y).toBeCloseTo(60, 9);
+  });
+});
+
 describe("through a layout's viewports (M2-04 part 2)", () => {
   // A viewport centred on paper (150,100), 100 × 60, its view centred on model (50,0) at half
   // size: model (x,y) is paper (125 + x/2, 100 + y/2), so (0,0)–(100,0) is (125,100)–(175,100).
