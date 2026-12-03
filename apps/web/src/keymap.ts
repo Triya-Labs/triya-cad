@@ -139,6 +139,8 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   },
   // AutoCAD's Group Bounding Box button (Home > Groups) has no default key (M3-13).
   { id: 'drafting:groupBox', label: 'Group Bounding Box on/off', group: 'Drafting', keys: [] },
+  // AutoCAD's View > Navigation Bar (NAVBARDISPLAY) has none (M11-17).
+  { id: 'drafting:navBar', label: 'Navigation Bar on/off', group: 'Drafting', keys: [] },
   // AutoCAD's Snap to Underlays button (Insert > Reference) has none either (M5-04 part 20).
   { id: 'drafting:underlaySnap', label: 'Snap to Underlays on/off', group: 'Drafting', keys: [] },
   // AutoCAD's Show Dynamic Constraints button (Parametric > Dimensional) has none (M9-03 part 4).

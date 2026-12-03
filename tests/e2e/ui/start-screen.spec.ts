@@ -105,6 +105,11 @@ test.describe('start screen', () => {
       .toBe(true);
     await expect(samples).toContainText('Drawn for Triya CAD, MIT licensed');
     await expect(s.getByText('Drawings never leave this device', { exact: false })).toBeVisible();
+    // PRD §7's two exceptions, the update check and the error report sent only on Send Report
+    // (M11-17, I-006).
+    await expect(s.locator('.privacy')).toHaveText(
+      'Drawings never leave this device: Triya works offline and makes no network calls except to check for its own updates and, only when you press Send Report, to send an error report.',
+    );
     await expect(s.getByText(`Triya CAD v${version} · MIT licence`)).toBeVisible();
     await shot(page, '1-start-screen');
 

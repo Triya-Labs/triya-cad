@@ -307,7 +307,14 @@ import { aliasesOf, applyAliasFile, appRegistry } from './user-aliases';
 import { buildReport, type Fault, type ReportContext } from './error-report/build';
 import { ErrorReports } from './error-report/offers';
 import { REPORT_URL, type ReportFeature } from './error-report/schema';
-import { applyKeyOverrides, keymap, keymapVersion, onShortcuts } from './shortcuts';
+import {
+  actionOfKey,
+  applyKeyOverrides,
+  commandInput,
+  keymap,
+  keymapVersion,
+  onShortcuts,
+} from './shortcuts';
 import { keysText } from './keymap';
 import { rememberRun } from './palette';
 import { cleanScreen } from './clean-screen';
@@ -338,7 +345,7 @@ import {
 } from './xrefs';
 
 export const OET_HOME = 'https://openengtools.com/';
-export const REPORT_ISSUE = 'https://github.com/shubhs650/triya-cad-2d/issues/new';
+export const REPORT_ISSUE = 'https://github.com/shubhs650/triya-cad/issues/new';
 
 const store = new DocumentStore();
 
@@ -393,6 +400,21 @@ const commandShown = (): string | undefined => {
   const { active } = store.getSnapshot();
   return active === undefined ? undefined : commandLines.get(active).command;
 };
+
+/**
+ * F1's topic (M11-17, I-009, as AutoCAD's F1): the command running; at `Command:`, the command
+ * whose name or alias is typed and not yet entered; in a dialog, the dialog's own topic when it
+ * names one (`data-help`, Options), else the command that opened it.
+ */
+function helpTopic(target: EventTarget | null = null): string | undefined {
+  const named =
+    target instanceof Element ? target.closest('[data-help]')?.getAttribute('data-help') : null;
+  if (named) return named;
+  const running = commandShown();
+  if (running !== undefined) return running;
+  const typed = commandInput.current?.value ?? '';
+  return appRegistry.resolve(typed)?.def.name;
+}
 
 function disposeCanvas(c: CanvasController): void {
   const busy = picturing.get(c);
@@ -2950,6 +2972,8 @@ export function App() {
   // The palette in front of the palette stack (M7-03), unless the slide-over slid away.
   const palette = useSyncExternalStore(paletteStack.subscribe, paletteStack.get);
   const quickOn = useSyncExternalStore(drafting.subscribe, () => drafting.isOn('qp'));
+  // NAVBARDISPLAY (M11-17): NAVBAR, View > Navigation Bar and the bar's own Close turn it.
+  const navBarOn = useSyncExternalStore(drafting.subscribe, () => drafting.get().navBar);
   // QUICKPROPERTIES shows Quick Properties with QPMODE off too (M2-35 part 21).
   const quickAsked = useSyncExternalStore(quickRequests.subscribe, () =>
     state.active === undefined ? false : quickRequests.get(state.active) !== undefined,
@@ -2992,7 +3016,7 @@ export function App() {
       onShortcuts({
         // F1 (M10-04): the help on the command running, at any prompt, with no drawing open too.
         help: () => {
-          openHelp(commandShown());
+          openHelp(helpTopic(document.activeElement));
           return true;
         },
         'file:new': () => {
@@ -3067,6 +3091,20 @@ export function App() {
       }),
     [pick],
   );
+
+  useEffect(() => {
+    // F1 in a dialog (M11-17, I-009): dialogs keep their keys from the window's shortcuts, so the
+    // help key is taken before they see it, on the dialog's topic.
+    const onHelp = (e: KeyboardEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest('dialog')) return;
+      if (actionOfKey(e) !== 'help') return;
+      e.preventDefault();
+      e.stopPropagation();
+      openHelp(helpTopic(e.target));
+    };
+    window.addEventListener('keydown', onHelp, { capture: true });
+    return () => window.removeEventListener('keydown', onHelp, { capture: true });
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -3402,7 +3440,7 @@ export function App() {
           {state.background.map((d) => (
             <DocumentCanvas key={d.id} doc={d} active={false} onMode={setMode} />
           ))}
-          {active && (
+          {active && navBarOn && (
             <NavBar
               doc={active}
               changes={engines.changesOf(active.id)}

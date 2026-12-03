@@ -9,6 +9,7 @@ root: data-scheme=light data-contrast=standard
 --chrome-text: #1f2328
 --chrome-text-muted: #5b6270
 --chrome-hover: rgb(0 0 0 / 6%)
+--chrome-pressed: #d9dce1
 --accent: #2563eb
 --on-accent: #ffffff
 --focus-ring: #2563eb
@@ -29,6 +30,7 @@ root: data-scheme=light data-contrast=standard
 --chrome-text-muted on --chrome-bg: 5.67
 --chrome-text-muted on --chrome-bg-raised: 6.13
 --chrome-text on --selected-bg: 12.60
+--chrome-text on --chrome-pressed: 11.49
 --accent on --chrome-bg-raised: 5.17
 --on-accent on --accent: 5.17
 --danger-text on --chrome-bg-raised: 9.28

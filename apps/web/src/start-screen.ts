@@ -145,7 +145,7 @@ export const LEARN_LINKS: readonly LearnLink[] = [
   { label: 'Command reference', href: '/help/#commands', icon: 'link', target: HELP_TARGET },
   {
     label: 'Source code and issues',
-    href: 'https://github.com/shubhs650/triya-cad-2d',
+    href: 'https://github.com/shubhs650/triya-cad',
     icon: 'link',
     target: '_blank',
   },

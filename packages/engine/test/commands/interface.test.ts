@@ -67,6 +67,44 @@ describe("the window keys' commands", () => {
     ]);
   });
 
+  // M11-17 (I-002): AutoCAD 2024 Help, "NAVBAR (Command)": "Enter an option [ON/OFF] <ON>:",
+  // NAVBARDISPLAY the registry setting it turns (0 hidden, 1 shown); its default is the setting now.
+  it('NAVBAR turns NAVBARDISPLAY on or off, offering the setting now as its default', async () => {
+    const asked: ViewRequest[] = [];
+    let shown = 1;
+    const model = DocumentModel.create(sampleInit());
+    const bus = new PromptBus({
+      model,
+      registry: builtinCommands(),
+      view: {
+        request: (r) => {
+          asked.push(r);
+          if (r.op === 'sysvar' && r.value !== undefined) shown = r.value;
+          return Promise.resolve(r.op === 'sysvar' ? { ok: true, value: shown } : { ok: true });
+        },
+      },
+    });
+    await bus.submit('NAVBAR');
+    expect(bus.promptText).toBe('Enter an option [ON/OFF] <ON>:');
+    await bus.submit('OFF');
+    expect(shown).toBe(0);
+    expect(bus.command).toBeUndefined();
+    await bus.submit('NAVBAR');
+    expect(bus.promptText).toBe('Enter an option [ON/OFF] <OFF>:');
+    await bus.submit('');
+    expect(shown).toBe(0);
+    await bus.submit('LINE');
+    await bus.submit("'NAVBAR");
+    await bus.submit('ON');
+    expect(shown).toBe(1);
+    expect(bus.command).toBe('LINE');
+    expect(
+      asked
+        .filter((r) => r.op === 'sysvar')
+        .every((r) => r.op === 'sysvar' && r.name === 'NAVBARDISPLAY'),
+    ).toBe(true);
+  });
+
   it('keep the selection', async () => {
     const { bus } = setup();
     await bus.selectAll();

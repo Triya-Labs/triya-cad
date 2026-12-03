@@ -118,7 +118,7 @@ export const ABOUT_COMPONENTS: readonly AttributionRow[] = shippedComponents(att
 export const SOLVER_NOTICE: readonly NoticeBlock[] = noticeBlocks(solverNotice);
 
 /** Where Triya's own source and licence are. */
-export const SOURCE_URL = 'https://github.com/shubhs650/triya-cad-2d';
+export const SOURCE_URL = 'https://github.com/shubhs650/triya-cad';
 export const LICENSE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
 
 /** The MPL-2.0's text (Eigen's licence; the module ships no copy of its own). */

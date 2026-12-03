@@ -109,6 +109,11 @@ export interface DraftingState {
    */
   readonly rolloverTips: boolean;
   /**
+   * NAVBARDISPLAY (M11-17): the navigation bar shows at the drawing area's right edge. AutoCAD
+   * keeps it per user, initially on; NAVBAR and View > Navigation Bar turn it.
+   */
+  readonly navBar: boolean;
+  /**
    * SHORTCUTMENU (M10-20, `canvas-menus.ts`): which right-click menus the drawing shows, a
    * bitcode. AutoCAD keeps it per user, initially 11; Settings' Right-click Customization.
    */
@@ -550,7 +555,8 @@ export type DraftingToggle =
   | 'sc'
   | 'groups'
   | 'groupBox'
-  | 'underlaySnap';
+  | 'underlaySnap'
+  | 'navBar';
 
 /**
  * The toggles in the Ctrl+K palette, as its actions (`drafting:<toggle>`). Their keys (F3, F7–F11,
@@ -573,6 +579,7 @@ export const DRAFTING_ITEMS = [
   { id: 'drafting:sc', label: 'Selection Cycling on/off' },
   { id: 'drafting:groups', label: 'Group Selection on/off' },
   { id: 'drafting:groupBox', label: 'Group Bounding Box on/off' },
+  { id: 'drafting:navBar', label: 'Navigation Bar on/off' },
   { id: 'drafting:underlaySnap', label: 'Snap to Underlays on/off' },
 ].map((i) => ({ ...i, kind: 'action' as const, aliases: [] as string[] }));
 
@@ -600,6 +607,7 @@ export const INITIAL_DRAFTING: DraftingState = {
   gripSize: 5,
   gripColors: GRIP_COLORS_DEFAULT,
   rolloverTips: true,
+  navBar: true,
   shortcutMenu: SHORTCUTMENU_INITIAL,
   arrayAssociativity: true,
   fieldDisplay: true,
@@ -804,6 +812,7 @@ export class Drafting {
       case 'otrack':
       case 'tpy':
       case 'dynConstraints':
+      case 'navBar':
         return this.#set({ ...s, [t]: !s[t] });
     }
   }

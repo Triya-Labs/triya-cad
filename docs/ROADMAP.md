@@ -827,6 +827,8 @@ DWG save, Save As to DXF versions older than AC1032, AutoCAD reference plots, Au
 
 - [-] **M8-09** Compare revision clouds and change navigation (found by M8-06, #688): AutoCAD's COMPARE draws a revision cloud (rectangular or polygonal, with a margin) around each group of changes and steps through them with Previous/Next and a count on its Compare toolbar. Triya's compare drawing colours the objects and its list zooms to each row. Draw the clouds on a layer of their own in the compare drawing (merging nearby changes) and add Previous/Next to the palette. **Acceptance:** compare drawing clouds unit-tested; Playwright steps through the changes. *Why:* not in FR-Z3, which the colours and list meet; wait until users ask (DEC-047).
 
+- [-] **M11-25** Status bar customisation menu (found by M11-17, finding I-005): AutoCAD's status bar ≡ menu that shows or hides each status bar item. UI_SPEC §8 listed it; Triya's bar has a fixed set of items and none of the beta findings needed hiding one. *Why post-launch:* a new feature, not a beta fix; build it if users ask.
+
 ### Other post-v1 items
 
 - Smart title-block/revision workflow · Local MCP server · Associative hatch · DIMASSOC=2 · Annotative creation · Table formulas · Dynamic block evaluation · Geometric-constraint UX refinements · WebGL renderer (only if triggered).

@@ -111,7 +111,7 @@ describe('learn links', () => {
       ['Keyboard card', '/help/#keys'],
       ['Help', '/help/'],
       ['Command reference', '/help/#commands'],
-      ['Source code and issues', 'https://github.com/shubhs650/triya-cad-2d'],
+      ['Source code and issues', 'https://github.com/shubhs650/triya-cad'],
       ['Open Engineering Tools', 'https://openengtools.com/'],
     ]);
   });

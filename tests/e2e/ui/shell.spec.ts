@@ -170,7 +170,7 @@ test.describe('app shell', () => {
     );
     await expect(page.getByRole('link', { name: 'Report issue' })).toHaveAttribute(
       'href',
-      'https://github.com/shubhs650/triya-cad-2d/issues/new',
+      'https://github.com/shubhs650/triya-cad/issues/new',
     );
   });
 });
