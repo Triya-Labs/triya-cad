@@ -199,3 +199,39 @@ describe('TEXTEDIT on a feature control frame', () => {
     expect(model.version).toBe(version);
   });
 });
+
+describe('a feature control frame from the library', () => {
+  it('places a frame the library made without its dialog (M11-19, G-007), one TOLERANCE step', async () => {
+    const { bus, added, prompts } = setup({ header: [['$CLAYER', '0']] });
+    await bus.placeTolerance(POSITION_TEXT);
+    expect(bus.command).toBe('TOLERANCE');
+    expect(prompts.at(-1)).toBe('Enter tolerance location:');
+    expect(bus.prompt).toMatchObject({ kind: 'point', drag: { kind: 'preview' } });
+    await bus.submit('30,40');
+    expect(bus.command).toBeUndefined();
+    expect(added().map((e) => e.geom)).toEqual([
+      {
+        kind: 'TOLERANCE',
+        style: STYLE,
+        position: { x: 30, y: 40 },
+        rotation: 0,
+        text: POSITION_TEXT,
+      },
+    ]);
+    expect(bus.undo.state.nextUndo).toBe('TOLERANCE');
+    // It edits as any frame does: TEXTEDIT opens the Geometric Tolerance dialog on its fields.
+    await bus.submit('TEXTEDIT');
+    await bus.answer({ kind: 'selection', ids: [added()[0]!.id] });
+    expect(bus.prompt).toMatchObject({
+      kind: 'dialog',
+      dialog: { type: 'tolerance', frame: POSITION },
+    });
+    await bus.cancel();
+    // Esc at the location places nothing; text that is no frame starts nothing.
+    await bus.placeTolerance(POSITION_TEXT);
+    await bus.cancel();
+    await bus.placeTolerance('');
+    expect(bus.command).toBeUndefined();
+    expect(added()).toHaveLength(1);
+  });
+});

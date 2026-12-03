@@ -4,13 +4,21 @@
 // its block to the cursor for the insertion point, as a click on a block there does. The items
 // are the library's generators (packages/library): ASME B16.5 flanges, nozzles and supports
 // sized by their principal dimensions, weld and surface texture symbols and standard notes,
-// each drawn as a block in the drawing's units, so it is inserted at scale 1. Favorites keeps
+// each drawn as a block in the drawing's units, so it is inserted at scale 1, and GD&T feature
+// control frames and datum symbols (M11-19), which Insert places as TOLERANCE places a frame,
+// for a double click to edit with the Geometric Tolerance dialog. Favorites keeps
 // an item with its options (the Blocks palette's Favorites tab), Recent the last ten inserted;
 // both are kept on the device with the preferences, and a kept item is drawn the same size in a
 // drawing of other units. Below the catalogue, My Library holds the drafter's own drawing files
 // in folders kept on the device (M8-03 part 2, UserLibrary.tsx): drawing files dropped on the
 // palette join a folder, and their blocks are listed, previewed and inserted as the library's.
 import { useEffect, useId, useMemo, useState } from 'react';
+import {
+  GDT_CHARACTERISTICS,
+  GDT_MATERIALS,
+  INSUNITS_NAMES,
+  type GdtMaterial,
+} from '@triya/engine';
 import {
   B16_5_CLASSES,
   FLANGE_VIEWS,
@@ -39,7 +47,6 @@ import {
   type WeldType,
 } from '@triya/library';
 import type { OpenDocument } from './documents';
-import { INSUNITS_NAMES } from '@triya/engine';
 import { engines } from './engine/registry';
 import {
   isKept,
@@ -65,8 +72,9 @@ import { userLibrary } from './user-library';
 
 const PREVIEW = { width: 220, height: 140 };
 
-/** A group's heading's id: `library-group-surface-texture`. */
-const groupId = (group: string) => `library-group-${group.toLowerCase().replace(/\s+/g, '-')}`;
+/** A group's heading's id: `library-group-surface-texture`, `library-group-gd-t`. */
+const groupId = (group: string) =>
+  `library-group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 /** How long the item waits for typing to pause before its block is made again. */
 const BLOCK_DELAY_MS = 120;
 
@@ -429,6 +437,64 @@ function SurfaceFields({
   );
 }
 
+/** Datum letters as typed, in capitals (ASME Y14.5 writes them so). */
+const capitals = (v: string) => v.trim().toUpperCase();
+
+const DATUM_LABELS = ['Primary datum', 'Secondary datum', 'Tertiary datum'] as const;
+
+/** A feature control frame's fields: the Geometric Tolerance dialog's first row. */
+function FrameFields({
+  item,
+  onChange,
+}: {
+  item: Item<'gdt'>;
+  onChange: (i: LibraryItem) => void;
+}) {
+  const set = (spec: Partial<Item<'gdt'>['spec']>) =>
+    onChange({ ...item, spec: { ...item.spec, ...spec } });
+  return (
+    <>
+      <Choice
+        label="Characteristic"
+        value={item.spec.characteristic}
+        options={GDT_CHARACTERISTICS.map((c) => [c.letter, c.name] as const)}
+        onChange={(characteristic) => set({ characteristic })}
+      />
+      <Check
+        label="Diameter symbol"
+        checked={item.spec.diameter}
+        onChange={(diameter) => set({ diameter })}
+      />
+      <TextField
+        label="Tolerance"
+        value={item.spec.tolerance}
+        onChange={(tolerance) => set({ tolerance: tolerance.trim() })}
+      />
+      <Choice<GdtMaterial>
+        label="Material condition"
+        value={item.spec.material}
+        options={[['', 'None'], ...GDT_MATERIALS.map((m) => [m.letter, m.name] as const)]}
+        onChange={(material) => set({ material })}
+      />
+      {DATUM_LABELS.map((label, i) => (
+        <TextField
+          key={label}
+          label={label}
+          value={item.spec.datums[i]!}
+          onChange={(v) => {
+            const datums = [...item.spec.datums] as [string, string, string];
+            datums[i] = capitals(v);
+            set({ datums });
+          }}
+        />
+      ))}
+      <p className="hint">
+        The frame is sized by the current dimension style. Double-click it to edit it.
+      </p>
+    </>
+  );
+}
+
 function NotesFields({
   item,
   context,
@@ -500,6 +566,18 @@ function ItemFields({
       return <WeldFields item={item} units={units} onChange={onChange} />;
     case 'surface':
       return <SurfaceFields item={item} units={units} onChange={onChange} />;
+    case 'gdt':
+      return <FrameFields item={item} onChange={onChange} />;
+    case 'datum':
+      return (
+        <TextField
+          label="Datum identifier"
+          value={item.spec.identifier}
+          onChange={(identifier) =>
+            onChange({ ...item, spec: { identifier: capitals(identifier) } })
+          }
+        />
+      );
     case 'notes':
       return <NotesFields item={item} context={context} onChange={onChange} />;
   }
@@ -588,8 +666,15 @@ export function LibraryPalette({
   const folder =
     user.state.folders.find((f) => f.name === target)?.name ?? user.state.folders[0]?.name;
   const insert = () => {
-    const drop = block && libraryDrop(block);
-    if (!drop || !kept) return;
+    if (!block || !kept) return;
+    // A GD&T item is placed as TOLERANCE places a frame, not as a block (M11-19).
+    if (block.tolerance !== undefined) {
+      onLibrary({ ...library, recent: rememberInserted(library.recent, kept) });
+      engines.command(doc.id, { kind: 'library-tolerance', text: block.tolerance });
+      return;
+    }
+    const drop = libraryDrop(block);
+    if (!drop) return;
     onLibrary({ ...library, recent: rememberInserted(library.recent, kept) });
     engines.command(doc.id, { kind: 'design-center', drop });
   };

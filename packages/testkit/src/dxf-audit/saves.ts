@@ -145,6 +145,9 @@ export type AuditSaveKind =
   // BOUNDARY (polylines and regions), REGION and a copied, turned and scaled region in a new
   // drawing from the ISO template (M11-09, C-005).
   | 'boundary-region'
+  // A GD&T feature control frame and datum symbol from the library, the frame edited with its
+  // dialog, in a new drawing from the ISO template (M11-19, G-007).
+  | 'library-gdt'
   // A bundled template as it is, and a new drawing made from it, drawn in, its title block
   // filled in and saved (M5-10).
   | 'template'

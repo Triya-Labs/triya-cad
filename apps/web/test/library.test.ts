@@ -43,6 +43,22 @@ const weld: KeptLibraryItem = {
   name: 'TRIYA_WELD_AWS_FILLET_0_ABC',
 };
 
+const frame: KeptLibraryItem = {
+  entry: 'gdt-frame',
+  item: {
+    kind: 'gdt',
+    spec: {
+      characteristic: 'j',
+      diameter: true,
+      tolerance: '0.1',
+      material: 'm',
+      datums: ['A', 'B', 'C'],
+    },
+  },
+  scale: 25.4,
+  name: 'GD&T Position ⌀0.1(M) A B C',
+};
+
 describe('the library palette’s favourites and recent items', () => {
   it('adds a favourite once and takes it off again', () => {
     const one = toggleFavorite([], flange(4));
@@ -71,9 +87,10 @@ describe('the library palette’s favourites and recent items', () => {
     expect(inches.spec.referenceLength).toBeCloseTo(1, 12);
     expect(inches.spec.arrowSide).toEqual({ type: 'fillet', size: '1/4' });
     expect(keptFor(weld, 25.4)).toBe(weld.item);
-    // A flange is its standard's size in any drawing.
+    // A flange is its standard's size in any drawing; a GD&T frame its dimension style's (M11-19).
     const four = flange(4);
     expect(keptFor(four, 1)).toBe(four.item);
+    expect(keptFor(frame, 1)).toBe(frame.item);
   });
 
   it('keeps only what is a kept item in the preferences', () => {
@@ -81,9 +98,9 @@ describe('the library palette’s favourites and recent items', () => {
     expect(
       normalizeLibrary({
         favorites: [flange(4), { ...flange(2), entry: 'nope' }, { ...weld, scale: 0 }, 'x', weld],
-        recent: [null, { ...flange(3), item: { kind: 'other', spec: {} } }, flange(3)],
+        recent: [null, { ...flange(3), item: { kind: 'other', spec: {} } }, flange(3), frame],
       }),
-    ).toEqual({ favorites: [flange(4), weld], recent: [flange(3)] });
+    ).toEqual({ favorites: [flange(4), weld], recent: [flange(3), frame] });
     expect(normalizePreferences({ library: { favorites: [weld] } }).library).toEqual({
       favorites: [weld],
       recent: [],
@@ -123,6 +140,8 @@ describe('a library block in the palette', () => {
       library: true,
     });
     expect(libraryDrop({ name: '', error: 'no' })).toBeUndefined();
+    // A GD&T item's block only previews it: Insert places its TOLERANCE (M11-19).
+    expect(libraryDrop({ name: 'GD&T Datum A', content, tolerance: 'A' })).toBeUndefined();
   });
 
   it('names the units of a block copied out, which INSERT converts (M8-03 part 2)', () => {

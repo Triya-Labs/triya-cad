@@ -200,6 +200,10 @@ FIXTURE_SAVES = (
     # BOUNDARY's polylines and regions, REGION and a copied region in a new drawing from the ISO
     # template (M11-09, C-005, packages/testkit/src/export/boundary-region.test.ts).
     ("assets/templates/triya-iso.dxf", "boundary-region"),
+    # A GD&T feature control frame and datum symbol from the library, the frame edited with
+    # its dialog, in a new drawing from the ISO template (M11-19, G-007,
+    # packages/testkit/src/export/library-gdt.test.ts).
+    ("assets/templates/triya-iso.dxf", "library-gdt"),
     ("assets/templates/triya-ansi.dxf", "template"),
     ("assets/templates/triya-ansi.dxf", "new"),
     # The drawings "Open with no template - Imperial / Metric" opens, and a new drawing made from

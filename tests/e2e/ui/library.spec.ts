@@ -11,6 +11,11 @@
 // millimetre drawing at INSERT's 25.4 conversion; a folder made with New Folder... takes a drop
 // of its own, a folder removed goes, and the folders survive a reload (the origin-private file
 // system). The folder store is unit-tested in apps/web/test/user-library.test.ts.
+// M11-19 (finding G-007): a search for GD&T finds the feature control frame and the datum
+// feature symbol; Insert places the frame as TOLERANCE does, at "Enter tolerance location:", and
+// a double click edits it with the Geometric Tolerance dialog; the datum symbol is placed the same
+// way. The frames are unit-tested in packages/library/test/gdt.test.ts and their save in
+// packages/testkit/src/export/library-gdt.test.ts.
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet, CircleGeometry, InsertGeometry } from '@triya/engine';
 import path from 'node:path';
@@ -86,6 +91,25 @@ const inserted = (page: Page) =>
       largest: Math.max(0, ...(radii.get(i.block) ?? [])),
       blocks: [...blocks.values()],
     }));
+  });
+
+/** The feature control frames the drawing shown has had added since it opened, as they are now. */
+const frames = (page: Page) =>
+  page.evaluate(() => {
+    const out = new Map<string, { x: number; y: number; text: string }>();
+    for (const cs of (window as unknown as Dev).triyaDev.changes()) {
+      for (const a of cs.entities?.added ?? []) {
+        const g = a.entity.geom;
+        if (g.kind === 'TOLERANCE') out.set(a.entity.handle, { ...g.position, text: g.text });
+      }
+      for (const u of cs.entities?.updated ?? []) {
+        const g = u.after.geom;
+        if (g.kind === 'TOLERANCE' && out.has(u.after.handle))
+          out.set(u.after.handle, { ...g.position, text: g.text });
+      }
+      for (const r of cs.entities?.removed ?? []) out.delete(r.entity.handle);
+    }
+    return [...out.values()];
   });
 
 /** Sets INSUNITS at the command line. */
@@ -220,6 +244,87 @@ test('keeps a favourite, drawn the same size in other units, after a reload', as
   await expect
     .poll(async () => (await inserted(page)).map((r) => r.name))
     .toEqual([expect.stringMatching(/^TRIYA_SADDLE_D1524_H1066.8_/)]);
+});
+
+test('places GD&T frames and datum symbols that edit with the Geometric Tolerance dialog (M11-19)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await enterCommand(page, 'LIB');
+  const lib = palette(page);
+  const search = lib.getByRole('searchbox', { name: 'Search library' });
+  const items = lib.getByRole('listbox', { name: 'Library items' });
+  // G-007: these searches found nothing in the beta.
+  await search.fill('GD&T');
+  await expect(items.getByRole('option')).toHaveText([
+    'Feature control frame',
+    'Datum feature symbol',
+  ]);
+  await search.fill('feature control');
+  await items.getByRole('option', { name: 'Feature control frame' }).click();
+  const item = lib.getByRole('region', { name: 'Feature control frame' });
+  await expect(item.getByLabel('Characteristic')).toHaveValue('j');
+  await expect(item.getByLabel('Primary datum')).toHaveValue('A');
+  await item.getByLabel('Tolerance', { exact: true }).fill('0.2');
+  await item.getByLabel('Tertiary datum').fill('');
+  await expect(lib.getByTestId('library-block-name')).toHaveText('GD&T Position ⌀0.2(M) A B');
+  await expect(lib.getByTestId('library-preview')).toHaveAttribute('data-drawn', /library/);
+  await lib.getByTestId('library-preview').scrollIntoViewIfNeeded();
+  await shot(page, '7-feature-control-frame');
+  expect(blocking(await checkA11y(page))).toEqual([]);
+  // A form tolerance takes no datum: the palette says so and Insert waits.
+  await item.getByLabel('Characteristic').selectOption('c');
+  await expect(item.getByRole('alert')).toHaveText(
+    'Flatness is a form tolerance and takes no datum reference',
+  );
+  await expect(item.getByRole('button', { name: 'Insert' })).toBeDisabled();
+  await item.getByLabel('Characteristic').selectOption('j');
+
+  // Insert: TOLERANCE's location prompt, the frame placed where the canvas is clicked.
+  // Left of the drawing's shape, where nothing hides the frame.
+  const target = { x: 120, y: 240 };
+  await item.getByRole('button', { name: 'Insert' }).click();
+  await expect(prompt(page)).toHaveText('Enter tolerance location:');
+  await activeCanvas(page).click({ position: target });
+  await expect(prompt(page)).toHaveText('Command:');
+  const POSITION = '{\\Fgdt;j}%%v{\\Fgdt;n}0.2{\\Fgdt;m}%%v%%vA%%vB%%v';
+  await expect.poll(async () => (await frames(page)).map((f) => f.text)).toEqual([POSITION]);
+  await expect(log(page)).not.toContainText('Block(s) added');
+  await shot(page, '8-frame-placed');
+
+  // A double click on its left edge opens the Geometric Tolerance dialog on its fields.
+  await activeCanvas(page).dblclick({ position: target });
+  const dialog = page.getByRole('dialog', { name: 'Geometric Tolerance' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Tolerance 1 value, row 1')).toHaveValue('0.2');
+  await expect(dialog.getByLabel('Datum 2 value, row 1')).toHaveValue('B');
+  await dialog.getByLabel('Datum 3 value, row 1').fill('C');
+  await shot(page, '9-frame-dialog');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await frames(page)).map((f) => f.text)).toEqual([`${POSITION}C`]);
+  await page.keyboard.press('Escape');
+  await expect(prompt(page)).toHaveText('Command:');
+
+  // The datum feature symbol: TOLERANCE's datum identifier, B here.
+  await search.fill('datum');
+  await items.getByRole('option', { name: 'Datum feature symbol' }).click();
+  const datum = lib.getByRole('region', { name: 'Datum feature symbol' });
+  await datum.getByLabel('Datum identifier').fill('b');
+  await expect(lib.getByTestId('library-block-name')).toHaveText('GD&T Datum B');
+  await datum.getByRole('button', { name: 'Insert' }).click();
+  await expect(prompt(page)).toHaveText('Enter tolerance location:');
+  await activeCanvas(page).click({ position: { x: 120, y: 300 } });
+  await expect(prompt(page)).toHaveText('Command:');
+  await expect
+    .poll(async () => (await frames(page)).map((f) => f.text))
+    .toEqual([`${POSITION}C`, 'B']);
+  await page.mouse.move(20, 20);
+  await shot(page, '10-datum-placed');
+  // Listed under Recent, by its name.
+  await search.fill('');
+  await expect(lib.getByRole('region', { name: 'Recent' })).toContainText('GD&T Datum B');
 });
 
 test('keeps drawing files dropped on the palette in folders and inserts their blocks', async ({
