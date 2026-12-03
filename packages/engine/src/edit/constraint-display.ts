@@ -312,6 +312,131 @@ function arcPlaced(
   };
 }
 
+// ── Following the geometry (M11-24) ──────────────────────────────────────────────────────────
+
+/**
+ * Where dimensional constraint `c`'s dimension line goes when the geometry it measures moves from
+ * `before` to `after`: the same offset from what it measures, as AutoCAD's associative
+ * dimensional constraints keep it. A distance keeps its dimension line as far outside the points
+ * measured (or as far between them) as it was, its text over their middle; an aligned one turns
+ * with them. An angle keeps its arc's distance from the corner and its place along the arc. A
+ * radius or diameter keeps its distance outside the curve (inside it, the same part of the
+ * radius) and its direction from the centre. Undefined when either geometry does not resolve,
+ * as for a constraint the display leaves out.
+ *
+ * AutoCAD 2024 Help ("About Applying Dimensional Constraints") says only that dimensional
+ * constraints change with the geometry; which point the dimension line keeps its distance from
+ * is not documented. Drafters expect the line to stay clear of the geometry by the gap they
+ * gave it, which is what this keeps.
+ */
+export function followedLocation(
+  c: DimensionalConstraintObject,
+  before: Lookup,
+  after: Lookup,
+): Vec2 | undefined {
+  const loc = c.location;
+  switch (c.dimension) {
+    case 'horizontal':
+    case 'vertical': {
+      const was = twoPoints(c.refs, before);
+      const now = twoPoints(c.refs, after);
+      if (!was || !now) return undefined;
+      const h = c.dimension === 'horizontal';
+      const along = h ? { x: 1, y: 0 } : { x: 0, y: 1 };
+      const across = h ? { x: 0, y: 1 } : { x: 1, y: 0 };
+      return linearFollow(loc, was, now, [along, across], [along, across]);
+    }
+    case 'aligned': {
+      const was = alignedPoints(c.refs, before);
+      const now = alignedPoints(c.refs, after);
+      const f0 = was && alignedFrame(was);
+      const f1 = now && alignedFrame(now);
+      if (!f0 || !f1) return undefined;
+      return linearFollow(loc, was, now, f0, f1);
+    }
+    case 'angular': {
+      const was = shapeOf(c, before)?.at.shape;
+      const now = shapeOf(c, after)?.at.shape;
+      if (was?.kind !== 'angular' || now?.kind !== 'angular') return undefined;
+      let r = dist(loc, was.center);
+      if (c.refs.length === 1) {
+        // On an arc: the same distance from the arc itself.
+        const a0 = circular(c.refs[0]!, before);
+        const a1 = circular(c.refs[0]!, after);
+        if (!a0 || !a1) return undefined;
+        r = clearOf(r, a0.radius, a1.radius);
+      }
+      if (r === 0) return now.center;
+      const turn = now.start + now.sweep / 2 - (was.start + was.sweep / 2);
+      const angle = Math.atan2(loc.y - was.center.y, loc.x - was.center.x) + turn;
+      return { x: now.center.x + r * Math.cos(angle), y: now.center.y + r * Math.sin(angle) };
+    }
+    case 'radial':
+    case 'diameter': {
+      const was = c.refs.length === 1 ? circular(c.refs[0]!, before) : undefined;
+      const now = c.refs.length === 1 ? circular(c.refs[0]!, after) : undefined;
+      if (!was || !now) return undefined;
+      const off = dist(loc, was.center);
+      if (off === 0) return now.center;
+      const r = clearOf(off, was.radius, now.radius);
+      const u = { x: (loc.x - was.center.x) / off, y: (loc.y - was.center.y) / off };
+      return { x: now.center.x + r * u.x, y: now.center.y + r * u.y };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Unit vectors along and across a measured pair: the frame an aligned distance turns with. */
+type Frame = readonly [along: Vec2, across: Vec2];
+
+function alignedFrame([a, b]: readonly [Vec2, Vec2]): Frame | undefined {
+  const len = dist(a, b);
+  if (len === 0) return undefined;
+  const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+  return [u, { x: -u.y, y: u.x }];
+}
+
+const dot = (p: Vec2, q: Vec2) => p.x * q.x + p.y * q.y;
+
+/**
+ * A distance's location carried from points `was` to `now`: across, as far beyond the nearer
+ * point as it was (or the same part of the way between them); along, as far from their middle.
+ */
+function linearFollow(
+  loc: Vec2,
+  was: readonly [Vec2, Vec2],
+  now: readonly [Vec2, Vec2],
+  [u0, n0]: Frame,
+  [u1, n1]: Frame,
+): Vec2 {
+  const mid0 = { x: (was[0].x + was[1].x) / 2, y: (was[0].y + was[1].y) / 2 };
+  const mid1 = { x: (now[0].x + now[1].x) / 2, y: (now[0].y + now[1].y) / 2 };
+  const p = dot(loc, n0);
+  const [lo0, hi0] = span(dot(was[0], n0), dot(was[1], n0));
+  const [lo1, hi1] = span(dot(now[0], n1), dot(now[1], n1));
+  const q =
+    p >= hi0
+      ? hi1 + (p - hi0)
+      : p <= lo0
+        ? lo1 + (p - lo0)
+        : lo1 + ((p - lo0) / (hi0 - lo0)) * (hi1 - lo1);
+  const s = dot({ x: loc.x - mid0.x, y: loc.y - mid0.y }, u0);
+  const t = q - dot(mid1, n1);
+  return { x: mid1.x + s * u1.x + t * n1.x, y: mid1.y + s * u1.y + t * n1.y };
+}
+
+const span = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
+
+/**
+ * A distance `off` from a centre carried as a radius goes from `r0` to `r1`: as far outside the
+ * curve as it was, or inside it the same part of the radius.
+ */
+function clearOf(off: number, r0: number, r1: number): number {
+  if (off > r0 || r0 === 0) return off - r0 + r1;
+  return (off / r0) * r1;
+}
+
 // ── Resolving references (as @triya/constraints' measure.ts reads them) ─────────────────────
 
 const isPoint = (r: ConstraintRef): r is ConstraintPointRef => 'point' in r;

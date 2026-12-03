@@ -190,8 +190,13 @@ describe('an associative array keeps the constraints in its source (M9-13)', () 
     });
     const upright = opened.find((e) => (e.geom as { start: { x: number } }).start.x === 25)!;
     await moveStandIn(d, upright, '5,0');
-    // MOVE re-solved the L's constraints, d1 with them.
+    // MOVE re-solved the L's constraints, d1 with them, and d1's dimension line followed the
+    // upright it measures (M11-24).
     expect(d.asked.at(-1)).toEqual(['C1', 'C2', 'C3', 'C4', 'D1']);
+    expect((d.model.objects.get('D1') as DimensionalConstraintObject).location).toEqual({
+      x: 32,
+      y: 5,
+    });
     await d.bus.script(['ARRAYCLOSE', 'Y']);
     const src = d.source();
     expect(d.where()).toEqual([
@@ -204,7 +209,7 @@ describe('an associative array keeps the constraints in its source (M9-13)', () 
     expect(d.acting()).toEqual(['C4']);
     // Back in the block's coordinates, whose origin is the L's centre (5,5).
     expect((d.model.objects.get('D1') as DimensionalConstraintObject).location).toEqual({
-      x: 7,
+      x: 12,
       y: 0,
     });
     expect(d.log.filter((l) => /constraints? removed/.test(l))).toEqual([
