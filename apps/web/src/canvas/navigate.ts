@@ -61,13 +61,33 @@ function offsetOf(view: ViewTransform, dx: number, dy: number): { x: number; y: 
   return screenToWorld({ ...view, center: { x: 0, y: 0 } }, 0, 0, { x: dx, y: dy });
 }
 
+/** The margin Zoom Extents leaves each side, a fraction of the window. */
+const EXTENTS_MARGIN = 0.05;
+
+/**
+ * How far the navigation bar (M11-17) reaches in from the drawing area's right edge, in CSS
+ * pixels, with a gap: `.nav-bar`'s `right` (8) and width (34) in styles.css, and 4 more.
+ */
+export const NAV_BAR_REACH = 46;
+
 /**
  * Zoom Extents: the extents fitted with a 5 % margin each side. An empty drawing shows the
- * origin at a scale that puts about 100 units across the window.
+ * origin at a scale that puts about 100 units across the window. `clearRight` (the navigation
+ * bar's reach, I-002) is the least margin left at the sides, so on a narrow window nothing lands
+ * under the bar; the margins stay equal, so the extents stay centred.
  */
-export function extentsView(extents: Box | undefined, size: ViewportSize): ViewTransform {
+export function extentsView(
+  extents: Box | undefined,
+  size: ViewportSize,
+  clearRight = 0,
+): ViewTransform {
   if (!extents) return { center: { x: 0, y: 0 }, scale: Math.max(size.width, 1) / 100 };
-  return fitView(extents, size.width, size.height);
+  const side = EXTENTS_MARGIN * size.width;
+  if (clearRight <= side) return fitView(extents, size.width, size.height, EXTENTS_MARGIN);
+  // fitView keeps the margin's fraction of the width it is given: give it the width that leaves
+  // `clearRight` at each side.
+  const width = (size.width - 2 * clearRight) / (1 - 2 * EXTENTS_MARGIN);
+  return fitView(extents, Math.max(width, 1), size.height, EXTENTS_MARGIN);
 }
 
 /**

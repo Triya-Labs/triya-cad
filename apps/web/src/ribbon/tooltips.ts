@@ -273,6 +273,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'ucs-icon-on': 'Shows the UCS icon.',
   'ucs-icon-off': 'Hides the UCS icon.',
   ucs: 'Sets the origin and orientation of the user coordinate system.',
+  'navigation-bar': 'Shows or hides the navigation bar at the right edge of the drawing area.',
   regen: 'Regenerates the drawing in the current viewport.',
   'regen-all': 'Regenerates the drawing in every viewport.',
   'viewport-config': 'Splits the drawing area into tiled model viewports.',

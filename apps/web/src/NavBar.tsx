@@ -2,7 +2,16 @@
 // (Extents, Window, Previous, All, In and Out = Scale 2X and 0.5X), REGEN, and the named views
 // (VIEW restore and New). Each button calls the canvas controller of the space on screen; the
 // ZOOM, PAN, REGEN and VIEW commands call the same functions through the view host (M2-02).
-import { useState } from 'react';
+// M11-17 (I-002): AutoCAD's slim strip of icons at the drawing area's right edge, each named by
+// its tooltip, not a box of text over the drawing; one Tab stop, the arrow keys along it (roving
+// focus); its last button closes it, as AutoCAD's Close Navigation Bar does, which NAVBAR and View
+// > Viewport Tools > Navigation Bar (NAVBARDISPLAY) turn back on. ZOOM Extents keeps the drawing
+// clear of it (`NAV_BAR_REACH`, `extentsView`).
+import { useLayoutEffect, useRef, useState } from 'react';
+import { drafting } from './drafting';
+import { Icon } from './ribbon/Icon';
+import type { IconName } from './ribbon/icons';
+import { rove, roveKey, roveTo } from './roving-focus';
 import type { ChangeSet, ViewRecord, ViewState } from '@triya/engine';
 import type { CanvasMode } from './canvas/controller';
 import { controllerOf } from './canvas/registry';
@@ -42,6 +51,37 @@ export function namedViewsOf(
   }));
 }
 
+/** A button of the bar: its name (the tooltip and the accessible name) and its icon. */
+function NavButton({
+  name,
+  tip,
+  icon,
+  pressed,
+  onClick,
+  ...rest
+}: {
+  name: string;
+  tip: string;
+  icon: IconName;
+  pressed?: boolean;
+  onClick: () => void;
+  'aria-expanded'?: boolean;
+  'aria-controls'?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={tip}
+      aria-pressed={pressed}
+      onClick={onClick}
+      {...rest}
+    >
+      <Icon name={icon} size={16} />
+    </button>
+  );
+}
+
 export function NavBar({
   doc,
   changes,
@@ -57,50 +97,107 @@ export function NavBar({
 }) {
   const [viewsOpen, setViewsOpen] = useState(false);
   const [naming, setNaming] = useState('');
+  const bar = useRef<HTMLDivElement>(null);
   const c = () => controllerOf(doc.id, doc.block);
   const toggle = (m: CanvasMode) => {
     const ctl = c();
     if (ctl) ctl.setMode(ctl.mode === m ? 'none' : m);
   };
+  // One Tab stop (I-012): the button focused last, else Pan.
+  useLayoutEffect(() => {
+    if (bar.current) rove(bar.current);
+  });
 
   const fileViews = fileViewsOf(doc, changes);
 
   return (
-    <div className="nav-bar" role="toolbar" aria-label="Navigation" aria-orientation="vertical">
-      <button type="button" aria-pressed={mode === 'pan'} onClick={() => toggle('pan')}>
-        Pan
-      </button>
-      <button type="button" onClick={() => c()?.zoomExtents()}>
-        Zoom Extents
-      </button>
-      <button type="button" aria-pressed={mode === 'window'} onClick={() => toggle('window')}>
-        Zoom Window
-      </button>
-      <button type="button" onClick={() => c()?.zoomPrevious()}>
-        Zoom Previous
-      </button>
-      <button type="button" onClick={() => c()?.zoomAll()}>
-        Zoom All
-      </button>
-      <button type="button" onClick={() => c()?.zoomScale(2)}>
-        Zoom In
-      </button>
-      <button type="button" onClick={() => c()?.zoomScale(0.5)}>
-        Zoom Out
-      </button>
-      <button type="button" onClick={() => c()?.regen()}>
-        Regen
-      </button>
-      <button
-        type="button"
+    <div
+      ref={bar}
+      className="nav-bar"
+      role="toolbar"
+      aria-label="Navigation"
+      aria-orientation="vertical"
+      onFocus={(e) => bar.current && roveTo(bar.current, e.target)}
+      onKeyDown={(e) => {
+        if (bar.current && roveKey(bar.current, e, 'vertical')) e.preventDefault();
+        else if (e.key === 'Escape' && viewsOpen) {
+          e.preventDefault();
+          setViewsOpen(false);
+        }
+      }}
+    >
+      <NavButton
+        name="Pan"
+        tip="Pan (PAN)"
+        icon="hand_left"
+        pressed={mode === 'pan'}
+        onClick={() => toggle('pan')}
+      />
+      <NavButton
+        name="Zoom Extents"
+        tip="Zoom Extents (ZOOM E)"
+        icon="zoom_fit"
+        onClick={() => c()?.zoomExtents()}
+      />
+      <NavButton
+        name="Zoom Window"
+        tip="Zoom Window (ZOOM W)"
+        icon="search_square"
+        pressed={mode === 'window'}
+        onClick={() => toggle('window')}
+      />
+      <NavButton
+        name="Zoom Previous"
+        tip="Zoom Previous (ZOOM P)"
+        icon="arrow_previous"
+        onClick={() => c()?.zoomPrevious()}
+      />
+      <NavButton
+        name="Zoom All"
+        tip="Zoom All (ZOOM A)"
+        icon="full_screen_maximize"
+        onClick={() => c()?.zoomAll()}
+      />
+      <NavButton
+        name="Zoom In"
+        tip="Zoom In (ZOOM 2X)"
+        icon="zoom_in"
+        onClick={() => c()?.zoomScale(2)}
+      />
+      <NavButton
+        name="Zoom Out"
+        tip="Zoom Out (ZOOM 0.5X)"
+        icon="zoom_out"
+        onClick={() => c()?.zoomScale(0.5)}
+      />
+      <NavButton
+        name="Regen"
+        tip="Regen (REGEN)"
+        icon="arrow_clockwise"
+        onClick={() => c()?.regen()}
+      />
+      <NavButton
+        name="Views"
+        tip="Named views (VIEW)"
+        icon="camera"
         aria-expanded={viewsOpen}
         aria-controls="views-menu"
         onClick={() => setViewsOpen((o) => !o)}
-      >
-        Views
-      </button>
+      />
+      <NavButton
+        name="Close Navigation Bar"
+        tip="Close Navigation Bar (NAVBAR OFF)"
+        icon="dismiss_circle"
+        onClick={() => drafting.configure({ navBar: false })}
+      />
       {viewsOpen && (
-        <div className="views-menu" id="views-menu" role="group" aria-label="Named views">
+        <div
+          className="views-menu"
+          id="views-menu"
+          role="group"
+          aria-label="Named views"
+          data-roving-skip=""
+        >
           <ul>
             {fileViews.map((v) => {
               const ctl = c();

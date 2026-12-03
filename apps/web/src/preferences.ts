@@ -99,6 +99,7 @@ export type DraftingPreferences = Pick<
   | 'gripSize'
   | 'gripColors'
   | 'rolloverTips'
+  | 'navBar'
   | 'shortcutMenu'
   | 'arrayAssociativity'
   | 'fieldDisplay'
@@ -247,6 +248,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     gripSize: 5,
     gripColors: GRIP_COLORS_DEFAULT,
     rolloverTips: true,
+    navBar: true,
     shortcutMenu: SHORTCUTMENU_INITIAL,
     arrayAssociativity: true,
     fieldDisplay: true,
@@ -439,6 +441,7 @@ export function normalizePreferences(raw: unknown): Preferences {
           : d.drafting.autosnap,
       pickfirst: bool(k['pickfirst'], d.drafting.pickfirst),
       rolloverTips: bool(k['rolloverTips'], d.drafting.rolloverTips),
+      navBar: bool(k['navBar'], d.drafting.navBar),
       shortcutMenu: within(k['shortcutMenu'], { min: 0, max: 31 }, d.drafting.shortcutMenu),
       arrayAssociativity: bool(k['arrayAssociativity'], d.drafting.arrayAssociativity),
       fieldDisplay: bool(k['fieldDisplay'], d.drafting.fieldDisplay),
@@ -646,6 +649,7 @@ export function draftingPreferences(s: DraftingState): DraftingPreferences {
     gripSize: s.gripSize,
     gripColors: s.gripColors,
     rolloverTips: s.rolloverTips,
+    navBar: s.navBar,
     shortcutMenu: s.shortcutMenu,
     arrayAssociativity: s.arrayAssociativity,
     fieldDisplay: s.fieldDisplay,

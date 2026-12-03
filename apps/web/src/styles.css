@@ -10,6 +10,8 @@
   --chrome-text: #1f2328;
   --chrome-text-muted: #5b6270;
   --chrome-hover: rgb(0 0 0 / 6%);
+  /* A hovered or pressed plain button's fill, under the chrome's text (M11-17, I-003). */
+  --chrome-pressed: #d9dce1;
   --accent: #2563eb;
   /* Text and marks on an accent background (a selected list row, a found word). */
   --on-accent: #ffffff;
@@ -50,6 +52,7 @@
   --chrome-text: #e6e8eb;
   --chrome-text-muted: #a3aab5;
   --chrome-hover: rgb(255 255 255 / 8%);
+  --chrome-pressed: #3a414c;
   --accent: #5b9bff;
   /* M7-05: white on the light blue was 2.8:1; near-black is 6.8:1 (WCAG AA). */
   --on-accent: #0b1220;
@@ -76,6 +79,8 @@
   --chrome-text: #000000;
   --chrome-text-muted: #1a1a1a;
   --chrome-hover: rgb(0 0 0 / 14%);
+  /* Not the border's black: a hovered button filled with its text colour lost its label. */
+  --chrome-pressed: #c8c8c8;
   --accent: #0037a6;
   --on-accent: #ffffff;
   --focus-ring: #0037a6;
@@ -100,6 +105,7 @@
   --chrome-text: #ffffff;
   --chrome-text-muted: #e6e6e6;
   --chrome-hover: rgb(255 255 255 / 18%);
+  --chrome-pressed: #4a4a4a;
   --accent: #1aebff;
   --on-accent: #000000;
   --focus-ring: #ffd60a;
@@ -290,7 +296,7 @@ button {
 .start button:hover,
 .settings button:hover,
 .save-changes button:hover {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
 }
 
 /* M10-16: the drawings' tabs in their own row under the ribbon, as AutoCAD's file tabs; the active
@@ -1466,7 +1472,9 @@ button {
   cursor: grab;
 }
 
-/* Navigation bar on the canvas, right edge (AutoCAD's navigation bar). */
+/* Navigation bar on the canvas, right edge (AutoCAD's navigation bar): a slim strip of icons
+   (M11-17, I-002). Its right (8 px) and width (34 px) are NAV_BAR_REACH in canvas/navigate.ts,
+   which ZOOM Extents keeps clear. */
 .nav-bar {
   position: absolute;
   top: 8px;
@@ -1474,7 +1482,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px;
+  width: 34px;
+  padding: 3px;
   background: var(--chrome-bg-raised);
   border: 1px solid var(--chrome-border);
   border-radius: 6px;
@@ -1482,7 +1491,18 @@ button {
   font-size: 12px;
 }
 
-.nav-bar > button,
+.nav-bar > button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  transition: background var(--motion);
+}
+
 .views-menu button {
   padding: 3px 8px;
   border: 1px solid transparent;
@@ -1494,18 +1514,26 @@ button {
 
 .nav-bar > button:hover,
 .views-menu button:hover {
-  background: var(--chrome-bg);
+  background: var(--chrome-hover);
 }
 
 .nav-bar > button[aria-pressed='true'] {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
   border-color: var(--accent);
 }
 
+/* The named views open beside the bar, to its left, over the drawing. */
 .views-menu {
-  border-top: 1px solid var(--chrome-border);
-  padding-top: 4px;
-  max-width: 200px;
+  position: absolute;
+  top: 0;
+  right: calc(100% + 4px);
+  width: max-content;
+  max-width: 220px;
+  padding: 4px;
+  background: var(--chrome-bg-raised);
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
 }
 
 .views-menu ul {
@@ -1808,7 +1836,7 @@ button {
 }
 
 .error-report button:hover:enabled {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
 }
 
 .settings h2 {
@@ -2777,7 +2805,7 @@ button {
 .edit-layer-state-list .toggle.frozen[aria-pressed='true'],
 .edit-layer-state-list .toggle.locked[aria-pressed='true'],
 .edit-layer-state-list .toggle.newVpFrozen[aria-pressed='true'] {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
   color: var(--chrome-text-muted);
 }
 
@@ -4082,7 +4110,7 @@ button {
 
 .command-option:hover,
 .command-option:focus-visible {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
 }
 
 .command-input {
@@ -5139,7 +5167,8 @@ button {
   color: var(--on-accent);
 }
 
-.eattedit-list tbody:focus-visible {
+.eattedit-list tbody:focus-visible,
+.eattedit-list:focus-visible {
   outline: 2px solid var(--accent);
 }
 
@@ -5546,7 +5575,7 @@ button {
 }
 
 .undo-list-button:hover:enabled {
-  background: var(--chrome-border);
+  background: var(--chrome-pressed);
 }
 
 .undo-list-button:disabled {

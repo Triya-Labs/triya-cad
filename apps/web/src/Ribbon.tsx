@@ -49,6 +49,7 @@ import { ribbonPropertiesStore, runningCommands } from './ribbon/ribbon-properti
 import { textEditorActionOf, textEditorBridge } from './ribbon/text-editor-bridge';
 import { SelectColorDialog } from './SelectColorDialog';
 import { tooltipOf, type Tooltip } from './ribbon/tooltips';
+import { rove, roveKey, roveTo } from './roving-focus';
 import { keymap } from './shortcuts';
 import { appRegistry } from './user-aliases';
 import { ROWS, breakpointOf, layoutTab, type PanelLayout } from './ribbon/layout';
@@ -303,6 +304,13 @@ export const Ribbon = memo(function Ribbon({
     const r = rest.current;
     if (!bodyShown || !r || layout.exhausted) return;
     if (r.scrollWidth > r.clientWidth + 1) setFit({ key: fitKey, steps: steps + 1 });
+  });
+
+  // Each panel is one Tab stop and the arrow keys move along it (M11-17, I-012): the ribbon was
+  // 60 Tab stops between the title bar and the drawing. Run after every render, as panels
+  // compress and contextual tabs come and go.
+  useLayoutEffect(() => {
+    for (const p of root.current?.querySelectorAll<HTMLElement>('.ribbon-panel') ?? []) rove(p);
   });
 
   // A popped ribbon closes on a click elsewhere, as AutoCAD's does.
@@ -690,8 +698,15 @@ export const Ribbon = memo(function Ribbon({
           role="tabpanel"
           aria-label={tab.label}
           style={{ '--ribbon-rows': ROWS[bp] } as CSSProperties}
+          onFocus={(e) => {
+            const p = (e.target as HTMLElement).closest<HTMLElement>('.ribbon-panel');
+            if (p) roveTo(p, e.target);
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape' && tip) hideTip();
+            const p = (e.target as HTMLElement).closest<HTMLElement>('.ribbon-panel');
+            // Left and Right along a panel; Up and Down stay a split button's and a list's.
+            if (p && roveKey(p, e, 'horizontal')) e.preventDefault();
+            else if (e.key === 'Escape' && tip) hideTip();
             else if (e.key === 'Escape' && popped) setPopped(false);
           }}
         >

@@ -267,6 +267,7 @@ Navigate (expanded)
 Viewport Tools (expanded)
   icon        ucs-icon<ucs-icon> ▾ [ucs-icon-on<ucs-icon>, ucs-icon-off<ucs-icon>]
   icon        ucs<ucs>
+  icon        navigation-bar<location>
   icon        regen<arrow_clockwise>
   icon        regen-all<arrow_sync>
 Model Viewports (expanded)
@@ -290,7 +291,7 @@ Model Viewports (collapsed)
 
 ### step 2
 Viewport Tools (collapsed)
-  ▾ ucs-icon, ucs, regen, regen-all
+  ▾ ucs-icon, ucs, navigation-bar, regen, regen-all
 
 ### step 3
 Interface (collapsed)

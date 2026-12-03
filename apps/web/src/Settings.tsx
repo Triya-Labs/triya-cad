@@ -112,7 +112,14 @@ export function Settings({
   });
 
   return (
-    <dialog ref={dialog} className="settings" aria-labelledby="settings-title" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="settings"
+      aria-labelledby="settings-title"
+      // F1 here is OPTIONS' help (M11-17, I-009): no command runs while Settings opens it.
+      data-help="OPTIONS"
+      onClose={onClose}
+    >
       <h2 id="settings-title">Options</h2>
       {/* AutoCAD's tabs (options-dialog.ts), a tab list moved along with the arrow keys. */}
       <div

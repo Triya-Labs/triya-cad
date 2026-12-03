@@ -430,7 +430,7 @@ test('a rich tooltip names the command, its aliases and keys', async ({ page }) 
 
   // Keyboard focus shows it at once; Esc hides it.
   await panel(page, 'Modify').getByRole('button', { name: 'Move', exact: true }).focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
   const copy = panel(page, 'Modify').getByRole('button', { name: 'Copy', exact: true });
   await expect(copy).toBeFocused();
   await expect(tip.locator('.ribbon-tooltip-title')).toHaveText('Copy');

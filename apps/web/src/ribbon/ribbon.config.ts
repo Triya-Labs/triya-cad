@@ -734,6 +734,11 @@ const VIEW: RibbonTab = {
           cmd('ucs-icon-off', 'Hide UCS Icon', 'ucs-icon', 'UCSICON', LABELLED, ['OFF']),
         ]),
         cmd('ucs', 'UCS', 'ucs', 'UCS', SECONDARY),
+        // M11-17: AutoCAD's View > Viewport Tools > Navigation Bar (NAVBARDISPLAY).
+        {
+          ...toggle('navigation-bar', 'Navigation Bar', 'location', 'drafting:navBar'),
+          sizes: SECONDARY,
+        },
         cmd('regen', 'Regen', 'arrow_clockwise', 'REGEN', SECONDARY),
         cmd('regen-all', 'Regen All', 'arrow_sync', 'REGENALL', ICON),
       ],

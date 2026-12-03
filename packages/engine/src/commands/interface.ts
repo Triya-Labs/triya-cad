@@ -13,6 +13,9 @@
 // "COMMANDLINE": "Displays the Command Line window"; "COMMANDLINEHIDE": "Hides the Command Line
 // window" (Ctrl+9, part 3). AutoCAD asks first whether to hide it; Ctrl+9 shows it again, so
 // Triya hides it at once (noted in the PR).
+// "NAVBAR (Command)" (M11-17, I-002): "Enter an option [ON/OFF] <ON>:" turns the drawing area's
+// navigation bar on or off; it is NAVBARDISPLAY (0 hidden, 1 shown), a registry setting, so the
+// app keeps it with the drafter's other settings and the default offered is its value now.
 import type { CommandDef } from './command';
 import type { ViewRequest } from './view/host';
 import { viewRequest } from './view/zoom';
@@ -30,6 +33,34 @@ function windowCommand(name: string, request: ViewRequest): CommandDef {
   };
 }
 
+/** NAVBARDISPLAY: whether the navigation bar shows (AutoCAD keeps it in the registry). */
+export const NAVBARDISPLAY = 'NAVBARDISPLAY';
+
+function navbarCommand(): CommandDef {
+  return {
+    name: 'NAVBAR',
+    transparent: true,
+    usesSelection: 'none',
+    keepsSelection: true,
+    async *run(ctx) {
+      const r = await ctx.view.request({ op: 'sysvar', name: NAVBARDISPLAY });
+      const on = !(r.ok && r.value === 0);
+      const a = yield ctx.prompt.keyword({
+        message: 'Enter an option',
+        options: ['ON', 'OFF'],
+        default: { kind: 'keyword', keyword: on ? 'ON' : 'OFF' },
+      });
+      if (a.kind !== 'keyword') return;
+      if ((a.keyword === 'ON') !== on)
+        await ctx.view.request({
+          op: 'sysvar',
+          name: NAVBARDISPLAY,
+          value: a.keyword === 'ON' ? 1 : 0,
+        });
+    },
+  };
+}
+
 export const INTERFACE_COMMANDS: readonly (() => CommandDef)[] = [
   () => windowCommand('CLEANSCREENON', { op: 'cleanScreen', on: true }),
   () => windowCommand('CLEANSCREENOFF', { op: 'cleanScreen', on: false }),
@@ -39,4 +70,5 @@ export const INTERFACE_COMMANDS: readonly (() => CommandDef)[] = [
   () => windowCommand('GRAPHSCR', { op: 'palette', palette: 'history', open: false }),
   () => windowCommand('COMMANDLINE', { op: 'commandLine', shown: true }),
   () => windowCommand('COMMANDLINEHIDE', { op: 'commandLine', shown: false }),
+  navbarCommand,
 ];

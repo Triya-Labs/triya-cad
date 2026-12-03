@@ -63,6 +63,7 @@ const COLOUR_TOKENS = [
   '--chrome-text',
   '--chrome-text-muted',
   '--chrome-hover',
+  '--chrome-pressed',
   '--accent',
   '--on-accent',
   '--focus-ring',
@@ -85,6 +86,8 @@ const TEXT_PAIRS = [
   ['--chrome-text-muted', '--chrome-bg'],
   ['--chrome-text-muted', '--chrome-bg-raised'],
   ['--chrome-text', '--selected-bg'],
+  // M11-17 (I-003): a hovered title-bar, start-screen or Options button keeps its label.
+  ['--chrome-text', '--chrome-pressed'],
   ['--accent', '--chrome-bg-raised'],
   ['--on-accent', '--accent'],
   ['--danger-text', '--chrome-bg-raised'],

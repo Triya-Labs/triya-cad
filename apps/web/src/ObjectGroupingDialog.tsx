@@ -19,6 +19,9 @@ import { engines } from './engine/registry';
 
 type Request = Extract<DialogRequest, { type: 'objectgrouping' }>;
 
+/** A group's row's element id, for the grid's active row. */
+const groupRowId = (name: string) => `grouping-row-${encodeURIComponent(name)}`;
+
 const answer = (doc: number, a: PromptAnswer) =>
   engines.command(doc, { kind: 'answer', answer: a });
 
@@ -53,17 +56,27 @@ export function ObjectGroupingDialog({ doc, request }: { doc: number; request: R
 
   return (
     <Modal label="Object Grouping" className="grouping-dialog" onOk={ok} onCancel={cancel}>
-      <table className="eattedit-list grouping-list" aria-label="Groups">
+      {/* One named Tab stop, a grid (M11-17, I-010: a bare tbody took the focus with no name);
+          the arrow keys move the selected row, which the grid names as its active row. */}
+      <table
+        className="eattedit-list grouping-list"
+        role="grid"
+        aria-label="Groups"
+        aria-activedescendant={selected ? groupRowId(selected.name) : undefined}
+        tabIndex={0}
+        onKeyDown={keys}
+      >
         <thead>
           <tr>
             <th>Group Name</th>
             <th>Selectable</th>
           </tr>
         </thead>
-        <tbody tabIndex={0} onKeyDown={keys}>
+        <tbody>
           {rows.map((g) => (
             <tr
               key={g.name}
+              id={groupRowId(g.name)}
               aria-selected={g === selected}
               onClick={() => pick(g)}
               data-testid={`group-${g.name}`}

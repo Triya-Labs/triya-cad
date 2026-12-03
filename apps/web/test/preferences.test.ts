@@ -67,6 +67,8 @@ describe('preferences', () => {
       gripColors: { unselected: 150, hover: 11, selected: 12, contour: 251 },
       // ROLLOVERTIPS 1 (M2-35 part 21).
       rolloverTips: true,
+      // NAVBARDISPLAY 1: the navigation bar shows (M11-17).
+      navBar: true,
       // SHORTCUTMENU 11: the Default, Edit and (with options) Command menus (M10-20).
       shortcutMenu: 11,
       // ARRAYASSOCIATIVITY 1 (M3-11).
