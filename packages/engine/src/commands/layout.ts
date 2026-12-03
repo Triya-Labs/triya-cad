@@ -159,7 +159,9 @@ async function* deleteAsked(ctx: CommandContext): Sub<void> {
   }
   const shown = layout.blockRecord === ctx.space;
   const only = paperLayouts(ctx.model).length === 1;
-  // The layout shown goes: the Model tab shows first (the only layout stays, emptied).
+  // The layout shown goes: the Model tab shows first (the only layout stays, emptied). AutoCAD
+  // 2024's LAYOUT Help does not say which tab shows after Delete; Model is the common drafter
+  // expectation, kept and documented in COMMANDS.md by M11-18 (A-008).
   if (shown && !only) await showTab(ctx, modelLayout(ctx)?.name ?? 'Model');
   ctx.edit((b) => deleteLayout(b, ctx.model, layout));
   ctx.message(`Layout "${layout.name}" deleted.`);

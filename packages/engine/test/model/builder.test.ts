@@ -364,6 +364,41 @@ describe('ChangeSetBuilder', () => {
     expect(snapshot(m)).toEqual(before);
   });
 
+  // M11-18 (A-007): AutoCAD keeps the current layout's PSLTSCALE and LIMCHECK twice, in
+  // $PSLTSCALE / $PLIMCHECK and in its LAYOUT's DXF 70, and SETVAR or the Linetype Manager changes
+  // both. The screen and the plot read the LAYOUT's flag, so a header change alone did nothing.
+  it('a change to $PSLTSCALE or $PLIMCHECK reaches the current layout’s flags, and undoes', () => {
+    const m = sampleModel();
+    const setup = new ChangeSetBuilder(m);
+    setup.updateLayout('1E', { flags: 1 });
+    const other = setup.addLayout({ name: 'Sheet 2', flags: 1 });
+    m.apply(setup.build());
+    const before = snapshot(m);
+    const flags = (h: string) => m.layouts.find((l) => l.handle === h)?.flags;
+
+    const b = new ChangeSetBuilder(m);
+    b.setHeader('$PSLTSCALE', 0);
+    b.setHeader('$PLIMCHECK', 1);
+    const cs = b.build();
+    m.apply(cs);
+    // Layout1 is on *Paper_Space: its flags follow; Sheet 2's stay.
+    expect([flags('1E'), flags(other.handle)]).toEqual([2, 1]);
+    expect([m.header.get('$PSLTSCALE'), m.header.get('$PLIMCHECK')]).toEqual([0, 1]);
+    // A value the layout already has changes nothing in it.
+    const same = new ChangeSetBuilder(m);
+    same.setHeader('$PSLTSCALE', false);
+    expect(same.build().layouts).toBeUndefined();
+    m.apply(invertChangeSet(cs));
+    expect(snapshot(m)).toEqual(before);
+
+    // After a switch the header is Sheet 2's, so the next change is Sheet 2's alone.
+    const sw = new ChangeSetBuilder(m);
+    sw.setCurrentLayout(other.handle);
+    sw.setHeader('$PSLTSCALE', 0);
+    m.apply(sw.build());
+    expect([flags('1E'), flags(other.handle)]).toEqual([1, 0]);
+  });
+
   it('makes a layout current in a drawing whose header states no paper space', () => {
     const m = sampleModel();
     const setup = new ChangeSetBuilder(m);

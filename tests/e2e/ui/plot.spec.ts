@@ -1160,7 +1160,7 @@ test('PUBLISH takes the sheets of every open drawing, a named page setup each, a
 
   // Layout1 on the layouts' named page setup; the other drawing's model space moved up one.
   await d.getByLabel('Page setup of page-setups-Layout1').selectOption('A3 Monochrome');
-  // A row is selected by a click on its Status cell: one on its name would toggle its check.
+  // A row is selected by a click on it (its Status cell here; its name too since M11-18).
   const select = (sheet: string) =>
     table.getByRole('row').filter({ hasText: sheet }).getByRole('cell').last().click();
   await select('sample_AC1018-Model');
