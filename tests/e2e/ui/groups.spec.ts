@@ -90,10 +90,14 @@ test('GROUP, group selection, Object Grouping and UNGROUP', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect.poll(() => selected(page)).toEqual([]);
   await page.keyboard.press('Control+Shift+A');
+  // The command line echoes the new state, as AutoCAD's does (M11-16, D-008).
+  const history = page.getByRole('log', { name: 'Recent command lines' });
+  await expect(history).toContainText('<Groups off>');
   await click(0.3, 0.3);
   await expect.poll(() => selected(page)).toEqual([a]);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+A');
+  await expect(history.locator('div').last()).toHaveText('<Groups on>');
   await click(0.3, 0.5);
   await expect.poll(() => selected(page)).toEqual([a, b]);
   await page.keyboard.press('Escape');

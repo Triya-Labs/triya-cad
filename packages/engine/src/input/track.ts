@@ -29,8 +29,19 @@ export type Acquired =
       readonly mode: OsnapMode;
       readonly id?: EntityId;
     }
-  /** A line's end acquired for EXTension; `direction` points out of the line. */
-  | { readonly kind: 'extension'; readonly point: Vec2; readonly direction: Vec2 }
+  /**
+   * A line's or an arc's end acquired for EXTension; `direction` points out of it. An arc's
+   * (`around`) runs on around its circle, the way `direction` turns, for the rest of the circle
+   * past the arc's `sweep` (M11-16, E-007).
+   */
+  | {
+      readonly kind: 'extension';
+      readonly point: Vec2;
+      readonly direction: Vec2;
+      readonly around?: ArcAround;
+    }
+  /** A temporary track point (TT, M11-16 E-007): tracked from as an acquired point. */
+  | { readonly kind: 'temporary'; readonly point: Vec2 }
   /** A line acquired for PARallel where the cursor paused on it. */
   | {
       readonly kind: 'parallel';
@@ -38,6 +49,12 @@ export type Acquired =
       readonly direction: Vec2;
       readonly id?: EntityId;
     };
+
+/** The circle an arc's Extension runs on: its centre and the arc's own sweep, radians. */
+export interface ArcAround {
+  readonly center: Vec2;
+  readonly sweep: number;
+}
 
 /** AutoCAD's limit on acquired tracking points. */
 export const MAX_ACQUIRED = 7;
@@ -56,6 +73,11 @@ export interface TrackPath {
   readonly zero?: number;
   /** The acquired point or line the path follows (OTRACK, PARallel), which Infer reads. */
   readonly source?: Acquired;
+  /**
+   * An arc's Extension (M11-16): the path runs around this circle from `from`, `angle` being
+   * its direction there, not along a straight line.
+   */
+  readonly around?: ArcAround;
 }
 
 export interface TrackLock {
@@ -131,9 +153,12 @@ export function trackPaths(o: Omit<TrackOptions, 'tolerance'>): TrackPath[] {
     if (q.kind === 'point') {
       const label = LABEL.get(q.mode) ?? q.mode;
       for (const a of otrack) paths.push({ from: q.point, angle: a, label, ...z, source: q });
+    } else if (q.kind === 'temporary') {
+      for (const a of otrack) paths.push({ from: q.point, angle: a, label: TEMPORARY, ...z });
     } else if (q.kind === 'extension') {
       const a = norm(Math.atan2(q.direction.y, q.direction.x));
-      paths.push({ from: q.point, angle: a, label: 'Extension', ...z });
+      const around = q.around && { around: q.around };
+      paths.push({ from: q.point, angle: a, label: 'Extension', ...z, ...around });
     } else if (base) {
       const a = norm(Math.atan2(q.direction.y, q.direction.x));
       paths.push({ from: base, angle: a, label: 'Parallel', ...z, source: q });
@@ -142,6 +167,9 @@ export function trackPaths(o: Omit<TrackOptions, 'tolerance'>): TrackPath[] {
   }
   return paths;
 }
+
+/** What a temporary track point's paths are called in the tooltip. */
+const TEMPORARY = 'Temporary track point';
 
 const unit = (a: number): Vec2 => {
   // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-16.
@@ -178,6 +206,11 @@ export function trackCursor(p: Vec2, o: TrackOptions): TrackLock | undefined {
 function lockOnto(p: Vec2, paths: readonly TrackPath[], tolerance: number): TrackLock | undefined {
   const near: Near[] = [];
   for (const path of paths) {
+    if (path.around) {
+      const n = nearAround(p, path, tolerance);
+      if (n) near.push(n);
+      continue;
+    }
     const u = unit(path.angle);
     const dx = p.x - path.from.x;
     const dy = p.y - path.from.y;
@@ -195,6 +228,8 @@ function lockOnto(p: Vec2, paths: readonly TrackPath[], tolerance: number): Trac
       const b = near[j]!.path;
       // Two paths from one point cross there, behind the cursor: no crossing to go to.
       if (a.from.x === b.from.x && a.from.y === b.from.y) continue;
+      // An arc's Extension crosses nothing here: the cursor goes onto the nearer path.
+      if (a.around || b.around) continue;
       const x = crossing(a, b);
       if (x && Math.hypot(x.x - p.x, x.y - p.y) <= 2 * tolerance) {
         return { point: x, paths: [a, b] };
@@ -203,6 +238,50 @@ function lockOnto(p: Vec2, paths: readonly TrackPath[], tolerance: number): Trac
   }
   const best = near[0]!;
   return { point: best.point, paths: [best.path] };
+}
+
+/**
+ * How far round an arc's Extension `p` is from where it starts, radians, the way it turns:
+ * (0, 2π − sweep] lies on the path, beyond the arc.
+ */
+export function turnAround(
+  path: { from: Vec2; angle: number; around?: ArcAround },
+  p: Vec2,
+): number {
+  const c = path.around!.center;
+  const a0 = Math.atan2(path.from.y - c.y, path.from.x - c.x);
+  const a = Math.atan2(p.y - c.y, p.x - c.x);
+  return norm(ccw(path) ? a - a0 : a0 - a);
+}
+
+/** Whether an arc's Extension turns counter-clockwise: its direction is left of the radius. */
+function ccw(path: { from: Vec2; angle: number; around?: ArcAround }): boolean {
+  const c = path.around!.center;
+  const u = unit(path.angle);
+  return (path.from.x - c.x) * u.y - (path.from.y - c.y) * u.x > 0;
+}
+
+/** The cursor on an arc's Extension, when it is within `tolerance` of the circle past the arc. */
+function nearAround(p: Vec2, path: TrackPath, tolerance: number): Near | undefined {
+  const c = path.around!.center;
+  const r = Math.hypot(path.from.x - c.x, path.from.y - c.y);
+  const d = Math.hypot(p.x - c.x, p.y - c.y);
+  const off = Math.abs(d - r);
+  if (off > tolerance || d === 0) return undefined;
+  const turn = turnAround(path, p);
+  if (turn <= 0 || turn > TAU - path.around!.sweep) return undefined;
+  return { path, off, point: { x: c.x + ((p.x - c.x) / d) * r, y: c.y + ((p.y - c.y) / d) * r } };
+}
+
+/** A point `d` along an arc's Extension from where it starts (the length round the circle). */
+export function pointAround(
+  path: { from: Vec2; angle: number; around?: ArcAround },
+  d: number,
+): Vec2 {
+  const c = path.around!.center;
+  const r = Math.hypot(path.from.x - c.x, path.from.y - c.y);
+  const a = Math.atan2(path.from.y - c.y, path.from.x - c.x) + ((ccw(path) ? 1 : -1) * d) / r;
+  return { x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) };
 }
 
 /**
@@ -221,6 +300,7 @@ export function orthoTrack(
   if (!lock) return undefined;
   const ortho: TrackPath = { from: base, angle: norm(axis), label: 'Ortho', ...(zero && { zero }) };
   for (const path of lock.paths) {
+    if (path.around) continue;
     const x = crossing(ortho, path);
     if (x) return { point: x, paths: [ortho, path] };
   }
@@ -246,6 +326,13 @@ const degrees = (a: number): string => {
 export function trackLabel(lock: TrackLock, precision = 4): string {
   if (lock.paths.length === 1) {
     const path = lock.paths[0]!;
+    // Along an arc's Extension: the length round its circle (Triya's choice: AutoCAD's help
+    // shows no tooltip for it; the distance a typed number goes, as on a straight path).
+    if (path.around) {
+      const c = path.around.center;
+      const r = Math.hypot(path.from.x - c.x, path.from.y - c.y);
+      return `${path.label}: ${(r * turnAround(path, lock.point)).toFixed(precision)}`;
+    }
     const d = Math.hypot(lock.point.x - path.from.x, lock.point.y - path.from.y);
     return `${path.label}: ${d.toFixed(precision)} < ${degrees(shownAngle(path))}°`;
   }

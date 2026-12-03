@@ -3450,13 +3450,14 @@ export function App() {
           )}
           {active && palette !== 'properties' && (quickOn || quickAsked) && (
             <QuickProperties
-              key={active.id}
+              // Keys apart from the rollover tooltip's, its sibling (E-008: both were the id).
+              key={`quick-${active.id}`}
               doc={active}
               selected={() => selections.get(active.id) ?? []}
               patternNames={patternNames}
             />
           )}
-          {active && <RolloverTooltip key={active.id} doc={active.id} />}
+          {active && <RolloverTooltip key={`rollover-${active.id}`} doc={active.id} />}
           {active && (
             <SelectionList
               key={`cycle-${active.id}`}
@@ -4128,6 +4129,7 @@ function ViewportCanvas({
           ...(o.shift && { shift: true }),
           ...(o.release && { release: true }),
           ...(r?.missed && { missed: true }),
+          ...(r?.extend && { extend: r.extend }),
           ...(r?.deferred && { deferred: r.deferred }),
           ...(r?.snap && { snap: r.snap }),
           ...(r?.tracks && { tracks: r.tracks }),

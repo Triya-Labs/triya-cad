@@ -1,6 +1,7 @@
 // Prompts and answers of the command engine (M2-01, ARCHITECTURE.md §5.1). A command yields a
 // `Prompt` and receives a `PromptAnswer`; the command line, Dynamic Input, the Ctrl+K palette and
 // tests are front-ends that turn typed text or picks into answers on the `PromptBus`.
+import type { Curve } from '../geom/curves';
 import type { DeferredPick } from '../geom/deferred';
 import type { Vec2 } from '../geom/types';
 import type { DeferredModes } from '../input/osnap';
@@ -335,6 +336,16 @@ export interface PointPrompt extends PromptBase {
    * an object snap's X or Y along that axis.
    */
   readonly ortho?: boolean;
+  /**
+   * Temporary track points given with TT at this prompt (M11-16, E-007): the front-end tracks
+   * from them as from acquired points until the point is given. The bus adds them.
+   */
+  readonly trackPoints?: readonly Vec2[];
+  /**
+   * Extended Intersection's "and" (M11-16, E-003): the first object picked, extended, which the
+   * front-end's INT or APP snap meets with the object under the cursor (`OsnapQuery.extend`).
+   */
+  readonly extendFrom?: Curve;
   /**
    * What a typed `@` counts from at this prompt instead of LASTPOINT: BREAK's "Specify second
    * break point", where `@` is the first break point however it was given (M3-02 part 4).

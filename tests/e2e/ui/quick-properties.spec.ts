@@ -62,6 +62,11 @@ async function type(page: Page, text: string, next: string | RegExp): Promise<vo
 
 test('shows the picked objects’ quick properties by the cursor', async ({ page }) => {
   test.setTimeout(120_000);
+  // React's duplicate-key warning, which turning QP on logged (M11-16, E-008 / I-011).
+  const keyErrors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /same key/.test(m.text())) keyErrors.push(m.text());
+  });
   await page.goto(app.url);
   await openWithPicker(page, DXF);
   await expectShown(page, path.basename(DXF));
@@ -115,6 +120,7 @@ test('shows the picked objects’ quick properties by the cursor', async ({ page
   await canvas.hover();
   await page.keyboard.press('Escape');
   await expect(quick).toBeHidden();
+  expect(keyErrors).toEqual([]);
 
   // The Properties palette open: no Quick Properties.
   const undocked = (await canvas.boundingBox())!.width;

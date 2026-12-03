@@ -416,7 +416,15 @@ export function CommandLine({
     };
     for (const item of DRAFTING_ITEMS)
       own[item.id] = () => {
-        drafting.toggle(item.id.slice('drafting:'.length) as DraftingToggle);
+        const t = item.id.slice('drafting:'.length) as DraftingToggle;
+        drafting.toggle(t);
+        // Ctrl+Shift+A echoes the new state, as AutoCAD's command line does (M11-16, D-008), so
+        // the drafter knows why a pick now takes one member of a group.
+        const doc = docRef.current;
+        if (t === 'groups' && doc !== undefined) {
+          const line = `<Groups ${drafting.isOn('groups') ? 'on' : 'off'}>`;
+          engines.command(doc, { kind: 'echo', line });
+        }
         return true;
       };
     return onShortcuts(own);

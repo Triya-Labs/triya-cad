@@ -48,6 +48,7 @@ import {
   restoreViewLayers,
   saveViewLayers,
 } from '../edit/view-layers';
+import type { Curve } from '../geom/curves';
 import type { DeferredPick } from '../geom/deferred';
 import { CONSTRAINT_INFER, type SnappedPoint } from '../edit/infer-constraints';
 import type { Vec2 } from '../geom/types';
@@ -651,6 +652,8 @@ export type CommandInput =
       /** The lasso dragged from the window's first corner, with `release` (M3-04 part 2). */
       readonly lasso?: Lasso;
       readonly missed?: boolean;
+      /** An INT or APP override's first object, extended (Extended Intersection, M11-16). */
+      readonly extend?: Curve;
       /** How near a grip, in drawing units, counts as on it (M2-06 grip editing). */
       readonly grip?: number;
       /** The Deferred Tangent or Perpendicular the point was snapped with (M3-01 part 2). */
@@ -691,6 +694,11 @@ export type CommandInput =
     }
   /** Ctrl+A (M2-03, `PromptBus.selectAll`). */
   | { readonly kind: 'select-all' }
+  /**
+   * A line of command history the app adds, as AutoCAD echoes a toggle key's new state ("<Groups
+   * off>", M11-16 D-008); nothing else changes, and the prompt shown stays.
+   */
+  | { readonly kind: 'echo'; readonly line: string }
   /** Ctrl+R (M7-06, `PromptBus.nextViewport`): the layout's next viewport made current. */
   | { readonly kind: 'next-viewport' }
   /**
@@ -1179,6 +1187,7 @@ export class EngineSession {
           ...(input.release && { release: true }),
           ...(input.lasso && { lasso: input.lasso }),
           ...(input.missed && { missed: true }),
+          ...(input.extend && { extend: input.extend }),
           ...(input.grip !== undefined && { grip: input.grip }),
           ...(input.deferred && { deferred: input.deferred }),
           ...(input.snap && { snap: input.snap }),
@@ -1195,6 +1204,9 @@ export class EngineSession {
       }
       case 'select-all':
         return this.#bus.selectAll();
+      case 'echo':
+        this.#bus.echo(input.line);
+        return Promise.resolve();
       case 'next-viewport':
         return this.#bus.nextViewport();
       case 'double-click':

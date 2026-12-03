@@ -530,8 +530,35 @@ describe('EXTension and PARallel acquisition (M2-04 part 2)', () => {
         track: true,
       }),
     ]);
-    // An arc's or circle's end has no line to run on.
+    // A circle has no end to run on from.
     expect(snap([e(circleGeom(0, 0, 10))], at(10, 1), OSNAP.EXT)).toEqual([]);
+  });
+
+  // M11-16 (E-007): AutoCAD 2024 Help, Extension: "a temporary extension line or arc" past the
+  // end of "lines or arcs". An arc's nearer end is offered with the arc's circle to run on.
+  it("offers an arc's nearer end with its centre, to run on around its circle", () => {
+    const arc = e({
+      kind: 'ARC',
+      center: { x: 40, y: 80 },
+      radius: 15,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    });
+    const [end] = snap([arc], at(41, 94), OSNAP.EXT);
+    expect(end).toMatchObject({
+      mode: 'EXT',
+      track: true,
+      around: { center: { x: 40, y: 80 }, sweep: Math.PI / 2 },
+    });
+    expect(end!.point.x).toBeCloseTo(40, 9);
+    expect(end!.point.y).toBeCloseTo(95, 9);
+    // Out of the end at 90°: on around counter-clockwise, towards -x.
+    expect(end!.direction!.x).toBeLessThan(0);
+    expect(Math.abs(end!.direction!.y)).toBeLessThan(1e-9);
+    const [start] = snap([arc], at(54, 81), OSNAP.EXT);
+    expect(start!.point).toMatchObject({ x: 55, y: 80 });
+    // Out of the start: on around clockwise, towards -y.
+    expect(start!.direction!.y).toBeLessThan(0);
   });
 
   it('offers the line under the cursor for PAR, once there is a base point', () => {
@@ -550,6 +577,50 @@ describe('EXTension and PARallel acquisition (M2-04 part 2)', () => {
       ['PAR', true],
       ['EXT', true],
     ]);
+  });
+});
+
+// M11-16 (E-003): AutoCAD 2024 Help, "Object Snaps": Extended Intersection and Extended
+// Apparent Intersection, "the imaginary point of intersection of two objects that would
+// intersect if the objects were extended along their natural paths", found by picking one
+// object and then the other.
+describe('extended intersection (M11-16, E-003)', () => {
+  const first = e(lineGeom(0, 0, 100, 0));
+  const second = e(lineGeom(130, 10, 190, 40));
+
+  it('offers the object under the cursor as the first of two, where it meets nothing', () => {
+    const hits = snap([first, second], at(50, 1), OSNAP.INT, { offerFirst: true });
+    expect(hits).toEqual([
+      expect.objectContaining({
+        mode: 'INT',
+        track: true,
+        first: { kind: 'XLINE', base: { x: 0, y: 0 }, direction: { x: 100, y: 0 } },
+      }),
+    ]);
+    // Only where the prompt asks (an override's point), and only for INT or APP.
+    expect(snap([first, second], at(50, 1), OSNAP.INT)).toEqual([]);
+    expect(snap([first], at(50, 1), OSNAP.END, { offerFirst: true })).toEqual([
+      expect.objectContaining({ mode: 'END' }),
+    ]);
+  });
+
+  it('snaps to where the second object and the first meet, extended, wherever that is', () => {
+    const firstCurve = { kind: 'XLINE' as const, base: at(0, 0), direction: at(100, 0) };
+    for (const mode of [OSNAP.INT, OSNAP.APP]) {
+      const [hit] = snap([first, second], at(160, 25.5), mode, { extend: firstCurve });
+      expect(hit).toMatchObject({ mode: mode === OSNAP.INT ? 'INT' : 'APP' });
+      expect(hit!.point.x).toBeCloseTo(110, 9);
+      expect(hit!.point.y).toBeCloseTo(0, 9);
+      expect(hit!.track).toBeUndefined();
+    }
+    // A circle and a line meet twice: the crossing nearer the cursor.
+    const circle = e(circleGeom(0, 50, 10));
+    const [near] = snap([circle], at(9, 54), OSNAP.INT, { extend: firstCurve });
+    expect(near).toBeUndefined();
+    const vertical = { kind: 'XLINE' as const, base: at(0, 0), direction: at(0, 1) };
+    const [top] = snap([circle], at(4, 59), OSNAP.INT, { extend: vertical });
+    expect(top!.point.x).toBeCloseTo(0, 9);
+    expect(top!.point.y).toBeCloseTo(60, 9);
   });
 });
 

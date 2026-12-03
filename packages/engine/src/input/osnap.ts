@@ -23,7 +23,12 @@
 // - EXTension and PARallel follow lines acquired by hovering, as object snap tracking does
 //   (OTRACK, `track.ts`): here they offer what may be acquired, a line's nearer end with the
 //   direction out of it (EXT) and the line under the cursor with its direction once there is a
-//   base point (PAR), as `track` hits listed after the snap points (M2-04 part 2).
+//   base point (PAR), as `track` hits listed after the snap points (M2-04 part 2). An arc's
+//   nearer end is offered for EXT too, to run on round its circle (M11-16, E-007).
+// - Extended Intersection (M11-16, E-003): at an INT or APP override's point (`offerFirst`) the
+//   object under the cursor that meets nothing there is offered as the first of two (`first`);
+//   with it (`extend`), INT and APP snap to where the object under the cursor meets it, both
+//   extended, the crossing nearest the cursor, wherever that is.
 // - In a layout's paper space, the model space objects a viewport shows are snapped to as well
 //   while the cursor is inside its frame, in paper coordinates and only within the frame (the
 //   rectangle; a non-rectangular clip is taken as its frame), skipping layers frozen in it.
@@ -75,6 +80,7 @@ import {
   underlaySnapShown,
   type UnderlaySnapPage,
 } from './underlay-snap';
+import type { ArcAround } from './track';
 
 /** OSMODE bits, as AutoCAD numbers them. 16384 (`OSNAP_OFF`) suppresses running snaps. */
 export const OSNAP = {
@@ -160,6 +166,13 @@ export interface OsnapQuery {
   readonly underlays?: boolean;
   /** The TAN and PER the prompt solves later: offered deferred, not from `from` (M3-01). */
   readonly deferred?: DeferredModes;
+  /**
+   * Extended Intersection's first object (M11-16, E-003), as a hit's `first` gave it: INT and APP
+   * then snap to where the object under the cursor meets it, both extended, wherever that is.
+   */
+  readonly extend?: Curve;
+  /** An INT or APP override's point (E-003): offer the object under the cursor as `first`. */
+  readonly offerFirst?: boolean;
 }
 
 /**
@@ -179,12 +192,19 @@ export interface OsnapHit {
    * the viewport for model space seen through it).
    */
   readonly id: EntityId;
-  /** EXT and PAR: the line's direction (out of the end, for EXT). */
+  /** EXT and PAR: the line's direction (out of the end, for EXT; an arc's tangent there). */
   readonly direction?: Vec2;
+  /** EXT at an arc's end (M11-16, E-007): the circle it runs on around. */
+  readonly around?: ArcAround;
   /** Not a point to snap to, but something to acquire for tracking (EXT, PAR). */
   readonly track?: true;
   /** A deferred TAN or PER (M3-01 part 2): the object and the pick, which the command solves. */
   readonly deferred?: DeferredPick;
+  /**
+   * INT or APP over an object that meets nothing there (with `track`): the object, extended,
+   * which a pick takes as Extended Intersection's first (M11-16, E-003).
+   */
+  readonly first?: Curve;
 }
 
 /** Block nesting followed, and MINSERT cells taken per reference, before giving up. */
@@ -291,6 +311,35 @@ export function osnap(src: OsnapSource, q: OsnapQuery): OsnapHit[] {
       };
       tracks.push({ hit, d: distance(to, q.point) });
     }
+    // An arc's nearer end runs on around its circle (AutoCAD 2024 Help, Extension: "lines or
+    // arcs"), out of the end the way the arc goes there.
+    if (on('EXT') && part.ends && c.kind === 'ARC') {
+      const sweep = arcSweep(c);
+      const end = c.startAngle + sweep;
+      const at = (a: number) => ({
+        x: c.center.x + c.radius * Math.cos(a),
+        y: c.center.y + c.radius * Math.sin(a),
+      });
+      const [s, e] = [at(c.startAngle), at(end)];
+      const atEnd = distance(e, q.point) < distance(s, q.point);
+      const to = atEnd ? e : s;
+      if (within(part, to)) {
+        const a = atEnd ? end : c.startAngle;
+        // The tangent: counter-clockwise past the end, clockwise back past the start.
+        const k = atEnd ? 1 : -1;
+        const direction = { x: -Math.sin(a) * k, y: Math.cos(a) * k };
+        const around = { center: c.center, sweep };
+        const hit: OsnapHit = {
+          mode: 'EXT',
+          point: to,
+          id: part.id,
+          direction,
+          around,
+          track: true,
+        };
+        tracks.push({ hit, d: distance(to, q.point) });
+      }
+    }
     if (
       on('PAR') &&
       q.from &&
@@ -347,6 +396,34 @@ export function osnap(src: OsnapSource, q: OsnapQuery): OsnapHit[] {
         }
       }
     }
+  }
+  // Extended Intersection (M11-16, E-003; AutoCAD 2024 Help, "Object Snaps"): with a first
+  // object picked, where the object under the cursor meets it, both extended, the crossing
+  // nearest the cursor; without one, the object under the cursor is offered as the first
+  // where INT and APP found nothing.
+  const extendedMode = on('INT') ? 'INT' : on('APP') ? 'APP' : undefined;
+  if (extendedMode && q.extend) {
+    let best: { point: Vec2; id: EntityId; d: number } | undefined;
+    for (const { part } of near) {
+      for (const x of intersect(extended(part.curve), q.extend, src.tol)) {
+        const d = distance(x.point, q.point);
+        if (within(part, x.point) && (!best || d < best.d))
+          best = { point: x.point, id: part.id, d };
+      }
+    }
+    if (best) add(extendedMode, best.point, best.id);
+  } else if (
+    extendedMode &&
+    q.offerFirst &&
+    near[0] &&
+    !out.some((h) => h.mode === 'INT' || h.mode === 'APP')
+  ) {
+    const { part, nearest, d } = near[0];
+    const first = extended(part.curve);
+    tracks.push({
+      hit: { mode: extendedMode, point: nearest, id: part.id, track: true, first },
+      d,
+    });
   }
   const clipped = (h: OsnapHit) => {
     const box = parts.clips.get(h.id);

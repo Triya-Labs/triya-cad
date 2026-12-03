@@ -744,6 +744,103 @@ describe('PromptBus', () => {
     near(drawn[2]!.end, { x: 210, y: 60 });
   });
 
+  // M11-16 (E-002): EXT and PAR typed as one-shot overrides take a distance typed at their "of"
+  // along the path the cursor is on, as the running modes do (AutoCAD 2024 Help, "Object
+  // Snaps": an override applies to the next point only, with the running mode's behaviour);
+  // another override refuses a bare number, as before.
+  it('takes a distance typed at an EXT or PAR override along the path the cursor is on', async () => {
+    const { bus, lines, events } = setup();
+    const log = () => events.flatMap((e) => (e.type === 'log' ? [e.line] : []));
+    const before = lines().length;
+    await bus.script(['LINE', '0,50', 'PAR']);
+    expect(bus.promptText).toBe('of');
+    // Parallel to a line from 130,10 to 190,40, from the base 0,50.
+    const a = Math.atan2(30, 60);
+    bus.pointer(
+      { x: 40 * Math.cos(a), y: 50 + 40 * Math.sin(a) },
+      { from: { x: 0, y: 50 }, angle: a },
+    );
+    await bus.submit(String(Math.sqrt(500)));
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    await bus.submit('EXT');
+    bus.pointer(
+      { x: 190 + 10 * Math.cos(a), y: 40 + 10 * Math.sin(a) },
+      { from: { x: 190, y: 40 }, angle: a },
+    );
+    await bus.submit(String(Math.sqrt(500)));
+    await bus.submit('END');
+    await bus.submit('5');
+    expect(log().at(-1)).toBe('Invalid point.');
+    expect(bus.promptText).toBe('of');
+    bus.pointer(undefined);
+    await bus.submit('@0,0');
+    // Round an arc's Extension (E-007): from 40,95 on the circle about 40,80, a quarter turn.
+    await bus.submit('EXT');
+    bus.pointer(
+      { x: 25.5, y: 80 },
+      {
+        from: { x: 40, y: 95 },
+        angle: Math.PI,
+        around: { center: { x: 40, y: 80 }, sweep: Math.PI / 2 },
+      },
+    );
+    await bus.submit(String((15 * Math.PI) / 2));
+    await bus.submit('');
+    const drawn = lines().slice(before);
+    near(drawn[0]!.end, { x: 20, y: 60 });
+    near(drawn[1]!.end, { x: 210, y: 50 });
+    near(drawn[3]!.end, { x: 25, y: 80 });
+  });
+
+  // M11-16 (E-007): TT, AutoCAD's Temporary track point override: "Specify temporary OTRACK
+  // point:", then the prompt it was typed at again, which offers the point to track from
+  // (`trackPoints`) until a point is given there.
+  it('asks for a temporary track point at TT and offers it to the next point', async () => {
+    const { bus } = setup();
+    await bus.script(['LINE', '0,0', 'TT']);
+    expect(bus.promptText).toBe('Specify temporary OTRACK point:');
+    expect(bus.prompt).toMatchObject({ kind: 'point', rubberBand: { from: { x: 0, y: 0 } } });
+    await bus.submit('50,20');
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    expect(bus.prompt).toMatchObject({ trackPoints: [{ x: 50, y: 20 }] });
+    await bus.submit('tt');
+    await bus.submit('60,30');
+    expect(bus.prompt).toMatchObject({
+      trackPoints: [
+        { x: 50, y: 20 },
+        { x: 60, y: 30 },
+      ],
+    });
+    await bus.submit('50,40');
+    expect(bus.prompt).not.toHaveProperty('trackPoints');
+    await bus.submit('TT');
+    await bus.cancel();
+    expect(bus.promptText).toBe('Command:');
+    await bus.script(['LINE', '0,0']);
+    expect(bus.prompt).not.toHaveProperty('trackPoints');
+    await bus.cancel();
+  });
+
+  // M11-16 (E-003): an INT or APP override's pick on one object that meets nothing asks "and",
+  // and the second pick gives where the two meet extended (the front-end's snap at "and").
+  it('asks "and" after an INT override picks a first object', async () => {
+    const { bus, lines, events } = setup();
+    const log = () => events.flatMap((e) => (e.type === 'log' ? [e.line] : []));
+    const before = lines().length;
+    const first = { kind: 'XLINE' as const, base: { x: 0, y: 0 }, direction: { x: 100, y: 0 } };
+    await bus.script(['LINE', '200,50', 'INT']);
+    await bus.pick({ x: 50, y: 0 }, { extend: first });
+    expect(bus.promptText).toBe('and');
+    expect(bus.prompt).toMatchObject({ kind: 'point', osnap: OSNAP.INT, extendFrom: first });
+    await bus.pick({ x: 300, y: 300 }, { missed: true });
+    expect(log().at(-1)).toBe('Invalid point.');
+    expect(bus.promptText).toBe('and');
+    await bus.pick({ x: 110, y: 0 }, { snap: { mode: 'INT', id: 1 as never } });
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    await bus.submit('');
+    expect(lines().slice(before)[0]!.end).toEqual({ x: 110, y: 0 });
+  });
+
   it('ends a command that throws, keeping and committing what it drew', async () => {
     const { bus, commits } = setup();
     await bus.script(['BOOM', '0,0']);

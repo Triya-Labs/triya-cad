@@ -12,7 +12,9 @@
 // next command that selects takes, and the set it last selected is the Previous set.
 import type { DeferredPick } from '../geom/deferred';
 import type { Vec2 } from '../geom/types';
+import type { Curve } from '../geom/curves';
 import { OSNAP, type DeferredModes } from '../input/osnap';
+import { pointAround, type ArcAround } from '../input/track';
 import { orthoPoint } from '../input/constrain';
 import { toUcs, toWorld, ucsOf, viewportUcs, type PlanUcs } from '../input/ucs';
 import { ChangeSetBuilder } from '../model/builder';
@@ -187,6 +189,8 @@ export function doubleClickCommand(
 export interface TrackedPath {
   readonly from: Vec2;
   readonly angle: number;
+  /** An arc's Extension (M11-16): a distance goes round its circle. */
+  readonly around?: ArcAround;
 }
 
 export interface GripMenu {
@@ -391,7 +395,9 @@ interface Collector {
   readonly ortho?: true;
   /** What Enter gives, where it ends the collector (TK: the last tracking point). */
   readonly enter?: () => Vec2;
-  accept(p: Vec2): Vec2 | Collector | { readonly answer: PromptAnswer };
+  /** Extended Intersection's first object, at its "and" (M11-16, E-003). */
+  readonly extend?: Curve;
+  accept(p: Vec2): Vec2 | Collector | { readonly answer: PromptAnswer } | { readonly track: Vec2 };
 }
 
 /**
@@ -432,6 +438,7 @@ function orthoDistance(
 const isCollector = (r: ReturnType<Collector['accept']>): r is Collector => 'accept' in r;
 const isAnswer = (r: ReturnType<Collector['accept']>): r is { readonly answer: PromptAnswer } =>
   'answer' in r;
+const isTrack = (r: ReturnType<Collector['accept']>): r is { readonly track: Vec2 } => 'track' in r;
 
 /** AutoCAD's messages for input a prompt cannot take. */
 const INVALID: { readonly [K in Prompt['kind']]: string } = {
@@ -495,6 +502,8 @@ export class PromptBus {
   readonly #listeners = new Set<(e: BusEvent) => void>();
   readonly #stack: Frame[] = [];
   #collectors: Collector[] = [];
+  /** Temporary track points (TT, M11-16) for the point asked now; cleared when it is given. */
+  #trackPoints: readonly Vec2[] = [];
   #changes: ChangeSet[] = [];
   /**
    * The points the outermost command was given by object snaps, with the snap and the object
@@ -653,6 +662,13 @@ export class PromptBus {
 
   /** The prompt the bus waits at, or undefined at `Command:`. */
   get prompt(): Prompt | undefined {
+    const p = this.#shownPrompt();
+    // TT's points go with the point prompts until a point is given (M11-16).
+    const track = this.#trackPoints;
+    return p?.kind === 'point' && track.length > 0 ? { ...p, trackPoints: track } : p;
+  }
+
+  #shownPrompt(): Prompt | undefined {
     if (this.#stack.at(-1)?.waiting) return undefined;
     const c = this.#collectors.at(-1);
     if (c) {
@@ -663,6 +679,7 @@ export class PromptBus {
         ...(c.deferred && { deferred: c.deferred }),
         ...(c.drag && { drag: c.drag }),
         ...(c.ortho && { ortho: true }),
+        ...(c.extend && { extendFrom: c.extend }),
       });
     }
     const frame = this.#stack.at(-1);
@@ -871,6 +888,8 @@ export class PromptBus {
       readonly lasso?: Lasso;
       readonly grip?: number;
       readonly missed?: boolean;
+      /** An INT or APP override's pick on an object that meets nothing there (E-003). */
+      readonly extend?: Curve;
       readonly deferred?: DeferredPick;
       readonly ctrl?: boolean;
       readonly gripFunction?: string;
@@ -897,6 +916,16 @@ export class PromptBus {
       // AutoCAD refuses a pick an override found no object at with "Invalid point." and asks
       // again; its help does not say what follows, so the override stays for the next pick.
       if (o.missed && this.#collectors.at(-1)?.osnap) return this.#reject('Invalid point.');
+      // INT or APP on one object: AutoCAD's Extended Intersection asks "and" for the second
+      // (M11-16, E-003; AutoCAD 2024 Help, "Object Snaps").
+      const top = this.#collectors.at(-1);
+      const both = OSNAP.INT | OSNAP.APP;
+      if (o.extend && top?.osnap !== undefined && top.osnap & both && !top.extend) {
+        this.#log(this.promptText);
+        this.#collectors.pop();
+        this.#collectors.push({ ...top, text: 'and', osnap: top.osnap & both, extend: o.extend });
+        return this.#showPrompt();
+      }
       // A click outside the current layout viewport switches to the one there (M6-02 part 9).
       if (!o.release && (await this.#clickViewport(point))) return;
       const frame = this.#stack.at(-1);
@@ -1152,6 +1181,11 @@ export class PromptBus {
       await this.#idle.keyword('ALL');
       this.#step(undefined, 'more');
     });
+  }
+
+  /** A line of history from the app (a toggle key's "<Groups off>", M11-16): only logged. */
+  echo(line: string): void {
+    this.#log(line);
   }
 
   /** PICKFIRST: picks at `Command:` select, and a command that selects takes them. */
@@ -2337,6 +2371,7 @@ export class PromptBus {
   async #cancel(): Promise<void> {
     this.#log(`${this.promptText} *Cancel*`);
     this.#collectors = [];
+    this.#trackPoints = [];
     // Esc, or another command started from the ribbon, ends MULTIPLE's repetition and a macro.
     this.#multiple = undefined;
     this.#macro = undefined;
@@ -2432,16 +2467,7 @@ export class PromptBus {
    */
   async #directDistance(prompt: PointPrompt, d: number, echo: string): Promise<void> {
     const along = this.#along;
-    if (along) {
-      // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
-      const c = Math.cos(along.angle);
-      const n = Math.sin(along.angle);
-      const point = {
-        x: along.from.x + (Math.abs(c) < 1e-12 ? 0 : c) * d,
-        y: along.from.y + (Math.abs(n) < 1e-12 ? 0 : n) * d,
-      };
-      return this.#deliver({ kind: 'point', point }, echo);
-    }
+    if (along) return this.#deliver({ kind: 'point', point: alongPath(along, d) }, echo);
     const from = prompt.rubberBand!.from;
     const to = this.#cursor;
     const len = to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
@@ -2462,6 +2488,16 @@ export class PromptBus {
       });
     } else if (m.kind === 'tracking') {
       this.#collectors.push(trackingPoints(this.#ucs().angle));
+    } else if (m.kind === 'temporary') {
+      // AutoCAD's Temporary track point: the point, then the prompt it was typed at again.
+      const shown = this.prompt;
+      const band = shown?.kind === 'point' ? shown.rubberBand : undefined;
+      const from = band && !band.box && !band.selection ? band.from : undefined;
+      this.#collectors.push({
+        text: 'Specify temporary OTRACK point:',
+        ...(from && { band: from }),
+        accept: (p) => ({ track: p }),
+      });
     } else if (m.kind === 'm2p') {
       this.#collectors.push({
         text: 'First point of mid:',
@@ -2538,6 +2574,13 @@ export class PromptBus {
     // A number at an orthogonal collector: that far from its base towards the cursor (TK).
     const d = c.ortho && c.band && p === undefined ? parseDistance(t, lunits) : undefined;
     if (d !== undefined && c.band) p = orthoDistance(c.band, this.#cursor, d, this.#ucs().angle);
+    // At an EXT or PAR override's "of", a number goes that far along the path the cursor is on
+    // from where it starts, as with the running modes (M11-16, E-002).
+    const along = this.#along;
+    if (p === undefined && along && c.osnap !== undefined && c.osnap & (OSNAP.EXT | OSNAP.PAR)) {
+      const n = parseDistance(t, lunits);
+      if (n !== undefined) p = alongPath(along, n);
+    }
     if (p === undefined || p === 'invalid') return this.#reject('Invalid point.');
     this.#log(`${this.promptText} ${t}`);
     return this.#feedPoint(p);
@@ -2554,6 +2597,10 @@ export class PromptBus {
   async #feedPoint(p: Vec2, deferred?: DeferredPick): Promise<void> {
     const c = this.#collectors.pop()!;
     const r = c.accept(p);
+    if (isTrack(r)) {
+      this.#trackPoints = [...this.#trackPoints, r.track];
+      return this.#showPrompt();
+    }
     if (isCollector(r)) {
       this.#collectors.push(r);
       return this.#showPrompt();
@@ -2635,6 +2682,7 @@ export class PromptBus {
     if (log && prompt.kind !== 'dialog') this.#log(`${this.promptText} ${echo}`.trimEnd());
     if (given.kind === 'point') this.#lastPoint = given.point;
     frame.prompt = undefined;
+    this.#trackPoints = [];
     await this.#advance(frame, given);
   }
 }
@@ -2676,6 +2724,18 @@ function nearestGrip(
     }
   }
   return best;
+}
+
+/** `d` along a tracking path from where it starts (M11-05). */
+function alongPath(along: TrackedPath, d: number): Vec2 {
+  if (along.around) return pointAround(along, d);
+  // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
+  const c = Math.cos(along.angle);
+  const n = Math.sin(along.angle);
+  return {
+    x: along.from.x + (Math.abs(c) < 1e-12 ? 0 : c) * d,
+    y: along.from.y + (Math.abs(n) < 1e-12 ? 0 : n) * d,
+  };
 }
 
 /** Whether a prompt solves this deferred TAN or PER (M3-01 part 2). */
