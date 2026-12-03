@@ -255,6 +255,21 @@ describe('LAYOUT objects', () => {
     ).toEqual([]);
   });
 
+  // M11-18 (A-007): SETVAR PSLTSCALE 0 changes the header only; the engine takes the current
+  // layout's flag with it, so the saved LAYOUT 70 and $PSLTSCALE agree.
+  it('saves a header-only PSLTSCALE change in the current layout’s flags too', () => {
+    const bytes = drawing(ACadVersion.AC1032, 'dxf', { headerAgrees: true });
+    const model = open(bytes);
+    const was = model.header.get('$PSLTSCALE');
+    edit(model, (b) => b.setHeader('$PSLTSCALE', typeof was === 'boolean' ? false : 0));
+    const back = documentInit(saved(bytes, model, 'dxf'));
+    const one = back.layouts!.find((l) => l.name === 'Layout1')!;
+    expect((one.flags ?? 0) & 1).toBe(0);
+    expect(new Map(back.header).get('$PSLTSCALE')).toBeFalsy();
+    // Layout2, not current, keeps its own.
+    expect((back.layouts!.find((l) => l.name === 'Layout2')!.flags ?? 1) & 1).toBe(1);
+  });
+
   it('refuses names AutoCAD refuses', () => {
     const rename = (from: string, name: string) =>
       refused((b, m) => b.updateLayout(layout(m, from).handle, { name }));
@@ -584,6 +599,24 @@ describe('LAYOUT objects', () => {
       drawing(ACadVersion.AC1014, 'dwg'),
     );
     expect(problems).toEqual([expect.stringMatching(/AC1014 has no layouts \(R2000 added them\)/)]);
+    // M11-18: SETVAR PSLTSCALE carries the header into the current layout's flags; before R2000
+    // that is the header's change alone, which saves.
+    expect(
+      refused(
+        (b, m) => {
+          const was = m.header.get('$PSLTSCALE');
+          b.setHeader('$PSLTSCALE', typeof was === 'boolean' ? !was : was === 0 ? 1 : 0);
+        },
+        drawing(ACadVersion.AC1014, 'dwg'),
+      ),
+    ).toEqual([]);
+    // A flag the header does not state is still refused.
+    expect(
+      refused(
+        (b, m) => b.updateLayout(layout(m, 'Layout1').handle, { flags: 0 }),
+        drawing(ACadVersion.AC1014, 'dwg'),
+      ),
+    ).toEqual([expect.stringMatching(/AC1014 has no layouts/)]);
   });
 
   it('refuses a layout added or removed without its block', () => {

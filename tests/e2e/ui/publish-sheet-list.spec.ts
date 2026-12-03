@@ -201,3 +201,43 @@ test('Open in viewer when done opens the published file in a new tab (M2-45 part
   });
   expect(shown).toEqual({ type: 'application/pdf', length });
 });
+
+// M11-18 (A-006): a click on a sheet's name selects its row, as AutoCAD's Publish sheet list does;
+// it no longer unticks the sheet (the name was the include check's label), so a sheet the user only
+// moved and renamed is still published.
+test('a click on a sheet name selects it without leaving it out (M11-18, A-006)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto(app.url);
+  await openWithPicker(page, PAGE_SETUPS);
+  await expectShown(page, path.basename(PAGE_SETUPS));
+  const d = await openPublish(page);
+  const table = page.getByRole('table', { name: 'Sheets to publish' });
+  const row = (sheet: string) => table.getByRole('row').filter({ hasText: sheet });
+  await table.getByText('page-setups-Layout1', { exact: true }).click();
+  await expect(row('page-setups-Layout1')).toHaveAttribute('aria-selected', 'true');
+  await expect(d.getByRole('checkbox', { name: 'page-setups-Layout1' })).toBeChecked();
+  await expect(statusOf(page, 'page-setups-Layout1')).toHaveText('');
+
+  await d.getByRole('button', { name: 'Move Sheet Up' }).click();
+  await d.getByRole('button', { name: 'Rename Sheet' }).click();
+  const name = d.getByLabel('Sheet name');
+  await name.fill('SHEET-B');
+  await name.press('Enter');
+  expect(await sheetNames(page)).toEqual(['SHEET-B', 'page-setups-Model']);
+  // The check box still toggles inclusion on its own.
+  const check = d.getByRole('checkbox', { name: 'SHEET-B' });
+  await check.uncheck();
+  await expect(statusOf(page, 'SHEET-B')).toHaveText('Not included');
+  await check.check();
+  await page.screenshot({ path: test.info().outputPath('m11-18-a006-selected.png') });
+
+  const downloads: Download[] = [];
+  page.on('download', (x) => downloads.push(x));
+  await d.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(d).toBeHidden({ timeout: 60_000 });
+  await expect.poll(() => downloads.length).toBe(1);
+  const pdf = new Uint8Array(readFileSync((await downloads[0]!.path())!));
+  expect((await pdfSummary(pdf, 1)).labels).toEqual(['Layout1', 'Model']);
+});

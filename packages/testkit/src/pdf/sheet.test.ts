@@ -57,6 +57,8 @@ describe('the plot sheet PDF (M2-16)', () => {
         (m) => m[1],
       );
       expect(labels.length).toBeGreaterThan(0);
+      // No label twice (M11-18, A-009): a layer the plot order must split is "name (2)".
+      expect(new Set(labels).size).toBe(labels.length);
     });
     // The sheet's frame and title block are on SHEET, its geometry on GEOMETRY (plot-sheet.py).
     expect(svgs[0]).toContain('inkscape:label="SHEET"');

@@ -124,7 +124,26 @@ describe('plotSvg', () => {
       // Far from the fill: joins the first Lines group.
       { kind: 'stroke', path: line(60, 40, 70, 40), paint, layer: 'Hatch' },
     ]);
-    expect(layers(s)).toEqual(['Lines', 'Hatch', 'Lines']);
+    // M11-18 (A-009): the second group has a label of its own, so no two Inkscape layers share one.
+    expect(layers(s)).toEqual(['Lines', 'Hatch', 'Lines (2)']);
+    expect(s).toContain('<g id="layer3" inkscape:groupmode="layer" inkscape:label="Lines (2)"');
+  });
+
+  // M11-18 (A-009): a hatch drawn after other layers, over one of them, cannot move back into its
+  // layer's first group; that group moves up to it instead where nothing filled lies across it,
+  // so the drawing layer is one Inkscape layer and the hatch still covers what it covered.
+  it('moves a layer’s earlier group up to a later part rather than starting a second one', () => {
+    const s = svg([
+      { kind: 'stroke', path: line(0, 0, 10, 0), paint, layer: 'RED' },
+      { kind: 'stroke', path: line(30, 10, 40, 10), paint, layer: 'GREEN' },
+      { kind: 'stroke', path: line(0, 40, 10, 40), paint, layer: 'BLUE' },
+      // Over GREEN's line: must stay above it, so it cannot join RED's first group.
+      { kind: 'fill', path: square(25, 5, 20), paint, layer: 'RED' },
+    ]);
+    expect(layers(s)).toEqual(['GREEN', 'BLUE', 'RED']);
+    // RED's line still before its fill inside the layer.
+    const red = s.slice(s.indexOf('inkscape:label="RED"'));
+    expect(red.indexOf('stroke=')).toBeLessThan(red.indexOf('fill="#'));
   });
 
   it('clips parts sharing a clip once, each polygon nested, and the plot to its area', () => {

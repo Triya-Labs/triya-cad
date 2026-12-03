@@ -7,7 +7,8 @@
 // Rules encoded here, beyond what plot.ts already says:
 // - Draw order is the plot's. A layer is one group where it can be: a part joins its layer's
 //   earlier group only when no filled area it would move under or over lies across it (bounding
-//   boxes), else the layer starts another group with the same label (Inkscape shows both).
+//   boxes), else its latest group moves up to the part when no filled area it would pass lies
+//   across it, else the layer starts another group, labelled "name (2)" (M11-18, A-009).
 // - Lineweight 0 is the thinnest line the device draws: one device pixel at any zoom
 //   (`vector-effect: non-scaling-stroke`), as the PDF's zero-width line.
 // - Plot style fill styles are SVG patterns of the PDF writer's 6 pt cells (`fills.ts`), laid on
@@ -528,12 +529,43 @@ export function plotSvg(items: readonly PlotItem[], o: SvgPlotOptions): string {
       }
       if (meets(placed.box, g.areaBox) || meets(areaBox, g.box)) break;
     }
+    // Else the layer's latest group moves up to the end, if nothing it passes lies across it
+    // (M11-18, A-009: a hatch drawn after other layers, over one of them, no longer splits its
+    // layer in two).
+    if (!target) {
+      const at = groups.findLastIndex((g) => g.layer === placed.layer);
+      const g = groups[at];
+      if (
+        g &&
+        groups.slice(at + 1).every((h) => !meets(h.box, g.areaBox) && !meets(h.areaBox, g.box))
+      ) {
+        groups.splice(at, 1);
+        groups.push(g);
+        target = g;
+      }
+    }
     if (target) {
       target.placed.push(placed);
       target.box = union(target.box, placed.box);
       target.areaBox = union(target.areaBox, areaBox);
     } else groups.push({ layer: placed.layer, placed: [placed], box: placed.box, areaBox });
   }
+  // A layer that must still be split (a fill between two of its parts lies across both) labels
+  // its later groups "name (2)", "name (3)", …, so no two Inkscape layers share a label.
+  // A drawing layer already named so keeps its name; the label takes the next number.
+  const used = new Set(groups.map((g) => g.layer));
+  const firsts = new Set<string>();
+  const labels = groups.map((g) => {
+    if (!firsts.has(g.layer)) {
+      firsts.add(g.layer);
+      return g.layer;
+    }
+    let n = 2;
+    while (used.has(`${g.layer} (${n})`)) n++;
+    const label = `${g.layer} (${n})`;
+    used.add(label);
+    return label;
+  });
 
   const clipIds = new Map<readonly (readonly number[])[], string[]>();
   const clipsOf = (clip: readonly (readonly number[])[]): string[] => {
@@ -561,7 +593,7 @@ export function plotSvg(items: readonly PlotItem[], o: SvgPlotOptions): string {
   const body: string[] = [];
   groups.forEach((g, n) => {
     body.push(
-      `<g id="layer${n + 1}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(g.layer)}" stroke-miterlimit="10"${areaClip}>`,
+      `<g id="layer${n + 1}" inkscape:groupmode="layer" inkscape:label="${xmlEscape(labels[n]!)}" stroke-miterlimit="10"${areaClip}>`,
     );
     let i = 0;
     while (i < g.placed.length) {

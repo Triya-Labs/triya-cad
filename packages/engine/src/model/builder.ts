@@ -124,6 +124,11 @@ const UCS_NAMES = [
 /** DXF 70 of AcDbLayout. */
 const PSLTSCALE_FLAG = 1;
 const LIMCHECK_FLAG = 2;
+/** The header variables that are the current paper layout's DXF 70 bits too. */
+const LIVE_FLAGS: ReadonlyMap<string, number> = new Map([
+  [PAPER_HEADER.ltScale, PSLTSCALE_FLAG],
+  [PAPER_HEADER.limCheck, LIMCHECK_FLAG],
+]);
 
 const isVec2 = (v: HeaderValue | undefined): v is Vec2 =>
   typeof v === 'object' && Number.isFinite(v.x) && Number.isFinite(v.y);
@@ -422,6 +427,32 @@ export class ChangeSetBuilder {
       before,
       after: value === undefined ? undefined : deepFreeze(value),
     });
+    // $PSLTSCALE and $PLIMCHECK are the current layout's DXF 70 bits as well (AutoCAD keeps both
+    // and SETVAR changes both); the screen, the plot and the save read the LAYOUT's (M11-18, A-007).
+    const bit = LIVE_FLAGS.get(name);
+    if (bit !== undefined && value !== undefined) this.#setCurrentLayoutFlag(bit, flagOn(value));
+  }
+
+  /** Sets or clears a DXF 70 bit of the layout on `*Paper_Space`, if the drawing has one. */
+  #setCurrentLayoutFlag(bit: number, on: boolean): void {
+    const current = this.#currentSheetLayout();
+    if (!current) return;
+    const was = current.flags ?? 0;
+    const flags = on ? was | bit : was & ~bit;
+    if (flags !== was) this.#layoutDraft().update(current.handle, { flags });
+  }
+
+  /** The paper layout on `*Paper_Space` (the drawing's current one), as this change leaves it. */
+  #currentSheetLayout(): Layout | undefined {
+    const draft = this.#layoutDraft();
+    return this.#layoutHandles()
+      .map((h) => draft.get(h))
+      .find(
+        (l) =>
+          l !== undefined &&
+          this.tableRecord('blockRecords', l.blockRecord)?.name.toUpperCase() ===
+            CURRENT_SHEET.toUpperCase(),
+      );
   }
 
   addObject(init: Omit<NonGraphicalObject, 'handle'>): NonGraphicalObject {
@@ -596,14 +627,7 @@ export class ChangeSetBuilder {
     if (name.toUpperCase() === MODEL_SPACE)
       throw new Error(`layout ${handle}: the Model layout is not a paper layout`);
     if (name.toUpperCase() === CURRENT_SHEET.toUpperCase()) return;
-    const current = this.#layoutHandles()
-      .map((h) => draft.get(h))
-      .find(
-        (l) =>
-          l !== undefined &&
-          this.tableRecord('blockRecords', l.blockRecord)?.name.toUpperCase() ===
-            CURRENT_SHEET.toUpperCase(),
-      );
+    const current = this.#currentSheetLayout();
     if (!current) throw new Error(`layout ${handle}: no layout is on ${CURRENT_SHEET}`);
     draft.update(current.handle, this.#liveSpace(current));
     // The name as the drawing spells it (AutoCAD writes `*Paper_Space`).

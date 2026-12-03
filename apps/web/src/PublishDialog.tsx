@@ -706,9 +706,13 @@ function PublishBody({
                       }}
                     />
                   ) : (
-                    <label className="cad-dialog-check">
+                    // The check box includes the sheet; its name only selects the row, as a
+                    // click on a sheet in AutoCAD's Publish list does (M11-18, A-006). Named by
+                    // aria-label: a <label> round the name made a click on it toggle the check.
+                    <span className="cad-dialog-check">
                       <input
                         type="checkbox"
+                        aria-label={s.sheet}
                         checked={s.include}
                         onChange={(e) => {
                           const include = e.currentTarget.checked;
@@ -716,7 +720,7 @@ function PublishBody({
                         }}
                       />
                       {s.sheet}
-                    </label>
+                    </span>
                   )}
                 </td>
                 <td>
