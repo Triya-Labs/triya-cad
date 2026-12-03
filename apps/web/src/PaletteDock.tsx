@@ -481,6 +481,8 @@ export function PaletteDock({
       data-floating={floating}
       data-autohide={layout.autoHide}
       data-dock-target={target}
+      // Esc on the rail too (M11-17, I-004): a rail button keeps the focus after its click.
+      onKeyDown={stackKey}
     >
       {shown && (
         <section
@@ -491,7 +493,6 @@ export function PaletteDock({
           data-floating={floating}
           data-collapsed={collapsed}
           style={style}
-          onKeyDown={stackKey}
           onPointerEnter={enter}
           onPointerLeave={leave}
           onFocus={focusIn}

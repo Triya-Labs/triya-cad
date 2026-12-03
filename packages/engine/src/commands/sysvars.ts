@@ -146,6 +146,8 @@ export const APP_VARIABLES: readonly SystemVariable[] = [
   { name: 'LWDEFAULT', store: 'app', kind: 'integer', choices: LINEWEIGHT_VALUES },
   { name: 'LWUNITS', store: 'app', kind: 'switch' },
   { name: 'TRANSPARENCYDISPLAY', store: 'app', kind: 'switch' },
+  // M11-17: the navigation bar shown (AutoCAD 2024 Help, "NAVBARDISPLAY"; NAVBAR turns it).
+  { name: 'NAVBARDISPLAY', store: 'app', kind: 'switch' },
   { name: 'PDFOSNAP', store: 'app', kind: 'switch' },
   // UOSNAP (M5-04 part 20; AutoCAD 2024 Help, "Saved in: Registry"): object snapping to every
   // underlay kind's geometry, 0 off, 1 on (initially), 2 read back when DWF, PDF and DGN differ.

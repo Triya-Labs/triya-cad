@@ -197,6 +197,7 @@ import {
 } from './autosnap';
 import {
   extentsView,
+  NAV_BAR_REACH,
   panBy,
   realtimeZoomFactor,
   wheelFactor,
@@ -980,7 +981,9 @@ export class CanvasController {
    */
   zoomExtents(): void | Promise<void> {
     if (this.#zoomable()) return this.#viewportExtents(false);
-    const view = () => extentsView(this.#extents() ?? this.#paper(), this.#size);
+    // The navigation bar shown over the right edge is kept clear (M11-17, I-002).
+    const clear = this.#drafting.navBar ? NAV_BAR_REACH : 0;
+    const view = () => extentsView(this.#extents() ?? this.#paper(), this.#size, clear);
     this.#go(view());
     this.#againOnceMeasured(view);
   }
@@ -1725,6 +1728,7 @@ export class CanvasController {
     if (colours === this.#colours) return;
     this.#colours = colours;
     this.#paintCursor();
+    this.#showUcsIcon();
     this.#host.setStyle(this.#style());
     this.#requestFrame();
     if (this.#prompt && this.#mode === 'none') this.#track();
@@ -2799,10 +2803,12 @@ export class CanvasController {
     icon.hidden = false;
     icon.style.left = `${corner.x - UCS_ICON_ARM}px`;
     icon.style.top = `${corner.y - UCS_ICON_ARM}px`;
+    // In the background's ACI 7 colour, whenever the canvas colours change too (M11-17, I-008:
+    // a white model background left the icon white).
+    icon.style.color = foregroundOn(this.#layout ? this.#colours.paper : this.#colours.model);
     if (icon.dataset['key'] === key) return;
     icon.dataset['key'] = key;
     icon.dataset['world'] = String(world);
-    icon.style.color = foregroundOn(this.#layout ? this.#colours.paper : this.#colours.model);
     icon.innerHTML = ucsIconSvg(ucs.angle, world);
   }
 

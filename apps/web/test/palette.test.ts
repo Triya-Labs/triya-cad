@@ -276,6 +276,7 @@ describe('palette search', () => {
       'MTEXT',
       // M6-02 part 1: MVIEW (MV).
       'MVIEW',
+      'NAVBAR',
       // M5-10: NEW and QNEW.
       'NEW',
       'OFFSET',

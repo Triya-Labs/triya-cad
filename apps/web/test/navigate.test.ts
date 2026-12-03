@@ -2,6 +2,7 @@
 import { screenToWorld, worldToScreen, type ViewTransform } from '@triya/render';
 import { describe, expect, it } from 'vitest';
 import {
+  NAV_BAR_REACH,
   WHEEL_STEP,
   extentsView,
   panBy,
@@ -75,6 +76,19 @@ describe('extentsView', () => {
     expect(v.center).toEqual({ x: 50, y: 25 });
     // 800 px wide less 5 % each side, for 100 units.
     expect(v.scale).toBeCloseTo(7.2, 12);
+  });
+
+  // M11-17 (I-002): the navigation bar sits over the drawing area's right edge; with it shown the
+  // extents keep clear of it on a narrow canvas, and nothing changes where the 5 % margin already is.
+  it('keeps the extents clear of the navigation bar', () => {
+    const narrow = { width: 600, height: 600 };
+    const box = { minX: 0, minY: 0, maxX: 100, maxY: 50 };
+    const v = extentsView(box, narrow, NAV_BAR_REACH);
+    const right = worldToScreen(v, narrow.width, narrow.height, { x: 100, y: 50 });
+    expect(right.x).toBeCloseTo(narrow.width - NAV_BAR_REACH, 9);
+    expect(v.center).toEqual({ x: 50, y: 25 });
+    const wide = { width: 1200, height: 600 };
+    expect(extentsView(box, wide, NAV_BAR_REACH)).toEqual(extentsView(box, wide));
   });
 
   it('centres a single point at unit scale', () => {

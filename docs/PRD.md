@@ -1,7 +1,7 @@
 # Triya CAD — Product Requirements Document
 
 **Status:** Accepted v1.0 (2026-11-01) · **Owner:** Shubham (shubhs650) · **Product:** Open Engineering Tools (OET)
-**URL:** https://triya-cad-2d.openengtools.com · **Repo:** github.com/shubhs650/triya-cad-2d · **License:** MIT
+**URL:** https://triya-cad-2d.openengtools.com · **Repo:** github.com/shubhs650/triya-cad · **License:** MIT
 
 This document is the source of truth for *what* Triya CAD is and is not. `ARCHITECTURE.md` says *how*. `DECISIONS.md` records *why*. `ROADMAP.md` says *in what order*. When documents conflict, this PRD wins on scope, `DECISIONS.md` wins on rationale.
 
@@ -168,7 +168,7 @@ Detailed in `UI_SPEC.md`. Summary:
 - **FR-U1** AutoCAD tab/panel structure (Home, Insert, Annotate, Parametric, View, Output, Layout, Tools) with AutoCAD panel names; modern execution (Fluent icons, micro-animations, light chrome). Must.
 - **FR-U2** Responsive ribbon: at ≥1920 px full labelled multi-row ribbon with every panel open; at laptop widths a one-row icon ribbon where **every Draw/Modify/Annotate command on Home stays visible** (no overflow for those three panels); other panels compress first. Must.
 - **FR-U3** Dockable right-hand palette stack (Properties, Layers, Blocks/Library, References, Constraints, Compare, Health) with slide-over behaviour <1366 px. Must.
-- **FR-U4** Status bar: coordinates, SNAP/GRID/ORTHO/POLAR/OSNAP/OTRACK/DYN/LWT/TPY, MODEL/PAPER, annotation scale, workspace, with tooltips and F-key hints. Must.
+- **FR-U4** Status bar: coordinates, SNAP/GRID/ORTHO/POLAR/OSNAP/OTRACK/DYN/LWT/TPY, MODEL/PAPER, annotation scale, with tooltips and F-key hints. Must. (No workspace switch: Triya has one workspace, so the item was removed on 2026-12-02, owner, M11-17.)
 - **FR-U5** Themes: light chrome + dark model canvas default; dark chrome; canvas colours configurable; plot preview mode. Must.
 - **FR-U6** Title bar: OET home button, Report issue (GitHub), version/beta badge, settings. Must.
 - **FR-U7** Dialogs: AutoCAD-equivalent for DIMSTYLE, TEXTSTYLE, TABLESTYLE, MLEADERSTYLE, LAYER, PAGESETUP, PLOT, OPTIONS, ATTEDIT, INSERT, HATCH (contextual ribbon tab + dialog), XREF manager, BLOCK, LINETYPE, UNITS, DRAFTINGSETTINGS. Must.

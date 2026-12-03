@@ -105,6 +105,15 @@ export function runShortcut(e: KeyPress & { readonly target: EventTarget | null 
   return handler?.(id, focus) ?? false;
 }
 
+/**
+ * The action the keyboard map gives a key press's chord, if any: F1's `help` in a dialog, which
+ * keeps every other key to itself (M11-17).
+ */
+export function actionOfKey(e: KeyPress): string | undefined {
+  const chord = chordOf(e);
+  return chord === undefined ? undefined : map.actionFor(chord);
+}
+
 /** Whether a key press is a temporary override's key in the keyboard map (M3-06 part 5). */
 export function overrideKey(e: KeyPress): boolean {
   const chord = chordOf(e);

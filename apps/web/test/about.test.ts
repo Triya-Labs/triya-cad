@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABOUT_COMPONENTS,
   SOLVER_NOTICE,
+  SOURCE_URL,
   attributionRows,
   createAboutDialog,
   inlineMarkdown,
@@ -29,6 +30,13 @@ const LICENCES = JSON.parse(
 const links = (inlines: readonly Inline[]) =>
   inlines.filter((i) => i.kind === 'link').map((i) => i.href);
 const plain = (inlines: readonly Inline[]) => inlines.map((i) => i.text).join('');
+
+// M11-17 (I-007): the repository was renamed; the link names it, not GitHub's redirect.
+describe('About dialog source link', () => {
+  it('points at shubhs650/triya-cad', () => {
+    expect(SOURCE_URL).toBe('https://github.com/shubhs650/triya-cad');
+  });
+});
 
 describe('About dialog third-party components', () => {
   it('reads every row of ATTRIBUTION.md', () => {

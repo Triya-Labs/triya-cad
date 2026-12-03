@@ -111,8 +111,10 @@ export function StartScreen({
         </div>
         <footer className="start-footer">
           <p className="privacy">
+            {/* PRD §7: the update check and the error report, sent only on Send Report (I-006). */}
             Drawings never leave this device: Triya works offline and makes no network calls except
-            to check for its own updates.
+            to check for its own updates and, only when you press Send Report, to send an error
+            report.
           </p>
           <p className="start-version">
             Triya CAD v{__APP_VERSION__} · MIT licence · an Open Engineering Tools app
