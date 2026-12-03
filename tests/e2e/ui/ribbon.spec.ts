@@ -345,9 +345,11 @@ test('a button runs its command; a split button runs the entry picked last', asy
   const menu = page.getByRole('menu', { name: 'Circle' });
   await expect(menu.locator('.ribbon-menu-label')).toHaveText([
     'Center, Radius',
+    'Center, Diameter',
     '2-Point',
     '3-Point',
     'Tan, Tan, Radius',
+    'Tan, Tan, Tan',
   ]);
   await shot(page, '1366-circle-menu');
   await menu.getByRole('menuitem', { name: '2-Point' }).click();
