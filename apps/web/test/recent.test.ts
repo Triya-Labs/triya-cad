@@ -134,6 +134,47 @@ describe('RecentFiles', () => {
     expect(mem.rows()).toBe(saved);
   });
 
+  it('says when every change and picture is written, for a page about to unload (M11-21)', async () => {
+    // Writes held until the test lets them finish, as IndexedDB commits after the call returns.
+    const held: (() => void)[] = [];
+    const r = new RecentFiles(
+      { load: () => Promise.resolve([]), save: () => new Promise((done) => held.push(done)) },
+      now,
+    );
+    const changes: boolean[] = [];
+    r.subscribe(() => changes.push(r.isKept()));
+    expect(r.isKept()).toBe(true);
+    const h = handle('a.dxf');
+    await r.add(h);
+    expect(r.isKept()).toBe(false);
+    held.shift()!();
+    await Promise.resolve();
+    expect(r.isKept()).toBe(true);
+    // A picture still being taken counts too, from the moment it is asked for.
+    let picture!: (b: Blob) => void;
+    const taking = r.keeping(new Promise<Blob>((done) => (picture = done)));
+    expect(r.isKept()).toBe(false);
+    picture(new Blob(['png']));
+    await r.setThumbnail(h, await taking);
+    expect(r.isKept()).toBe(false);
+    held.shift()!();
+    await Promise.resolve();
+    expect(r.isKept()).toBe(true);
+    // Listeners hear each change, so the page can show it.
+    expect(changes.slice(-2)).toEqual([false, true]);
+  });
+
+  it('counts a failed write as over', async () => {
+    const r = new RecentFiles(
+      { load: () => Promise.resolve([]), save: () => Promise.reject(new Error('quota')) },
+      now,
+    );
+    await r.add(handle('a.dxf'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(r.isKept()).toBe(true);
+  });
+
   it('works without a store, for this visit only', async () => {
     const r = new RecentFiles(
       {

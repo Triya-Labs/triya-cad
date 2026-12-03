@@ -166,6 +166,18 @@ function pictureColours(page: Page, name: string): Promise<number> {
     });
 }
 
+/**
+ * Reloads the page once the recent list and its pictures are written (M11-21). Chrome for
+ * Testing 156, the browser of CI's Playwright, aborts its whole browser process ("Detected
+ * dangling raw_ptr", a check of its test builds) when a page of an on-disk profile reloads while
+ * IndexedDB is writing a file handle or a Blob, which closing a drawing does as it keeps its
+ * picture; the test then failed with "Target page, context or browser has been closed".
+ */
+async function reloadKept(page: Page): Promise<void> {
+  await expect(page.getByTestId('app')).toHaveAttribute('data-recent-kept', 'true');
+  await page.reload();
+}
+
 /** A persistent profile whose open picker hands out real origin-private file handles. */
 async function handleProfile(
   playwright: Parameters<Parameters<typeof test>[2]>[0]['playwright'],
@@ -205,7 +217,9 @@ async function handleProfile(
     },
     async close() {
       await context.close();
-      rmSync(profile, { recursive: true, force: true });
+      // Chromium's network process can still be writing the profile's cache just after the
+      // browser exits (ENOTEMPTY on Default/Cache/Cache_Data, M11-21): rmSync retries then.
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
     },
   };
 }
@@ -293,8 +307,8 @@ test('drawings opened through a file handle are listed as recent and reopen from
   playwright,
   launchOptions,
 }) => {
-  // A profile on disk, as a user's is: a test context is off the record, and its Chromium
-  // closes a page that reads a kept origin-private handle back from IndexedDB (references.spec).
+  // A profile on disk, as a user's is, so the handles kept in IndexedDB are read back as a
+  // user's are. Its reloads wait for the list to be written (`reloadKept`, M11-21).
   const p = await handleProfile(playwright, launchOptions);
   const { page } = p;
   try {
@@ -304,7 +318,7 @@ test('drawings opened through a file handle are listed as recent and reopen from
     await expect(tab(page)).toHaveCount(0);
 
     // The list outlives the page.
-    await page.reload();
+    await reloadKept(page);
     const recent = page.getByRole('region', { name: 'Recent drawings' });
     await expect(recent.getByRole('button', { name: NAME })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('3-recent-drawings.png') });
@@ -357,7 +371,7 @@ test('the start screen pictures each recent drawing as last autosaved or closed 
     expect((await recentPictures(page))[0]!.digest).toBe(autosaved);
 
     // The start screen shows it, after a reload too.
-    await page.reload();
+    await reloadKept(page);
     const card = page
       .getByRole('region', { name: 'Recent drawings' })
       .getByRole('button', { name: NAME });

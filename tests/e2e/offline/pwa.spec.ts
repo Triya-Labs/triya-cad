@@ -330,7 +330,7 @@ test('is installable, and offers Install when the browser would install it', asy
     await offersInstall(page);
   } finally {
     await context.close();
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }
 });
 

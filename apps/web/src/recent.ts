@@ -52,6 +52,8 @@ export class RecentFiles {
   #list: readonly RecentEntry[] = [];
   readonly #listeners = new Set<() => void>();
   #next = 0;
+  /** Writes to the store, and pictures being taken for the list, not finished yet. */
+  #pending = 0;
 
   constructor(persistence: RecentPersistence, now: () => number = Date.now) {
     this.#persistence = persistence;
@@ -64,6 +66,27 @@ export class RecentFiles {
   };
 
   readonly getSnapshot = (): readonly RecentEntry[] => this.#list;
+
+  /**
+   * Whether every change to the list, and every picture asked for it, is written to the store.
+   * A page that unloads before then loses the last change; and Chrome for Testing 156
+   * (Playwright's) aborts its whole browser when a page reloads while IndexedDB writes a file
+   * handle or a Blob in an on-disk profile (M11-21), so a test that reloads waits for this first
+   * (the app's `data-recent-kept`).
+   */
+  readonly isKept = (): boolean => this.#pending === 0;
+
+  /** Counts `work` (a picture being taken for the list) as not kept until it settles. */
+  keeping<T>(work: Promise<T>): Promise<T> {
+    this.#pending++;
+    this.#changed();
+    const done = () => {
+      this.#pending--;
+      this.#changed();
+    };
+    work.then(done, done);
+    return work;
+  }
 
   /** Reads the list kept by earlier visits; drawings added meanwhile stay on top. */
   async load(): Promise<void> {
@@ -81,7 +104,11 @@ export class RecentFiles {
   }
 
   /** A drawing was opened or saved through `handle`: it goes to the top. */
-  async add(handle: RecentHandle): Promise<void> {
+  add(handle: RecentHandle): Promise<void> {
+    return this.keeping(this.#add(handle));
+  }
+
+  async #add(handle: RecentHandle): Promise<void> {
     const same = await this.#find(this.#list, handle);
     const entry: RecentEntry = {
       key: `${this.#now()}-${this.#next++}`,
@@ -94,7 +121,11 @@ export class RecentFiles {
   }
 
   /** The drawing opened through `handle` now looks like `thumbnail`; one not listed is left. */
-  async setThumbnail(handle: RecentHandle, thumbnail: Blob): Promise<void> {
+  setThumbnail(handle: RecentHandle, thumbnail: Blob): Promise<void> {
+    return this.keeping(this.#setThumbnail(handle, thumbnail));
+  }
+
+  async #setThumbnail(handle: RecentHandle, thumbnail: Blob): Promise<void> {
     const entry = await this.#find(this.#list, handle);
     if (!entry) return;
     this.#set(this.#list.map((e) => (e === entry ? { ...e, thumbnail } : e)));
@@ -147,9 +178,13 @@ export class RecentFiles {
 
   #set(list: readonly RecentEntry[], persist = true): void {
     this.#list = list;
-    for (const l of this.#listeners) l();
+    this.#changed();
     // Without a store the list lasts for this visit.
-    if (persist) this.#persistence.save(list).catch(() => undefined);
+    if (persist) void this.keeping(this.#persistence.save(list)).catch(() => undefined);
+  }
+
+  #changed(): void {
+    for (const l of this.#listeners) l();
   }
 }
 
