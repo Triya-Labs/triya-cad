@@ -6,11 +6,10 @@
 //
 // CENTERLTYPEFILE, the .lin file AutoCAD loads CENTERLTYPE from, is a registry setting for
 // AutoCAD's own acad.lin, which Triya does not ship: loading a linetype is roadmap M5-08.
-import type { HeaderValue } from '../model/types';
 
 /** What a drawing states its variables in, and how it was opened. */
 export interface CenterSource {
-  readonly header: ReadonlyMap<string, HeaderValue>;
+  readonly header: ReadonlyMap<string, unknown>;
   readonly meta?: { readonly measurement?: 'imperial' | 'metric' };
 }
 

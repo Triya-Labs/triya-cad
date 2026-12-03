@@ -93,6 +93,10 @@ export const GUIDE: readonly GuideSection[] = [
       {
         text: 'SHX fonts a drawing names are drawn with Triya’s own stroke fonts; TrueType fonts come from this device or the font files you drop on the window.',
       },
+      {
+        text: 'Hatch patterns and linetypes are Triya’s own, but AutoCAD’s names work: ANSI31, ANSI37, AR-CONC, NET and the ISO patterns hatch with the matching Triya pattern, and DASHED, HIDDEN, CENTER and PHANTOM load from the linetype file for the drawing’s units.',
+        commands: [{ name: 'HATCH' }, { name: 'LINETYPE' }],
+      },
     ],
   },
   {

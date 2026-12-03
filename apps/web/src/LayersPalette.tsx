@@ -71,6 +71,7 @@ import {
 import {
   UNRECONCILED_NODE,
   XREF_NODE,
+  defaultLinetypeFile,
   isLayerFilter,
   transparencyOf,
   transparencyValue,
@@ -129,6 +130,7 @@ import { drafting } from './drafting';
 import { Icon } from './ribbon/Icon';
 import type { IconName } from './ribbon/icons';
 import { unreconciledView } from './layer-notice';
+import { editedHeader } from './coordinates';
 import { LayerFilterDialog } from './LayerFilterDialog';
 import {
   EMPTY_DEFINITION,
@@ -1568,6 +1570,10 @@ export function LayersPalette({
           onOk={(linetype) => void setProps({ linetype })}
           onCancel={closeDialog}
           files={linetypeFiles}
+          defaultFile={defaultLinetypeFile({
+            header: editedHeader(doc.opened.init.header, engines.changesOf(doc.id)),
+            ...(doc.opened.init.meta && { meta: doc.opened.init.meta }),
+          })}
           onLoad={async (linetypes, reload) => {
             const result = await engines.edit(doc.id, { kind: 'linetype-load', linetypes, reload });
             if (!result.ok) {

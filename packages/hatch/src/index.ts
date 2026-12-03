@@ -1,5 +1,6 @@
 // @triya/hatch: .pat parser, pattern generation, boundary detection.
 // Runs in Node and in a Web Worker: no DOM or browser globals (enforced by tsconfig `lib` and ESLint).
+export { PATTERN_ALIASES, type PatternAlias } from './aliases';
 export { loopSegments } from './boundary';
 export {
   gradientRamp,

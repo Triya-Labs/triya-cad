@@ -42,12 +42,13 @@ test('loads linetypes, sets the current one and the scales, and deletes (M5-08)'
   await expect(names).toHaveText(['ByLayer', 'ByBlock', 'Continuous']);
   await expect(manager(page)).toContainText('Current Linetype: ByLayer');
 
-  // Load... the bundled utility linetypes: TRIYA_GAS.
+  // Load... the bundled utility linetypes: TRIYA_GAS. The dialog opens on the drafting file for
+  // this metric drawing (M11-12), its 12 drafting linetypes.
   await manager(page).getByRole('button', { name: 'Load...' }).click();
   await expect(loader(page)).toBeVisible();
   const file = loader(page).getByLabel('File', { exact: true });
-  await expect(file).toHaveValue('triya-iso.lin');
-  await expect(loader(page).getByRole('listbox').getByRole('option')).toHaveCount(14);
+  await expect(file).toHaveValue('triya-drafting-iso.lin');
+  await expect(loader(page).getByRole('listbox').getByRole('option')).toHaveCount(12);
   await file.selectOption('triya-utilities.lin');
   await option(page, 'loader', 'TRIYA_GAS').click();
   await expect(option(page, 'loader', 'TRIYA_GAS')).toHaveAttribute('aria-selected', 'true');

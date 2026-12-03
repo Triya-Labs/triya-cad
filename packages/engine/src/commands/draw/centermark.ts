@@ -37,7 +37,7 @@ import {
   redrawCenterMark,
   segmentsField,
 } from '../../edit/center-marks';
-import { centerSettings, metric, type CenterSettings } from '../../edit/center-settings';
+import { centerSettings, type CenterSettings } from '../../edit/center-settings';
 import { linetypeNamed, loadLinetypes } from '../../edit/linetypes';
 import { AnonymousNames } from '../../edit/edit';
 import type { ChangeSetBuilder } from '../../model/builder';
@@ -50,17 +50,12 @@ import type { Vec2 } from '../../geom/types';
 import type { CommandContext, CommandDef, CommandGenerator } from '../command';
 import type { Prompt, PromptAnswer } from '../prompt';
 import { hatchLayerRecord } from './hatch';
+import { defaultLinetypeFile } from '../linetype';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
 
 /** CENTERLTYPE's initial value. */
 export const CENTER_LINETYPE = 'CENTER2';
-
-/** The bundled files CENTERLTYPE is loaded from (AutoCAD's CENTERLTYPEFILE), by units. */
-export const CENTER_LINETYPE_FILES = {
-  imperial: 'triya-drafting.lin',
-  metric: 'triya-drafting-iso.lin',
-} as const;
 
 /**
  * Loads CENTERLTYPE's linetype when the drawing lacks it (M5-08 part 2), from the bundled file
@@ -71,7 +66,8 @@ export const CENTER_LINETYPE_FILES = {
 async function loadMarkLinetype(ctx: CommandContext, s: CenterSettings): Promise<void> {
   const name = s.linetype.trim();
   if (name === '.' || /^by(layer|block)$/i.test(name) || linetypeNamed(ctx.model, name)) return;
-  const file = metric(ctx.model) ? CENTER_LINETYPE_FILES.metric : CENTER_LINETYPE_FILES.imperial;
+  // AutoCAD's CENTERLTYPEFILE: the bundled drafting file for the drawing's units.
+  const file = defaultLinetypeFile(ctx.model);
   const r = await ctx.view.request({ op: 'linetypeFile', file });
   const def = r.ok
     ? r.linetypeFile?.linetypes.find((l) => l.name.toUpperCase() === name.toUpperCase())

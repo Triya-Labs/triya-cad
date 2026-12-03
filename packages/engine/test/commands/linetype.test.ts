@@ -293,13 +293,23 @@ describe('linetypes in use and Delete (M5-08)', () => {
   });
 });
 
-/** A bus whose app reads a bundled file and a user's file `pipes.lin`. */
-function drawing(files: Record<string, readonly LinetypeDefinition[]> = {}) {
-  const model = DocumentModel.create(init());
+/**
+ * A bus whose app reads the bundled files and a user's file `pipes.lin`, on a drawing whose
+ * $MEASUREMENT is `measurement` (none: not stated, the sample being opened as metric).
+ */
+function drawing(files: Record<string, readonly LinetypeDefinition[]> = {}, measurement?: 0 | 1) {
+  const base = init();
+  const model = DocumentModel.create(
+    measurement === undefined
+      ? base
+      : { ...base, header: new Map([...(base.header ?? []), ['$MEASUREMENT', measurement]]) },
+  );
   const log: string[] = [];
   const asked: ViewRequest[] = [];
   const all: Record<string, readonly LinetypeDefinition[]> = {
     'triya-iso.lin': [CENTER, { ...CENTER, name: 'TRIYA_ISO02', description: 'ISO 02' }],
+    'triya-drafting.lin': [{ ...CENTER, name: 'HIDDEN2', description: 'Hidden (inches)' }],
+    'triya-drafting-iso.lin': [{ ...CENTER, name: 'HIDDEN2', description: 'Hidden (mm)' }],
     'pipes.lin': [GAS, { ...CENTER, name: 'DASHED', description: 'New dashed' }],
     ...files,
   };
@@ -315,7 +325,7 @@ function drawing(files: Record<string, readonly LinetypeDefinition[]> = {}) {
       if (r.op !== 'linetypeFile') return Promise.resolve({ ok: false, message: 'no view' });
       const key = (r.file ?? 'triya-iso.lin').toLowerCase().replace(/(\.lin)?$/, '.lin');
       const found = all[key];
-      const bundled = key === 'triya-iso.lin';
+      const bundled = key.startsWith('triya-');
       return Promise.resolve(
         found
           ? { ok: true, linetypeFile: { name: key, linetypes: found, ...(bundled && { bundled }) } }
@@ -440,17 +450,19 @@ describe('-LINETYPE', () => {
     await t.bus.script(['-LT', 'L', 'DASHED', 'pipes.lin', 'N']);
     expect(t.model.tables.linetypes.get(DASHED)!.description).toBe('Dashed __ __');
     await t.bus.script(['L', 'NOPE*', '']);
-    expect(t.log).toContain('Linetype NOPE* not found in triya-iso.lin.');
+    expect(t.log).toContain('Linetype NOPE* not found in triya-drafting-iso.lin.');
     await t.bus.script(['L', 'X', 'missing']);
     expect(t.log).toContain('Linetype file missing not found.');
     await t.bus.cancel();
   });
 
-  it("? lists a file's linetypes; Set makes one current, loading it from the bundled file", async () => {
+  it("? lists a file's linetypes; Set makes one current, loading it from the bundled files", async () => {
     const t = drawing();
     await t.bus.script(['-LINETYPE', '?', '', '']);
-    expect(t.log).toContain('Linetypes defined in file triya-iso.lin:');
-    expect(t.log.some((l) => /^TRIYA_ISO02\s+ISO 02$/.test(l))).toBe(true);
+    // The sample drawing was opened as metric and does not state $MEASUREMENT.
+    expect(t.log).toContain('Linetypes defined in file triya-drafting-iso.lin:');
+    expect(t.log.some((l) => /^HIDDEN2\s+Hidden \(mm\)$/.test(l))).toBe(true);
+    // Not in the drafting file: found in triya-iso.lin, as acad.lin holds both sets.
     await t.bus.script(['S', 'triya_iso02']);
     expect(t.log).toContain('Linetype TRIYA_ISO02 loaded.');
     expect(t.model.header.get('$CELTYPE')).toBe('TRIYA_ISO02');
@@ -875,5 +887,50 @@ describe('-LINETYPE Create (M5-08 part 4)', () => {
     await t.bus.script(['C', 'X', '', '', 'B,1']);
     expect(t.log).toContain('Bad pattern.');
     await t.bus.cancel();
+  });
+});
+
+describe('-LINETYPE and the Load dialog: the default file follows MEASUREMENT (H-003)', () => {
+  // AutoCAD 2024 Help, "-LINETYPE (Command)": the default file is acad.lin or acadiso.lin as
+  // MEASUREMENT says; both hold the drafting names. Triya's are triya-drafting.lin (inches) and
+  // triya-drafting-iso.lin (millimetres), DEC-073.
+  it('a metric drawing loads HIDDEN2 from triya-drafting-iso.lin by default', async () => {
+    const t = drawing({}, 1);
+    await t.bus.script(['-LINETYPE', 'L', 'HIDDEN2']);
+    expect(t.bus.prompt?.message).toBe('Enter name of linetype file');
+    expect((t.bus.prompt as { defaultLabel?: string }).defaultLabel).toBe('triya-drafting-iso.lin');
+    await t.bus.script(['']);
+    expect(t.log).toContain('Linetype HIDDEN2 loaded.');
+    expect(named(t.model, 'HIDDEN2')!.description).toBe('Hidden (mm)');
+    expect(t.asked).toContainEqual({ op: 'linetypeFile', file: 'triya-drafting-iso.lin' });
+    await t.bus.cancel();
+  });
+
+  it('an imperial drawing (MEASUREMENT 0) defaults to triya-drafting.lin', async () => {
+    const t = drawing({}, 0);
+    await t.bus.script(['-LINETYPE', 'L', 'HIDDEN2', '']);
+    expect(t.log).toContain('Linetype HIDDEN2 loaded.');
+    expect(named(t.model, 'HIDDEN2')!.description).toBe('Hidden (inches)');
+    await t.bus.cancel();
+  });
+
+  it('Set loads a linetype the drawing lacks from the file for its units', async () => {
+    const t = drawing({}, 1);
+    await t.bus.script(['-LINETYPE', 'S', 'hidden2']);
+    expect(t.log).toContain('Linetype HIDDEN2 loaded.');
+    expect(named(t.model, 'HIDDEN2')!.description).toBe('Hidden (mm)');
+    expect(t.model.header.get('$CELTYPE')).toBe('HIDDEN2');
+    await t.bus.cancel();
+  });
+
+  it("the Linetype Manager's request names the default file for Load...", async () => {
+    const metric = drawing({}, 1);
+    await metric.bus.script(['LINETYPE']);
+    expect(metric.request().defaultFile).toBe('triya-drafting-iso.lin');
+    await metric.bus.cancel();
+    const imperial = drawing({}, 0);
+    await imperial.bus.script(['LINETYPE']);
+    expect(imperial.request().defaultFile).toBe('triya-drafting.lin');
+    await imperial.bus.cancel();
   });
 });

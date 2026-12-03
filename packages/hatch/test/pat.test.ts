@@ -135,9 +135,11 @@ describe('the pattern library', () => {
     expect(f.errors).toEqual([]);
     expect(f.warnings).toEqual([]);
     expect(TRIYA_ISO_PAT.endsWith('\n')).toBe(true);
-    const names = bundledPatterns().names();
+    const names = new PatternLibrary(TRIYA_ISO_PAT).names();
     expect(names).toContain('TRIYA_LINES45');
+    // The bundled files define Triya's names only; AutoCAD's are aliases (M11-12, aliases.test.ts).
     expect(names.every((n) => n.startsWith('TRIYA_'))).toBe(true);
+    expect(bundledPatterns().names()).toContain('ANSI31');
     // The ISO 128-20 line types: long dash 24d, dash 12d, short dash 6d, gap 3d (18d), dot.
     const iso = f.patterns.filter((p) => /^TRIYA_ISO\d\dW100$/.test(p.name));
     expect(iso).toHaveLength(14);

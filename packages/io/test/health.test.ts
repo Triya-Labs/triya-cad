@@ -145,7 +145,7 @@ const FACTS: DrawingFacts = {
     { name: '', font: 'ltypeshp.shx', trueTypeFlags: 0, shapeFile: true },
   ],
   patternHatches: [
-    { pattern: 'ANSI31', count: 3 },
+    { pattern: 'ANSI38', count: 3 },
     { pattern: 'triya_brick', count: 2 },
   ],
   references: [{ kind: 'image', name: 'logo', path: '.\\logo.png' }],
@@ -280,12 +280,16 @@ describe('healthReport', () => {
   });
 
   it('lists the stored-without-lines patterns no loaded pattern file defines', () => {
-    // The bundled set defines TRIYA_BRICK (names match without case) but not ANSI31.
+    // The bundled set defines TRIYA_BRICK (names match without case) but not ANSI38, for which
+    // Triya has no matching pattern (M11-12 aliases only those it has).
     expect(healthReport(FACTS, { fonts: fonts() }).patterns.missing).toEqual([
-      { pattern: 'ANSI31', hatches: 3 },
+      { pattern: 'ANSI38', hatches: 3 },
     ]);
+    // AutoCAD's ANSI31 is an alias of TRIYA_LINES45 in the bundled set (M11-12): not missing.
+    const ansi31 = { ...FACTS, patternHatches: [{ pattern: 'ansi31', count: 1 }] };
+    expect(healthReport(ansi31, { fonts: fonts() }).patterns.missing).toEqual([]);
     // The app's library (bundled and user .pat files) replaces the bundled default.
-    const user = new PatternLibrary('*ANSI31, user hatch\n45, 0,0, 0,3.175\n');
+    const user = new PatternLibrary('*ANSI38, user hatch\n45, 0,0, 0,3.175\n');
     expect(healthReport(FACTS, { fonts: fonts(), patterns: user }).patterns.missing).toEqual([
       { pattern: 'triya_brick', hatches: 2 },
     ]);

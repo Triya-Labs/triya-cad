@@ -10,10 +10,12 @@
 //   Preview, OK, Cancel
 //
 // The Pattern list's "..." opens the Hatch Pattern Palette: the library's patterns as
-// swatches, Predefined (the bundled triya-iso.pat set, SOLID first), Other Predefined (the
-// bundled material and architectural symbols, M4-12, the tab where AutoCAD keeps its material
-// patterns) and Custom (the user's .pat files, M1-50). Triya's patterns are its own (TRIYA_*),
-// so the palette has no ANSI or ISO tabs. Custom
+// swatches, Predefined (the bundled triya-iso.pat set, SOLID first), ANSI and ISO (AutoCAD's
+// ANSI3x and ISOnnW100 names, aliases of the matching bundled patterns, M11-12), Other
+// Predefined (the bundled material and architectural symbols, M4-12, the tab where AutoCAD keeps
+// its material patterns, with AutoCAD's names for them such as AR-CONC) and Custom (the user's
+// .pat files, M1-50). Triya's patterns are its own (TRIYA_*); an AutoCAD name draws the bundled
+// pattern it stands for and the hatch keeps the name chosen. Custom
 // patterns are listed in Pattern when the Type is Custom (AutoCAD's separate Custom pattern
 // list holds the same names). Annotative (DEC-013, DEC-058) and Associative (DEC-015) are shown
 // unchecked and unavailable; so are Relative to paper space, ISO pen width (no ISO patterns)
@@ -623,9 +625,7 @@ export function HatchDialog({
       )}
       {palette && (
         <PatternPalette
-          predefined={predefined.filter((n) => !MATERIALS.includes(n))}
-          other={predefined.filter((n) => MATERIALS.includes(n))}
-          custom={own}
+          tabs={paletteTabs(predefined, own, (n) => library.aliasOf(n))}
           current={pattern}
           swatch={(n) => (n === HATCH_SOLID ? undefined : patternSwatch(library.get(n)!, 0))}
           onOk={(name) => {
@@ -875,30 +875,61 @@ function Transparency({ value, onChange }: { value: string; onChange: (v: string
   );
 }
 
+type PaletteTab = 'predefined' | 'ansi' | 'iso' | 'other' | 'custom';
+
+/**
+ * The palette's tabs and the names each lists, as AutoCAD 2024's Hatch Pattern Palette groups
+ * them: Triya's own line patterns (Predefined), AutoCAD's ANSI and ISO names (M11-12: aliases of
+ * the bundled patterns), the materials with AutoCAD's other names for bundled patterns (Other
+ * Predefined) and the user's (Custom).
+ */
+function paletteTabs(
+  predefined: readonly string[],
+  custom: readonly string[],
+  aliasOf: (name: string) => string | undefined,
+): readonly { id: PaletteTab; label: string; names: readonly string[] }[] {
+  const alias = (n: string) => aliasOf(n) !== undefined;
+  const ansi = predefined.filter((n) => alias(n) && /^ANSI\d/i.test(n));
+  const iso = predefined.filter((n) => alias(n) && /^ISO\d/i.test(n));
+  const other = predefined.filter(
+    (n) => MATERIALS.includes(n) || (alias(n) && !ansi.includes(n) && !iso.includes(n)),
+  );
+  return [
+    {
+      id: 'predefined',
+      label: 'Predefined',
+      names: predefined.filter((n) => !alias(n) && !MATERIALS.includes(n)),
+    },
+    { id: 'ansi', label: 'ANSI', names: ansi },
+    { id: 'iso', label: 'ISO', names: iso },
+    { id: 'other', label: 'Other Predefined', names: other },
+    { id: 'custom', label: 'Custom', names: custom },
+  ];
+}
+
 /** The Hatch Pattern Palette: the library's patterns as swatches, by tab. */
 function PatternPalette({
-  predefined,
-  other,
-  custom,
+  tabs,
   current,
   swatch,
   onOk,
   onCancel,
 }: {
-  predefined: readonly string[];
-  /** Other Predefined: the bundled material and architectural patterns. */
-  other: readonly string[];
-  custom: readonly string[];
+  tabs: readonly { id: PaletteTab; label: string; names: readonly string[] }[];
   current: string;
   swatch: (name: string) => string | undefined;
   onOk: (name: string) => void;
   onCancel: () => void;
 }) {
-  const [tab, setTab] = useState(
-    custom.includes(current) ? 'custom' : other.includes(current) ? 'other' : 'predefined',
+  // Opened on the tab that lists the current pattern; the user's own first, as Custom wins.
+  const [tab, setTab] = useState<PaletteTab>(
+    () =>
+      tabs.find((t) => t.id === 'custom' && t.names.includes(current))?.id ??
+      tabs.find((t) => t.names.includes(current))?.id ??
+      'predefined',
   );
   const [chosen, setChosen] = useState(current);
-  const names = tab === 'custom' ? custom : tab === 'other' ? other : predefined;
+  const names = tabs.find((t) => t.id === tab)?.names ?? [];
   return (
     <Modal
       label="Hatch Pattern Palette"
@@ -907,20 +938,16 @@ function PatternPalette({
       onCancel={onCancel}
     >
       <div role="tablist" className="cad-dialog-tabs">
-        {[
-          ['predefined', 'Predefined'],
-          ['other', 'Other Predefined'],
-          ['custom', 'Custom'],
-        ].map(([t, label]) => (
+        {tabs.map((t) => (
           <button
-            key={t}
+            key={t.id}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            disabled={(t === 'custom' ? custom : t === 'other' ? other : predefined).length === 0}
-            onClick={() => setTab(t!)}
+            aria-selected={tab === t.id}
+            disabled={t.names.length === 0}
+            onClick={() => setTab(t.id)}
           >
-            {label}
+            {t.label}
           </button>
         ))}
       </div>
