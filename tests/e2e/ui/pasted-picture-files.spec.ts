@@ -192,7 +192,7 @@ test("Save As writes a pasted picture's PNG beside the DXF; the References palet
     await expect(page.getByRole('alert')).toHaveCount(0);
   } finally {
     await context.close();
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }
 });
 

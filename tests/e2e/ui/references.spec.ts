@@ -162,6 +162,6 @@ test('keeps a dropped folder and finds the references in it again, after a reloa
     await expect(alert(page)).toHaveCount(0);
   } finally {
     await context.close();
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }
 });

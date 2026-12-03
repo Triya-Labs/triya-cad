@@ -217,7 +217,9 @@ async function handleProfile(
     },
     async close() {
       await context.close();
-      rmSync(profile, { recursive: true, force: true });
+      // Chromium's network process can still be writing the profile's cache just after the
+      // browser exits (ENOTEMPTY on Default/Cache/Cache_Data, M11-21): rmSync retries then.
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
     },
   };
 }
