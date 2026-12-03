@@ -43,40 +43,63 @@ function view(r: ViewRequest): Promise<ViewReply> {
   return Promise.resolve({ ok: false, message: 'no view' });
 }
 
-/** The group code/value pairs of the saved entity with this handle. */
-function tags(dxf: string, handle: string): [number, string][] {
+/** The group code/value pairs of the saved entity of this type with this handle. */
+function tags(dxf: string, handle: string, type = 'HATCH'): [number, string][] {
   const lines = dxf.split(/\r?\n/).map((l) => l.trim());
   const pairs: [number, string][] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([Number(lines[i]), lines[i + 1]!]);
   const start = pairs.findIndex(
-    ([c, v], i) => c === 5 && v === handle && pairs[i - 1]?.[1] === 'HATCH',
+    ([c, v], i) => c === 5 && v === handle && pairs[i - 1]?.[1] === type,
   );
   const end = pairs.findIndex(([c], i) => i > start && c === 0);
   return pairs.slice(start, end);
 }
 
+/** Runs a command script on the drawing; returns the model, the new entities and the save. */
+async function drawAndSave(script: string[]) {
+  const bytes = new Uint8Array(readFileSync(FILE));
+  const model = withPinnedClock(() => DocumentModel.create(documentInit(readCadDocument(bytes))));
+  const bus = new PromptBus({ model, registry: builtinCommands(), view: { request: view } });
+  const before = new Set([...model.entities()].map((e) => e.id));
+  for (const answer of script) await bus.submit(answer);
+  expect(bus.promptText).toBe('Command:');
+  const added = [...model.entities()].filter((e) => !before.has(e.id));
+  const save = withPinnedClock(() => saveAc1032Dxf(readCadDocument(bytes), model));
+  return { added, dxf: new TextDecoder().decode(save) };
+}
+
+async function hatchAngles(angle: string): Promise<[number, string][]> {
+  const { added, dxf } = await drawAndSave([
+    ...['RECTANG', at(0, 0), at(100, 100)],
+    ...['-HATCH', 'P', 'TRIYA_LINES45', '1', angle, at(10, 10), ''],
+  ]);
+  const hatch = added.find((e): e is Entity & { geom: HatchGeometry } => e.geom.kind === 'HATCH')!;
+  expect(hatch.geom.pattern).toBe('TRIYA_LINES45');
+  return tags(dxf, hatch.handle).filter(([c]) => c === 52 || c === 53);
+}
+
 describe('A rotated pattern hatch saves clean angles (M11-29)', () => {
   it('-HATCH TRIYA_LINES45 at 30° saves 52 = 30 and 53 = 75', async () => {
-    const bytes = new Uint8Array(readFileSync(FILE));
-    const model = withPinnedClock(() => DocumentModel.create(documentInit(readCadDocument(bytes))));
-    const bus = new PromptBus({ model, registry: builtinCommands(), view: { request: view } });
-    const before = new Set([...model.entities()].map((e) => e.id));
-    const script = [
-      ...['RECTANG', at(0, 0), at(100, 100)],
-      ...['-HATCH', 'P', 'TRIYA_LINES45', '1', '30', at(10, 10), ''],
-    ];
-    for (const answer of script) await bus.submit(answer);
-    expect(bus.promptText).toBe('Command:');
-    const hatch = [...model.entities()].find(
-      (e): e is Entity & { geom: HatchGeometry } => !before.has(e.id) && e.geom.kind === 'HATCH',
-    )!;
-    expect(hatch.geom.pattern).toBe('TRIYA_LINES45');
-
-    const save = withPinnedClock(() => saveAc1032Dxf(readCadDocument(bytes), model));
-    const saved = tags(new TextDecoder().decode(save), hatch.handle);
-    expect(saved.filter(([c]) => c === 52 || c === 53)).toEqual([
+    expect(await hatchAngles('30')).toEqual([
       [52, '30'],
       [53, '75'],
     ]);
+  });
+});
+
+// M11-30: the command line turned a typed 19 into (19 · π) / 180, a bit off the radians a reader
+// makes of 19° (19 · (π / 180)), so the save wrote 18.999999999999996 (and 63.99999999999999).
+describe('Typed angles save as typed (M11-30)', () => {
+  it('-HATCH TRIYA_LINES45 at 19° saves 52 = 19 and 53 = 64', async () => {
+    expect(await hatchAngles('19')).toEqual([
+      [52, '19'],
+      [53, '64'],
+    ]);
+  });
+
+  it('TEXT at rotation 19 saves 50 = 19', async () => {
+    const { added, dxf } = await drawAndSave(['TEXT', at(10, 10), '2.5', '19', 'M11-30', '']);
+    const text = added.find((e) => e.geom.kind === 'TEXT')!;
+    expect(tags(dxf, text.handle, 'TEXT').filter(([c]) => c === 50)).toEqual([[50, '19']]);
   });
 });
