@@ -164,6 +164,21 @@ test.describe('start screen', () => {
       }
       await expect(page.getByRole('button', { name: 'Annotation Scale' })).toContainText('1:1');
       await expect(page.getByRole('button', { name: 'Annotation Visibility' })).toBeVisible();
+      // M11-28 (R-001): the sample has no Health problems. The palette asks the engine at once;
+      // its checks find no duplicates and no dimension overrides, and the rail has no count, so
+      // no notice comes either (the notice and the count are the same problems, M11-15).
+      const rail = page
+        .getByRole('navigation', { name: 'Palettes' })
+        .getByRole('button', { name: 'Health' });
+      await rail.click();
+      const health = page.getByRole('complementary', { name: 'Health' });
+      for (const card of ['Duplicate objects', 'Dimension overrides'])
+        await expect(
+          health.getByRole('group', { name: new RegExp(`^${card}`) }).locator('summary'),
+        ).toHaveText(`${card} (0)`, { timeout: 15_000 });
+      await expect(rail).toHaveAccessibleName('Health');
+      await expect(rail.locator('.palette-rail-count')).toHaveCount(0);
+      await expect(page.locator('.health-notice')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }

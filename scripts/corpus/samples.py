@@ -61,6 +61,7 @@ def new_drawing(layers: tuple[tuple[str, int, str, int], ...]) -> ezdxf.document
     """A drawing started from the Triya ISO template, with the drawing's own layers: (name, ACI
     colour, linetype, lineweight in 1/100 mm or -3 default)."""
     doc = ezdxf.readfile(TEMPLATE)
+    EDGES.clear()
     for name, color, linetype, lineweight in layers:
         doc.layers.add(name, color=color, linetype=linetype, lineweight=lineweight)
     doc.header["$LWDISPLAY"] = 1
@@ -175,10 +176,69 @@ def mtext(space, value: str, at, height: float, layer: str = "NOTES", width: flo
     return m
 
 
-def rect(space, x0, y0, x1, y1, layer: str, **attribs):
-    return space.add_lwpolyline(
-        [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={"layer": layer, **attribs}
-    )
+# The straight edges drawn so far by outline(), by space, layer and properties.
+EDGES: dict[tuple, list[tuple[tuple[float, float], tuple[float, float]]]] = {}
+EPS = 1e-6  # OVERKILL's default tolerance
+
+
+def outline(space, pts, layer: str, **attribs) -> None:
+    """A closed outline of straight edges, less what earlier outlines with the same properties
+    in the same space already draw (M11-28): pieces that meet, a wall at a junction, a beam at a
+    column's face, a shoe on a beam, table cells, draw their shared edge once, as a drafter
+    draws it, so that OVERKILL (the Health palette's "Duplicate objects") finds nothing to
+    delete. What is left is drawn as the closed polyline, or as open polylines between the
+    shared stretches; it looks the same."""
+    key = (space.layout_key, layer, tuple(sorted(attribs.items())))
+    drawn = EDGES.setdefault(key, [])
+    n = len(pts)
+    edges = [(pts[i], pts[(i + 1) % n]) for i in range(n)]
+    # Each edge's pieces not on an edge drawn before: (start, end) points, in the edge's order.
+    pieces: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    cut = False
+    for p, q in edges:
+        length = math.dist(p, q)
+        ux, uy = (q[0] - p[0]) / length, (q[1] - p[1]) / length
+        along = lambda a: (a[0] - p[0]) * ux + (a[1] - p[1]) * uy  # noqa: E731
+        off = lambda a: abs((a[0] - p[0]) * uy - (a[1] - p[1]) * ux)  # noqa: E731
+        spans = []
+        for a, b in drawn:
+            if off(a) <= EPS and off(b) <= EPS:
+                lo, hi = sorted((along(a), along(b)))
+                lo, hi = max(lo, 0.0), min(hi, length)
+                if hi - lo > EPS:
+                    spans.append((lo, hi))
+        at, kept = 0.0, []
+        for lo, hi in sorted(spans):
+            if lo > at + EPS:
+                kept.append((at, lo))
+            at = max(at, hi)
+        if length - at > EPS:
+            kept.append((at, length))
+        cut = cut or kept != [(0.0, length)]
+        point = lambda t: p if t == 0.0 else q if t == length else (  # noqa: E731
+            p[0] + ux * t, p[1] + uy * t)
+        pieces += [(point(lo), point(hi)) for lo, hi in kept]
+    drawn += edges
+    dxfattribs = {"layer": layer, **attribs}
+    if not pieces:
+        return
+    if not cut:
+        space.add_lwpolyline(pts, close=True, dxfattribs=dxfattribs)
+        return
+    # Runs of pieces end to end, starting after a gap (there is one: something was cut).
+    start = next(i for i in range(len(pieces)) if pieces[i - 1][1] != pieces[i][0])
+    runs: list[list[tuple[float, float]]] = []
+    for a, b in pieces[start:] + pieces[:start]:
+        if runs and runs[-1][-1] == a:
+            runs[-1].append(b)
+        else:
+            runs.append([a, b])
+    for run in runs:
+        space.add_lwpolyline(run, dxfattribs=dxfattribs)
+
+
+def rect(space, x0, y0, x1, y1, layer: str, **attribs) -> None:
+    outline(space, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], layer, **attribs)
 
 
 def hatch(space, loops, layer: str, pattern: str = "ANSI31", scale: float = 1.0,
@@ -263,6 +323,27 @@ LENGTH = 176.0
 END_VIEW_X = 270.0  # the end view's centre
 
 
+# The toleranced dimensions' styles, ISO-25 with the tolerance (DIMTP, DIMTM, DIMTDEC; DIMTOL on,
+# DIMTFAC 0.7), a style each as a drafter keeps them (M11-28): a tolerance given as DSTYLE
+# overrides is a dimension override, which the Health palette counts.
+SHAFT_TOLERANCES = {
+    "ISO-25 TOL 0.05": (0.05, 0.05, 2),
+    "ISO-25 FIT k6": (0.018, -0.002, 3),
+    "ISO-25 FIT h6": (0.0, 0.016, 3),
+    "ISO-25 TOL -0.2": (0.0, 0.2, 1),
+}
+
+
+def tolerance_styles(doc) -> None:
+    for name, (tp, tm, dec) in SHAFT_TOLERANCES.items():
+        style = doc.dimstyles.duplicate_entry("ISO-25", name)
+        style.dxf.dimtol = 1
+        style.dxf.dimtp = tp
+        style.dxf.dimtm = tm
+        style.dxf.dimtfac = 0.7
+        style.dxf.dimtdec = dec
+
+
 def shaft_profile(keyway: bool) -> list[tuple[float, float, float]]:
     """The outline above the axis from the flange's face round to the shaft's end, (x, y, bulge);
     the R2 fillet as an arc (bulge tan(90°/4))."""
@@ -282,6 +363,7 @@ def shaft_profile(keyway: bool) -> list[tuple[float, float, float]]:
 def shaft(doc, titled: bool = True) -> None:
     """The shaft's two views; `titled`, its title and notes too (a sheet has them on paper)."""
     msp = doc.modelspace()
+    tolerance_styles(doc)
     top = shaft_profile(keyway=True)
     # The upper half, cut on the axis: the material between the bore and the outline, the bolt
     # hole at the top (90°, in the cutting plane) splitting the flange.
@@ -292,16 +374,16 @@ def shaft(doc, titled: bool = True) -> None:
         msp.add_lwpolyline(loop, format="xyb", close=True, dxfattribs={"layer": "OUTLINE"})
     hatch(msp, [inner, outer], "HATCH", "ANSI31", scale=1.0)
 
-    # The lower half, seen: the outline mirrored (the keyway is on top) and the edges across it.
+    # The lower half, seen: the outline mirrored (the keyway is on top) and the edges across it,
+    # each from where the outline leaves off (at a step, its smaller radius: the outline draws
+    # the step's face, M11-28). The upper half's inner loop draws the bore's far side.
     lower = [(x, -y, -b) for x, y, b in shaft_profile(keyway=False)]
     msp.add_lwpolyline(
         [(0, 0, 0)] + lower + [(LENGTH, 0, 0)], format="xyb", dxfattribs={"layer": "OUTLINE"}
     )
     for x, y in ((1, FLANGE_R - 1), (FLANGE_T - 1, FLANGE_R - 1), (FLANGE_T + 2, 22.5),
-                 (96, 22.5), (136, 20), (LENGTH - 1, 15)):
+                 (96, 20), (136, 16), (LENGTH - 1, 15)):
         msp.add_line((x, -y), (x, 0), dxfattribs={"layer": "OUTLINE"})
-    # The bore's far side, seen through the cut, and its ends.
-    msp.add_line((0, BORE), (LENGTH, BORE), dxfattribs={"layer": "OUTLINE"})
 
     # Centre lines: the axis and the two bolt holes in the view.
     msp.add_line((-6, 0), (LENGTH + 6, 0), dxfattribs={"layer": "CENTER"})
@@ -320,7 +402,10 @@ def shaft(doc, titled: bool = True) -> None:
         a = math.radians(90 + 60 * i)
         hx, hy = cx + PCD_R * math.cos(a), PCD_R * math.sin(a)
         msp.add_circle((hx, hy), HOLE_R, dxfattribs={"layer": "OUTLINE"})
-        # Each hole's radial centre line.
+        # Each hole's radial centre line, but at the top and bottom, where the vertical centre
+        # line is the hole's (M11-28).
+        if i % 3 == 0:
+            continue
         msp.add_line(
             (cx + (PCD_R - 8) * math.cos(a), (PCD_R - 8) * math.sin(a)),
             (cx + (PCD_R + 8) * math.cos(a), (PCD_R + 8) * math.sin(a)),
@@ -332,21 +417,20 @@ def shaft(doc, titled: bool = True) -> None:
     # Dimensions: lengths below, the flange above, diameters across the views.
     linear(msp, (0, -FLANGE_R + 1), (LENGTH, -15), base=(0, -82))
     linear(msp, (FLANGE_T, -22.5), (96, -22.5), base=(0, -70))
-    linear(msp, (96, -20), (136, -20), base=(0, -70), text="<>", dimtol=1, dimtp=0.05,
-           dimtm=0.05, dimtfac=0.7, dimtdec=2)
+    linear(msp, (96, -20), (136, -20), base=(0, -70), dimstyle="ISO-25 TOL 0.05")
     linear(msp, (136, -16), (LENGTH, -15), base=(0, -70))
     linear(msp, (0, FLANGE_R - 1), (FLANGE_T, FLANGE_R - 1), base=(0, 70))
     linear(msp, (136, 16), (KEY[0], KEY[2]), base=(0, 30))
     linear(msp, (KEY[0], KEY[2]), (KEY[1], KEY[2]), base=(0, 30))
     linear(msp, (1, FLANGE_R), (1, -FLANGE_R), base=(-14, 0), angle=90, text="%%c<>")
     linear(msp, (60, 22.5), (60, -22.5), base=(60, 0), angle=90, text="%%c<>")
-    linear(msp, (118, 20), (118, -20), base=(118, 0), angle=90, text="%%c<> k6", dimtol=1,
-           dimtp=0.018, dimtm=-0.002, dimtfac=0.7, dimtdec=3)
-    linear(msp, (139, 16), (139, -16), base=(139, 0), angle=90, text="%%c<> h6", dimtol=1,
-           dimtp=0.0, dimtm=0.016, dimtfac=0.7, dimtdec=3)
+    linear(msp, (118, 20), (118, -20), base=(118, 0), angle=90, text="%%c<> k6",
+           dimstyle="ISO-25 FIT k6")
+    linear(msp, (139, 16), (139, -16), base=(139, 0), angle=90, text="%%c<> h6",
+           dimstyle="ISO-25 FIT h6")
     # The keyway's depth as d - t1.
     linear(msp, (KEY[1], KEY[2]), (LENGTH - 1, -16), base=(LENGTH + 14, 0), angle=90,
-           dimtol=1, dimtp=0.0, dimtm=0.2, dimtfac=0.7, dimtdec=1)
+           dimstyle="ISO-25 TOL -0.2")
     linear(msp, (cx - PCD_R * math.cos(math.radians(30)), -PCD_R / 2),
            (cx + PCD_R * math.cos(math.radians(30)), -PCD_R / 2), base=(cx, -78),
            text="%%c90 PCD")
@@ -732,8 +816,7 @@ def house(doc) -> None:
     loops = [p for w in WALLS for p in wall_pieces(*w)]
     hatch(msp, loops, "A-WALL", solid=True)
     for loop in loops:
-        msp.add_lwpolyline(loop, close=True, dxfattribs={"layer": "A-WALL", "color": 7,
-                                                         "lineweight": 18})
+        outline(msp, loop, "A-WALL", color=7, lineweight=18)
     for at, rotation, right, width in DOORS:
         k = width / 1000
         msp.add_blockref("DOOR", at, dxfattribs={
@@ -895,8 +978,8 @@ def pipe_rack(doc) -> None:
         i_section_horizontal(msp, COL_D / 2, SPAN - COL_D / 2, top, BEAM_D, BEAM_TF, "S-STEEL")
     lower = TIERS[0] - BEAM_D
     for x, s in ((COL_D / 2, 1), (SPAN - COL_D / 2, -1)):
-        msp.add_lwpolyline([(x, lower - 900), (x + s * 900, lower), (x + s * 1020, lower),
-                            (x, lower - 1020)], close=True, dxfattribs={"layer": "S-STEEL"})
+        outline(msp, [(x, lower - 900), (x + s * 900, lower), (x + s * 1020, lower),
+                      (x, lower - 1020)], "S-STEEL")
 
     # The pipes, each on a shoe, on its service's layer, its line number on a leader.
     for t, (top, pipes) in enumerate(PIPES):
