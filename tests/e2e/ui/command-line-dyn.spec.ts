@@ -4,7 +4,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChangeSet } from '@triya/engine';
 import path from 'node:path';
-import { DXF, activeCanvas, expectShown, openWithPicker, typeAtOnce, viewOf } from '../app/page';
+import {
+  DXF,
+  activeCanvas,
+  expectInputsRead,
+  expectShown,
+  openWithPicker,
+  typeAtOnce,
+  viewOf,
+} from '../app/page';
 import { startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
@@ -289,16 +297,12 @@ test('Dynamic Input: a second point typed ahead of its prompt stays relative (M2
   expect(await linesAdded(page)).toEqual([[5, 5, 15, 5]]);
 });
 
-// M5-22: drafting-settings.spec drew a segment typed as `@20<30` right after a click from the
-// point before the click. The engine had added the clicked segment but not yet shown the prompt
-// after it, so Dynamic Input still showed the prompt before and sent its rubber band's start as
-// what `@` counts from (M2-71). A click at a point prompt is now an input the keys typed after it
-// wait behind, as typed ones are: they reach the prompt it leads to. Here the engine's prompts
-// are held from the click on, so the keys are typed before it arrives, every time.
-test('Dynamic Input: a point typed right after a click counts from the clicked point (M5-22)', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
+/**
+ * Lets a spec hold the engine's prompts: from `triyaHoldPrompts = true` on, the first prompt and
+ * everything after it wait, in order, for `triyaRelease()`, so keys are typed before it arrives,
+ * every time.
+ */
+async function holdPrompts(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const Base = window.Worker;
     const w = window as unknown as { triyaHoldPrompts?: boolean; triyaRelease?: () => void };
@@ -328,6 +332,19 @@ test('Dynamic Input: a point typed right after a click counts from the clicked p
       }
     };
   });
+}
+
+// M5-22: drafting-settings.spec drew a segment typed as `@20<30` right after a click from the
+// point before the click. The engine had added the clicked segment but not yet shown the prompt
+// after it, so Dynamic Input still showed the prompt before and sent its rubber band's start as
+// what `@` counts from (M2-71). A click at a point prompt is now an input the keys typed after it
+// wait behind, as typed ones are: they reach the prompt it leads to. Here the engine's prompts
+// are held from the click on, so the keys are typed before it arrives, every time.
+test('Dynamic Input: a point typed right after a click counts from the clicked point (M5-22)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await holdPrompts(page);
   await open(page);
   await expect(prompt(page)).toHaveText('Command:');
   await focusCommandLineOverDrawing(page);
@@ -361,6 +378,34 @@ test('Dynamic Input: a point typed right after a click counts from the clicked p
   expect(Math.abs(x2! - (x! + 20 * Math.cos(Math.PI / 6)))).toBeLessThanOrEqual(1.5e-4);
   expect(Math.abs(y2! - (y! + 10))).toBeLessThanOrEqual(1.5e-4);
   await expect(prompt(page)).toHaveText('Specify next point or [Close/Undo]:');
+  await page.keyboard.press('Escape');
+  await expect(prompt(page)).toHaveText('Command:');
+});
+
+// M11-31: centermark.spec.ts lost the CIRCLE typed right after the Esc that ended a window
+// selection. Over the drawing, Dynamic Input held the keys typed while the engine answered the
+// Esc, without moving the focus to the command line; they were replayed into the command line
+// once `Command:` came, and the Enter typed after that, outside any field, sent an empty input
+// instead of what the command line showed. Here the Esc's answer is held until the keys are in.
+test('a command typed while an Esc is answered runs on Enter (M11-31)', async ({ page }) => {
+  test.setTimeout(60_000);
+  await holdPrompts(page);
+  await open(page);
+  await expect(prompt(page)).toHaveText('Command:');
+  // A click on an empty part of the drawing starts a window selection.
+  await activeCanvas(page).click({ position: { x: 5, y: 5 } });
+  await expect(prompt(page)).toHaveText('Specify opposite corner:');
+  await page.evaluate(() => {
+    (window as unknown as { triyaHoldPrompts: boolean }).triyaHoldPrompts = true;
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('CIRCLE');
+  await page.evaluate(() => (window as unknown as { triyaRelease(): void }).triyaRelease());
+  const input = page.getByLabel('Command', { exact: true });
+  await expect(input).toHaveValue('CIRCLE');
+  await expectInputsRead(page);
+  await page.keyboard.press('Enter');
+  await expect(prompt(page)).toHaveText(/^Specify center point/);
   await page.keyboard.press('Escape');
   await expect(prompt(page)).toHaveText('Command:');
 });
