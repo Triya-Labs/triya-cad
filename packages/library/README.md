@@ -1,7 +1,8 @@
 # @triya/library
 
 Pressure-vessel symbol generators: standard flanges, nozzles, supports, weld and surface texture
-symbols drawn as 2D blocks to scale, and standard notes (PRD FR-Z1). Runs in Node and in a worker; no DOM.
+symbols drawn as 2D blocks to scale, GD&T feature control frames and datum symbols (placed as
+TOLERANCE), and standard notes (PRD FR-Z1). ASME B16.47 flanges are post-launch (M11-27). Runs in Node and in a worker; no DOM.
 
 ## Nozzle details and vessel supports (M8-02)
 
@@ -78,7 +79,8 @@ editing it; `addStandardNotesBlock(builder, model, spec)` puts that MTEXT in a b
 ## The library palette's catalogue (M8-03)
 
 `LIBRARY_ENTRIES` lists one entry per generator (six flange types, two nozzles, five supports,
-AWS and ISO weld symbols, ASME and ISO surface texture symbols, standard notes), each with its
+AWS and ISO weld symbols, ASME and ISO surface texture symbols, a GD&T feature control frame
+and datum feature symbol, standard notes), each with its
 group, standard and search words and `defaults({ scale, units })` in a drawing's units.
 `searchLibrary(query)` finds the entries holding every word typed. A `LibraryItem` is what an
 entry draws with the drafter's options; `libraryBlock(model, item)` gives the drawing's own block
@@ -86,6 +88,20 @@ of its name, or the block drawn in the drawing's units on a copy of its tables a
 DesignCenter copies a block, for the drawing's engine to add as it inserts it at scale 1.
 `rescaleLibraryItem(item, factor)` draws an item kept from a drawing in other units the same
 size (DEC-095).
+
+## GD&T feature control frames and datum symbols (M11-19)
+
+`FeatureControlSpec` is the Geometric Tolerance dialog's first row (characteristic, diameter
+symbol, tolerance, material condition, three datum references) and `DatumSymbolSpec` its Datum
+Identifier. Neither is a block: `featureControlText` and `datumSymbolText` give the TOLERANCE
+text the dialog writes (`toleranceText`), which the palette's Insert places as TOLERANCE does
+(`PromptBus.placeTolerance`), in the current dimension style that sizes it, so a double click
+edits it with the dialog. `libraryBlock` draws the frame in a block of its own only for the
+preview and says what Insert places (`tolerance`). `checkFeatureControl` follows ASME Y14.5:
+form tolerances (straightness, flatness, circularity, cylindricity) take no datum, datum letters
+are one or two capitals other than I, O and Q, and datums follow in order without repeats. The
+default tolerance is 0.1 in millimetres and .005 in inches; a kept frame's tolerance is never
+converted, being the drafter's value.
 
 ## ASME B16.5 flanges (M8-01)
 

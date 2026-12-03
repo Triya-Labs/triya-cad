@@ -270,6 +270,7 @@ test('places GD&T frames and datum symbols that edit with the Geometric Toleranc
   await item.getByLabel('Tertiary datum').fill('');
   await expect(lib.getByTestId('library-block-name')).toHaveText('GD&T Position ⌀0.2(M) A B');
   await expect(lib.getByTestId('library-preview')).toHaveAttribute('data-drawn', /library/);
+  await lib.getByTestId('library-preview').scrollIntoViewIfNeeded();
   await shot(page, '7-feature-control-frame');
   expect(blocking(await checkA11y(page))).toEqual([]);
   // A form tolerance takes no datum: the palette says so and Insert waits.
@@ -281,7 +282,8 @@ test('places GD&T frames and datum symbols that edit with the Geometric Toleranc
   await item.getByLabel('Characteristic').selectOption('j');
 
   // Insert: TOLERANCE's location prompt, the frame placed where the canvas is clicked.
-  const target = { x: 260, y: 240 };
+  // Left of the drawing's shape, where nothing hides the frame.
+  const target = { x: 120, y: 240 };
   await item.getByRole('button', { name: 'Insert' }).click();
   await expect(prompt(page)).toHaveText('Enter tolerance location:');
   await activeCanvas(page).click({ position: target });
@@ -313,7 +315,7 @@ test('places GD&T frames and datum symbols that edit with the Geometric Toleranc
   await expect(lib.getByTestId('library-block-name')).toHaveText('GD&T Datum B');
   await datum.getByRole('button', { name: 'Insert' }).click();
   await expect(prompt(page)).toHaveText('Enter tolerance location:');
-  await activeCanvas(page).click({ position: { x: 260, y: 300 } });
+  await activeCanvas(page).click({ position: { x: 120, y: 300 } });
   await expect(prompt(page)).toHaveText('Command:');
   await expect
     .poll(async () => (await frames(page)).map((f) => f.text))
