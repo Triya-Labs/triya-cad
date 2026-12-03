@@ -9,8 +9,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { activeCanvas, enterCommand, expectShown, openOptions, worldAt } from '../app/page';
-import { startApp } from '../app/server';
+import {
+  activeCanvas,
+  enterCommand,
+  expectShown,
+  openOptions,
+  openWithPicker,
+  worldAt,
+} from '../app/page';
+import { CORPUS, startApp } from '../app/server';
 
 let app: { url: string; close(): Promise<void> };
 test.beforeAll(async () => {
@@ -250,4 +257,49 @@ test('the ribbon is one Tab stop per panel, the arrow keys move along it (I-012)
   await expect(draw.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Home');
   await expect(line).toBeFocused();
+});
+
+// M11-23: the table cell-style spec clicked one column right in CI because the page had scrolled
+// sideways under it. A drawing with missing references puts "2 references not found" on the
+// status bar, which then ran past 1280 px; the document grew as wide as the bar, and a focus or
+// caret near its end scrolled the whole app left, canvas and all, after the spec had measured it.
+test('the page never scrolls sideways: a long status bar shortens and the canvas stays put (M11-23)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const file = path.join(CORPUS, 'acadsharp/sample_AC1032_ascii.dxf');
+  await page.goto(app.url);
+  await openWithPicker(page, file);
+  await expectShown(page, path.basename(file));
+  await expect(page.getByRole('button', { name: '2 references not found' })).toBeVisible();
+  // Coordinates as long as a drawing far from the origin gives them.
+  const canvas = activeCanvas(page);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await enterCommand(page, 'ZOOM');
+  await type(page, 'C', /Specify center point/);
+  await type(page, '1000000,1000000', /Enter magnification or height/);
+  await type(page, '10');
+  await page.mouse.move(box.x + box.width - 10, box.y + 10);
+  await expect(page.getByTestId('coords')).toHaveText(
+    /^100000\d\.\d{4}, 100000\d\.\d{4}, 0\.0000$/,
+  );
+  const width = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  // Every status bar item is on the window, none covered.
+  const items = page.locator('footer.status-bar button');
+  expect(await items.count()).toBeGreaterThan(10);
+  for (const item of await items.all()) {
+    const label = (await item.getAttribute('aria-label')) ?? (await item.textContent()) ?? '';
+    const b = (await item.boundingBox())!;
+    expect(b.x, label).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width, label).toBeLessThanOrEqual(width);
+  }
+  // A focus at the bar's end leaves the page where it was, the canvas under the same pixels.
+  await items.last().focus();
+  await page.keyboard.type('x');
+  expect(
+    await page.evaluate(() => [window.scrollX, document.scrollingElement!.scrollLeft]),
+  ).toEqual([0, 0]);
+  expect(await canvas.boundingBox()).toEqual(box);
 });

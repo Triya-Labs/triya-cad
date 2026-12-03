@@ -177,6 +177,10 @@ button {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* The page never scrolls (UI_SPEC §3): whatever runs past the window is cut off at it, not made
+     a scrollable page that a focus or a caret then scrolls, moving the canvas from under the
+     pointer (M11-23). `clip`, unlike `hidden`, cannot be scrolled from script either. */
+  overflow: clip;
 }
 
 .app.dragging .canvas-area {
@@ -1424,6 +1428,14 @@ button {
 
 .status-bar .spacer {
   flex: 1;
+}
+
+/* The coordinates give way after the references alert (M11-23): a drawing far from the origin and
+   a layout's viewport controls can leave the bar short of room at 1280 px. */
+.status-bar .coords {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* COORDS 0 (Ctrl+I, M7-06 part 3): the coordinates change only as points are picked, greyed as
@@ -3973,8 +3985,14 @@ button {
   white-space: nowrap;
 }
 
-/* AutoCAD's status-bar balloon: some references could not be found. */
+/* AutoCAD's status-bar balloon: some references could not be found. Where the bar is short of
+   room it gives way first, cut to an ellipsis (its name and title keep the whole text), so the
+   toggles after it stay on the window (M11-23). */
 .status-bar .references-alert {
+  flex-shrink: 100;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 8px;
   border-color: var(--danger-text);
   color: var(--danger-text);

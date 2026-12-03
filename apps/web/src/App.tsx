@@ -4281,6 +4281,10 @@ function ViewportCanvas({
   );
 }
 
+/** The status bar's alert for references whose files are not found (M1-21). */
+const missingText = (n: number) =>
+  n === 1 ? '1 reference not found' : `${n} references not found`;
+
 function StatusBar({
   doc,
   missingReferences,
@@ -4397,10 +4401,14 @@ function StatusBar({
       {doc && <LayerNoticeTray doc={doc} onView={() => viewUnreconciled(doc.id)} />}
       {doc && missingReferences > 0 && (
         // AutoCAD's tray icon and balloon: "Some xrefs could not be found".
-        <button type="button" className="references-alert" onClick={onReferences}>
-          {missingReferences === 1
-            ? '1 reference not found'
-            : `${missingReferences} references not found`}
+        <button
+          type="button"
+          className="references-alert"
+          // The whole text when the bar is short of room and cuts it (M11-23).
+          title={missingText(missingReferences)}
+          onClick={onReferences}
+        >
+          {missingText(missingReferences)}
         </button>
       )}
       <DraftingToggles />
