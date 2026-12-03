@@ -774,10 +774,51 @@ describe('PromptBus', () => {
     expect(bus.promptText).toBe('of');
     bus.pointer(undefined);
     await bus.submit('@0,0');
+    // Round an arc's Extension (E-007): from 40,95 on the circle about 40,80, a quarter turn.
+    await bus.submit('EXT');
+    bus.pointer(
+      { x: 25.5, y: 80 },
+      {
+        from: { x: 40, y: 95 },
+        angle: Math.PI,
+        around: { center: { x: 40, y: 80 }, sweep: Math.PI / 2 },
+      },
+    );
+    await bus.submit(String((15 * Math.PI) / 2));
     await bus.submit('');
     const drawn = lines().slice(before);
     near(drawn[0]!.end, { x: 20, y: 60 });
     near(drawn[1]!.end, { x: 210, y: 50 });
+    near(drawn[3]!.end, { x: 25, y: 80 });
+  });
+
+  // M11-16 (E-007): TT, AutoCAD's Temporary track point override: "Specify temporary OTRACK
+  // point:", then the prompt it was typed at again, which offers the point to track from
+  // (`trackPoints`) until a point is given there.
+  it('asks for a temporary track point at TT and offers it to the next point', async () => {
+    const { bus } = setup();
+    await bus.script(['LINE', '0,0', 'TT']);
+    expect(bus.promptText).toBe('Specify temporary OTRACK point:');
+    expect(bus.prompt).toMatchObject({ kind: 'point', rubberBand: { from: { x: 0, y: 0 } } });
+    await bus.submit('50,20');
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    expect(bus.prompt).toMatchObject({ trackPoints: [{ x: 50, y: 20 }] });
+    await bus.submit('tt');
+    await bus.submit('60,30');
+    expect(bus.prompt).toMatchObject({
+      trackPoints: [
+        { x: 50, y: 20 },
+        { x: 60, y: 30 },
+      ],
+    });
+    await bus.submit('50,40');
+    expect(bus.prompt).not.toHaveProperty('trackPoints');
+    await bus.submit('TT');
+    await bus.cancel();
+    expect(bus.promptText).toBe('Command:');
+    await bus.script(['LINE', '0,0']);
+    expect(bus.prompt).not.toHaveProperty('trackPoints');
+    await bus.cancel();
   });
 
   it('ends a command that throws, keeping and committing what it drew', async () => {

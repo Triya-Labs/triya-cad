@@ -14,6 +14,8 @@ export interface SnapMenuState {
  * mode as a one-shot override, and None.
  */
 export const SNAP_MENU_ITEMS: readonly { readonly label: string; readonly text: string }[] = [
+  // AutoCAD's menu starts with Temporary track point (TT, M11-16 E-007).
+  { label: 'Temporary track point', text: 'TT' },
   { label: 'From', text: 'FROM' },
   { label: 'Mid Between 2 Points', text: 'M2P' },
   ...OSNAP_MODES.map((m) => ({ label: m.label, text: m.mode })),

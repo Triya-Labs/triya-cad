@@ -13,6 +13,7 @@
 import type { DeferredPick } from '../geom/deferred';
 import type { Vec2 } from '../geom/types';
 import { OSNAP, type DeferredModes } from '../input/osnap';
+import { pointAround, type ArcAround } from '../input/track';
 import { orthoPoint } from '../input/constrain';
 import { toUcs, toWorld, ucsOf, viewportUcs, type PlanUcs } from '../input/ucs';
 import { ChangeSetBuilder } from '../model/builder';
@@ -183,6 +184,8 @@ export function doubleClickCommand(
 export interface TrackedPath {
   readonly from: Vec2;
   readonly angle: number;
+  /** An arc's Extension (M11-16): a distance goes round its circle. */
+  readonly around?: ArcAround;
 }
 
 export interface GripMenu {
@@ -385,7 +388,7 @@ interface Collector {
   readonly ortho?: true;
   /** What Enter gives, where it ends the collector (TK: the last tracking point). */
   readonly enter?: () => Vec2;
-  accept(p: Vec2): Vec2 | Collector | { readonly answer: PromptAnswer };
+  accept(p: Vec2): Vec2 | Collector | { readonly answer: PromptAnswer } | { readonly track: Vec2 };
 }
 
 /**
@@ -426,6 +429,7 @@ function orthoDistance(
 const isCollector = (r: ReturnType<Collector['accept']>): r is Collector => 'accept' in r;
 const isAnswer = (r: ReturnType<Collector['accept']>): r is { readonly answer: PromptAnswer } =>
   'answer' in r;
+const isTrack = (r: ReturnType<Collector['accept']>): r is { readonly track: Vec2 } => 'track' in r;
 
 /** AutoCAD's messages for input a prompt cannot take. */
 const INVALID: { readonly [K in Prompt['kind']]: string } = {
@@ -489,6 +493,8 @@ export class PromptBus {
   readonly #listeners = new Set<(e: BusEvent) => void>();
   readonly #stack: Frame[] = [];
   #collectors: Collector[] = [];
+  /** Temporary track points (TT, M11-16) for the point asked now; cleared when it is given. */
+  #trackPoints: readonly Vec2[] = [];
   #changes: ChangeSet[] = [];
   /**
    * The points the outermost command was given by object snaps, with the snap and the object
@@ -639,6 +645,13 @@ export class PromptBus {
 
   /** The prompt the bus waits at, or undefined at `Command:`. */
   get prompt(): Prompt | undefined {
+    const p = this.#shownPrompt();
+    // TT's points go with the point prompts until a point is given (M11-16).
+    const track = this.#trackPoints;
+    return p?.kind === 'point' && track.length > 0 ? { ...p, trackPoints: track } : p;
+  }
+
+  #shownPrompt(): Prompt | undefined {
     if (this.#stack.at(-1)?.waiting) return undefined;
     const c = this.#collectors.at(-1);
     if (c) {
@@ -2253,6 +2266,7 @@ export class PromptBus {
   async #cancel(): Promise<void> {
     this.#log(`${this.promptText} *Cancel*`);
     this.#collectors = [];
+    this.#trackPoints = [];
     // Esc at `Command:` deselects, as in AutoCAD.
     if (this.#stack.length === 0) {
       this.#idle.clear();
@@ -2366,6 +2380,16 @@ export class PromptBus {
       });
     } else if (m.kind === 'tracking') {
       this.#collectors.push(trackingPoints(this.#ucs().angle));
+    } else if (m.kind === 'temporary') {
+      // AutoCAD's Temporary track point: the point, then the prompt it was typed at again.
+      const shown = this.prompt;
+      const band = shown?.kind === 'point' ? shown.rubberBand : undefined;
+      const from = band && !band.box && !band.selection ? band.from : undefined;
+      this.#collectors.push({
+        text: 'Specify temporary OTRACK point:',
+        ...(from && { band: from }),
+        accept: (p) => ({ track: p }),
+      });
     } else if (m.kind === 'm2p') {
       this.#collectors.push({
         text: 'First point of mid:',
@@ -2465,6 +2489,10 @@ export class PromptBus {
   async #feedPoint(p: Vec2, deferred?: DeferredPick): Promise<void> {
     const c = this.#collectors.pop()!;
     const r = c.accept(p);
+    if (isTrack(r)) {
+      this.#trackPoints = [...this.#trackPoints, r.track];
+      return this.#showPrompt();
+    }
     if (isCollector(r)) {
       this.#collectors.push(r);
       return this.#showPrompt();
@@ -2546,6 +2574,7 @@ export class PromptBus {
     if (log && prompt.kind !== 'dialog') this.#log(`${this.promptText} ${echo}`.trimEnd());
     if (given.kind === 'point') this.#lastPoint = given.point;
     frame.prompt = undefined;
+    this.#trackPoints = [];
     await this.#advance(frame, given);
   }
 }
@@ -2591,6 +2620,7 @@ function nearestGrip(
 
 /** `d` along a tracking path from where it starts (M11-05). */
 function alongPath(along: TrackedPath, d: number): Vec2 {
+  if (along.around) return pointAround(along, d);
   // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
   const c = Math.cos(along.angle);
   const n = Math.sin(along.angle);

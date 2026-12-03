@@ -2,7 +2,14 @@
 // dashed path polar tracking shows, as transient primitives in world units sized in screen
 // pixels. The shapes are AutoCAD's (AutoCAD 2024 Help, "Object Snap Markers"); the sizes are
 // AutoCAD's defaults: APERTURE 10 px, a 5 px marker, the polar path within 10 px.
-import { OSNAP_MODES, type OsnapMode, type Vec2 } from '@triya/engine';
+import {
+  OSNAP_MODES,
+  pointAround,
+  turnAround,
+  type ArcAround,
+  type OsnapMode,
+  type Vec2,
+} from '@triya/engine';
 import { PATH_A, PATH_L, PATH_M, PATH_Z, type RenderPrimitive } from '@triya/render';
 
 /** APERTURE: how near, in CSS pixels, an object must be to the cursor to be snapped to. */
@@ -301,6 +308,40 @@ export function trackingPrimitives(
     path.push(PATH_M, base.x + ux * a, base.y + uy * a, PATH_L, base.x + ux * b, base.y + uy * b);
   }
   return [{ kind: 'stroke', color, path }];
+}
+
+/**
+ * An arc's Extension (M11-16, E-007): dashes round its circle from where it starts to `to`,
+ * the way it turns.
+ */
+export function arcTrackingPrimitives(
+  path: { readonly from: Vec2; readonly angle: number; readonly around?: ArcAround },
+  to: Vec2,
+  px: number,
+  color: string,
+): RenderPrimitive[] {
+  const c = path.around!.center;
+  const r = Math.hypot(path.from.x - c.x, path.from.y - c.y);
+  const turn = turnAround(path, to);
+  const a0 = Math.atan2(path.from.y - c.y, path.from.x - c.x);
+  // Which way it turns: the point a little way on.
+  const next = pointAround(path, 1e-3 * r);
+  const ccw = (path.from.x - c.x) * (next.y - c.y) - (path.from.y - c.y) * (next.x - c.x) > 0;
+  const dash = (DASH_PX * px) / r;
+  const n = Math.min(Math.ceil(turn / (2 * dash)), 2000);
+  const at = (a: number) => {
+    const t = a0 + (ccw ? a : -a);
+    return [c.x + r * Math.cos(t), c.y + r * Math.sin(t)];
+  };
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = 2 * i * dash;
+    const b = Math.min(a + dash, turn);
+    out.push(PATH_M, ...at(a));
+    // A dash is short: two pieces keep it on the circle at any zoom that shows it.
+    out.push(PATH_L, ...at((a + b) / 2), PATH_L, ...at(b));
+  }
+  return [{ kind: 'stroke', color, path: out }];
 }
 
 /** Acquired tracking points: AutoCAD's small cross at each (M2-04 part 2). */

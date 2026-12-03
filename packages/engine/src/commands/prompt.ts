@@ -336,6 +336,11 @@ export interface PointPrompt extends PromptBase {
    */
   readonly ortho?: boolean;
   /**
+   * Temporary track points given with TT at this prompt (M11-16, E-007): the front-end tracks
+   * from them as from acquired points until the point is given. The bus adds them.
+   */
+  readonly trackPoints?: readonly Vec2[];
+  /**
    * What a typed `@` counts from at this prompt instead of LASTPOINT: BREAK's "Specify second
    * break point", where `@` is the first break point however it was given (M3-02 part 4).
    */

@@ -530,8 +530,35 @@ describe('EXTension and PARallel acquisition (M2-04 part 2)', () => {
         track: true,
       }),
     ]);
-    // An arc's or circle's end has no line to run on.
+    // A circle has no end to run on from.
     expect(snap([e(circleGeom(0, 0, 10))], at(10, 1), OSNAP.EXT)).toEqual([]);
+  });
+
+  // M11-16 (E-007): AutoCAD 2024 Help, Extension: "a temporary extension line or arc" past the
+  // end of "lines or arcs". An arc's nearer end is offered with the arc's circle to run on.
+  it("offers an arc's nearer end with its centre, to run on around its circle", () => {
+    const arc = e({
+      kind: 'ARC',
+      center: { x: 40, y: 80 },
+      radius: 15,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    });
+    const [end] = snap([arc], at(41, 94), OSNAP.EXT);
+    expect(end).toMatchObject({
+      mode: 'EXT',
+      track: true,
+      around: { center: { x: 40, y: 80 }, sweep: Math.PI / 2 },
+    });
+    expect(end!.point.x).toBeCloseTo(40, 9);
+    expect(end!.point.y).toBeCloseTo(95, 9);
+    // Out of the end at 90°: on around counter-clockwise, towards -x.
+    expect(end!.direction!.x).toBeLessThan(0);
+    expect(Math.abs(end!.direction!.y)).toBeLessThan(1e-9);
+    const [start] = snap([arc], at(54, 81), OSNAP.EXT);
+    expect(start!.point).toMatchObject({ x: 55, y: 80 });
+    // Out of the start: on around clockwise, towards -y.
+    expect(start!.direction!.y).toBeLessThan(0);
   });
 
   it('offers the line under the cursor for PAR, once there is a base point', () => {

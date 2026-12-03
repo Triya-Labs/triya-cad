@@ -125,7 +125,7 @@ export function trackedSnaps(lock: TrackLock): Omit<SnappedPoint, 'point'>[] {
   const out: Omit<SnappedPoint, 'point'>[] = [];
   for (const path of lock.paths) {
     const q = path.source;
-    if (!q || q.kind === 'extension' || q.id === undefined) continue;
+    if (!q || q.kind === 'extension' || q.kind === 'temporary' || q.id === undefined) continue;
     if (q.kind === 'parallel') {
       out.push({ mode: 'PAR', id: q.id, from: q.point });
       continue;

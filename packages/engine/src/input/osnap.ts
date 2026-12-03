@@ -75,6 +75,7 @@ import {
   underlaySnapShown,
   type UnderlaySnapPage,
 } from './underlay-snap';
+import type { ArcAround } from './track';
 
 /** OSMODE bits, as AutoCAD numbers them. 16384 (`OSNAP_OFF`) suppresses running snaps. */
 export const OSNAP = {
@@ -179,8 +180,10 @@ export interface OsnapHit {
    * the viewport for model space seen through it).
    */
   readonly id: EntityId;
-  /** EXT and PAR: the line's direction (out of the end, for EXT). */
+  /** EXT and PAR: the line's direction (out of the end, for EXT; an arc's tangent there). */
   readonly direction?: Vec2;
+  /** EXT at an arc's end (M11-16, E-007): the circle it runs on around. */
+  readonly around?: ArcAround;
   /** Not a point to snap to, but something to acquire for tracking (EXT, PAR). */
   readonly track?: true;
   /** A deferred TAN or PER (M3-01 part 2): the object and the pick, which the command solves. */
@@ -290,6 +293,35 @@ export function osnap(src: OsnapSource, q: OsnapQuery): OsnapHit[] {
         track: true,
       };
       tracks.push({ hit, d: distance(to, q.point) });
+    }
+    // An arc's nearer end runs on around its circle (AutoCAD 2024 Help, Extension: "lines or
+    // arcs"), out of the end the way the arc goes there.
+    if (on('EXT') && part.ends && c.kind === 'ARC') {
+      const sweep = arcSweep(c);
+      const end = c.startAngle + sweep;
+      const at = (a: number) => ({
+        x: c.center.x + c.radius * Math.cos(a),
+        y: c.center.y + c.radius * Math.sin(a),
+      });
+      const [s, e] = [at(c.startAngle), at(end)];
+      const atEnd = distance(e, q.point) < distance(s, q.point);
+      const to = atEnd ? e : s;
+      if (within(part, to)) {
+        const a = atEnd ? end : c.startAngle;
+        // The tangent: counter-clockwise past the end, clockwise back past the start.
+        const k = atEnd ? 1 : -1;
+        const direction = { x: -Math.sin(a) * k, y: Math.cos(a) * k };
+        const around = { center: c.center, sweep };
+        const hit: OsnapHit = {
+          mode: 'EXT',
+          point: to,
+          id: part.id,
+          direction,
+          around,
+          track: true,
+        };
+        tracks.push({ hit, d: distance(to, q.point) });
+      }
     }
     if (
       on('PAR') &&

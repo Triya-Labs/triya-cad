@@ -65,6 +65,43 @@ describe('EXTension', () => {
   });
 });
 
+describe('EXTension along an arc (M11-16, E-007)', () => {
+  // The arc of E-007, centre 40,80, radius 15, from 0° to 90°: on from its end at 40,95
+  // counter-clockwise around its circle, up to its start again.
+  const ext: Acquired = {
+    kind: 'extension',
+    point: { x: 40, y: 95 },
+    direction: { x: -1, y: 0 },
+    around: { center: { x: 40, y: 80 }, sweep: Math.PI / 2 },
+  };
+
+  it('runs on around the circle, not back over the arc', () => {
+    const at = (a: number, r = 15) => ({
+      x: 40 + r * Math.cos(deg(a)),
+      y: 80 + r * Math.sin(deg(a)),
+    });
+    const on = trackCursor(at(180, 15.4), { acquired: [ext], tolerance: 1 })!;
+    expect(round(on.point)).toEqual(round(at(180)));
+    expect(on.paths[0]).toMatchObject({ from: ext.point, label: 'Extension', around: ext.around });
+    // A quarter turn on: the length along the arc, 15π/2.
+    expect(trackLabel(on, 4)).toBe(`Extension: ${((15 * Math.PI) / 2).toFixed(4)}`);
+    expect(trackCursor(at(300), { acquired: [ext], tolerance: 1 })).toBeDefined();
+    // Over the arc itself, between 0° and 90°: nothing.
+    expect(trackCursor(at(45), { acquired: [ext], tolerance: 1 })).toBeUndefined();
+    // Off the circle.
+    expect(trackCursor(at(180, 18), { acquired: [ext], tolerance: 1 })).toBeUndefined();
+  });
+});
+
+describe('a temporary track point (TT, M11-16 E-007)', () => {
+  it('tracks horizontally and vertically from it, as an acquired point', () => {
+    const tt: Acquired = { kind: 'temporary', point: { x: 10, y: 10 } };
+    const lock = trackCursor({ x: 10.3, y: 40 }, { acquired: [tt], tolerance: 1 })!;
+    expect(round(lock.point)).toEqual({ x: 10, y: 40 });
+    expect(trackLabel(lock, 4)).toBe('Temporary track point: 30.0000 < 90°');
+  });
+});
+
 describe('PARallel', () => {
   const par: Acquired = { kind: 'parallel', point: { x: 5, y: 5 }, direction: { x: 3, y: 4 } };
 

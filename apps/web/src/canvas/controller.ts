@@ -195,6 +195,7 @@ import {
   markerPrimitives,
   snapLabel,
   trackingPrimitives,
+  arcTrackingPrimitives,
 } from './autosnap';
 import {
   extentsView,
@@ -1465,6 +1466,12 @@ export class CanvasController {
     this.#cycle = 0;
     // Acquired points last while the command runs (AutoCAD clears them when it ends).
     if (!prompt) this.#acquired = [];
+    // TT's temporary track points last until the point they were given for (M11-16, E-007).
+    const tt = (prompt?.kind === 'point' && prompt.trackPoints) || [];
+    this.#acquired = [
+      ...this.#acquired.filter((a) => a.kind !== 'temporary'),
+      ...tt.map((point): Acquired => ({ kind: 'temporary', point })),
+    ];
     if (this.#mode !== 'none') return;
     if (this.#prompt) this.#requestSnap();
     this.#track();
@@ -3823,7 +3830,12 @@ export class CanvasController {
     for (const h of hits) {
       if (!h.track || !h.direction) continue;
       if (h.mode === 'EXT' && (!point || sameAt(h.point, point.point)))
-        items.push({ kind: 'extension', point: h.point, direction: h.direction });
+        items.push({
+          kind: 'extension',
+          point: h.point,
+          direction: h.direction,
+          ...(h.around && { around: h.around }),
+        });
       else if (h.mode === 'PAR' && !point && !items.some((i) => i.kind === 'parallel'))
         items.push({ kind: 'parallel', point: h.point, direction: h.direction, id: h.id });
     }
@@ -4002,6 +4014,8 @@ export class CanvasController {
       this.#overlay = [
         ...acquired,
         ...c.track.paths.flatMap((t) => {
+          // An arc's Extension: round its circle, as far as the cursor (M11-16, E-007).
+          if (t.around) return arcTrackingPrimitives(t, c.point, px, ui.autotrack);
           const to = Math.hypot(c.point.x - t.from.x, c.point.y - t.from.y);
           return trackingPrimitives(t.from, t.angle, to + reach, px, ui.autotrack);
         }),
@@ -4012,7 +4026,11 @@ export class CanvasController {
     // On one object snap tracking or Extension path, a distance typed goes along it from the
     // acquired point (M11-05, E-001); polar paths start at the base, as the distance does.
     const path = !hit && c.track?.paths.length === 1 ? c.track.paths[0]! : undefined;
-    const along = path && { from: path.from, angle: path.angle };
+    const along = path && {
+      from: path.from,
+      angle: path.angle,
+      ...(path.around && { around: path.around }),
+    };
     this.#rubberBand(point);
     this.#tip.hidden = tip === '';
     if (tip) {
