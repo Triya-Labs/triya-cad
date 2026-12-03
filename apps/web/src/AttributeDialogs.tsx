@@ -19,6 +19,7 @@
 // already applied stay, as in AutoCAD. A multiline value shows its lines in a text area; its
 // `\P` paragraph breaks are the area's line breaks.
 import {
+  degreesToRadians,
   JUSTIFICATIONS,
   lineweightText,
   type AttributeEntry,
@@ -390,7 +391,7 @@ export function attributeLineweightOptions(
 }
 
 export const deg = (r: number) => Number(((r * 180) / Math.PI).toPrecision(10));
-const rad = (d: number) => (d * Math.PI) / 180;
+const rad = degreesToRadians;
 const shown = (v: number) => Number(v.toPrecision(10));
 
 /** The fields of `now` that differ from `was`, as the patch the dialog answers with. */

@@ -20,6 +20,7 @@ import { parseNumber } from '../commands/parse';
 import { lineweightText, type LineweightUnits } from '../commands/lweight';
 import { DIMVAR_DEFAULTS } from '../properties/dimension';
 import { DIMSTYLE_XDATA_DEFAULTS } from './dimstyle-xdata';
+import { degreesToRadians } from '../geom/angle';
 
 export type DimStyleVars = Readonly<Record<string, DimVarValue>>;
 
@@ -365,7 +366,7 @@ const jogAngle: DimStyleField = {
   // AutoCAD takes 5° to 90°.
   set: (value) => {
     const n = typed(value);
-    return n !== undefined && n >= 5 && n <= 90 ? { DIMJOGANG: (n * Math.PI) / 180 } : undefined;
+    return n !== undefined && n >= 5 && n <= 90 ? { DIMJOGANG: degreesToRadians(n) } : undefined;
   },
 };
 

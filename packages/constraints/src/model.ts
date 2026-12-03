@@ -53,6 +53,7 @@
 import {
   bulgeArc,
   ccwSweep,
+  degreesToRadians,
   ellipseSweep,
   normalizeAngle,
   polylineSegmentCount,
@@ -712,7 +713,7 @@ export class ConstraintModel {
     return new Build(this.#gcs.sketch(), lookup, this.#tol, (c) => {
       const v = this.#parameters.value(c.parameter);
       if (dimensionValueError(c.dimension, v)) return undefined;
-      return c.dimension === 'angular' ? (v! * Math.PI) / 180 : v;
+      return c.dimension === 'angular' ? degreesToRadians(v!) : v;
     });
   }
 

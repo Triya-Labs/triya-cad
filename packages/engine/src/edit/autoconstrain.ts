@@ -27,7 +27,7 @@
 // itself (an end lying on it is Coincident, a line touching it Tangent) and an arc's ends. The
 // solver refuses Tangent between an ellipse and a circle, arc or ellipse and Equal on ellipses,
 // so they are not offered.
-import { ccwSweep, normalizeAngle, TAU } from '../geom/angle';
+import { ccwSweep, degreesToRadians, normalizeAngle, TAU } from '../geom/angle';
 import { closestPoint } from '../geom/closest';
 import type { Ellipse } from '../geom/curves';
 import { ellipseAxes, polylineSegment, polylineSegmentCount } from '../geom/eval';
@@ -367,7 +367,7 @@ export function autoConstraints(
 ): AutoConstraint[] {
   const { lines, rounds, ovals, centred, ends } = shapesOf(entities);
   const dist = settings.distance;
-  const ang = (settings.angle * Math.PI) / 180;
+  const ang = degreesToRadians(settings.angle);
   const other = (a: { ref: { entity: string } }, b: { ref: { entity: string } }) =>
     a.ref.entity !== b.ref.entity;
   const collinear = (l: Line, m: Line) =>

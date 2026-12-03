@@ -18,7 +18,7 @@ import type {
   InsertDialogSettings,
   PromptAnswer,
 } from '@triya/engine';
-import { INSUNITS_NAMES, fileBlockName, insUnitsScale } from '@triya/engine';
+import { degreesToRadians, INSUNITS_NAMES, fileBlockName, insUnitsScale } from '@triya/engine';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Modal } from './AttributeDialogs';
 import { StylePreview } from './StylePreview';
@@ -176,7 +176,7 @@ export function InsertDialog({ doc, request }: { doc: number; request: Request }
     },
     uniformScale,
     rotationOnScreen,
-    rotation: values.angle === undefined ? s.rotation : (values.angle * Math.PI) / 180,
+    rotation: values.angle === undefined ? s.rotation : degreesToRadians(values.angle),
     explode: exploding,
     repeat: repeat && pointOnScreen,
   });

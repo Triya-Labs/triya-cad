@@ -16,6 +16,7 @@ import type { DocumentModel } from '../model/document';
 import { insUnitsOf } from '../model/units';
 import { drawingUnits, formatAngle, formatDistance, type DrawingUnits } from './units';
 import type { Prompt, PromptAnswer } from './prompt';
+import { degreesToRadians } from '../geom/angle';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
 
@@ -283,7 +284,7 @@ export function dashUnitsCommand(): CommandDef {
       if (auprec === undefined) return;
       // The directions in the angle units just chosen, as AutoCAD lists them.
       const u: DrawingUnits = { lunits, luprec, aunits, auprec, unitmode: 0 };
-      const at = (deg: number) => formatAngle((deg * Math.PI) / 180, u);
+      const at = (deg: number) => formatAngle(degreesToRadians(deg), u);
       ctx.message('Direction for angle 0:');
       ctx.message(`  East   3 o'clock = ${at(0)}`);
       ctx.message(`  North 12 o'clock = ${at(90)}`);

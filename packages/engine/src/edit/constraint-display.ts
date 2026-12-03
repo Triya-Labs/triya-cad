@@ -12,6 +12,7 @@
 // shown in the drawing's units and precision (LUNITS and LUPREC, AUNITS and AUPREC), as
 // DIMCONSTRAINT's default text was; the Help does not say how the number is written.
 
+import { degreesToRadians } from '../geom/angle';
 import { polylineSegment, polylineSegmentCount } from '../geom/eval';
 import { drawingUnits, formatAngle, formatDistance, type DrawingUnits } from '../commands/units';
 import type { Vec2 } from '../geom/types';
@@ -103,7 +104,7 @@ export function constraintLabel(
 ): string {
   const angular = c.dimension === 'angular';
   const shown = (v: number) =>
-    angular ? formatAngle((v * Math.PI) / 180, units) : formatDistance(v, units);
+    angular ? formatAngle(degreesToRadians(v), units) : formatDistance(v, units);
   const plain = PLAIN_NUMBER.test(c.expression);
   const text =
     format === 0

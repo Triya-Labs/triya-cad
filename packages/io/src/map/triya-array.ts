@@ -23,7 +23,13 @@ import {
   XRecord,
   type CadDocument,
 } from '@node-projects/acad-ts';
-import type { AssocArray, AssocArrayParams, ReplacedItem, Vec2 } from '@triya/engine';
+import {
+  degreesToRadians,
+  type AssocArray,
+  type AssocArrayParams,
+  type ReplacedItem,
+  type Vec2,
+} from '@triya/engine';
 import { common, hex } from './common';
 
 /** The extension dictionary entry an array's record is filed under. */
@@ -81,7 +87,7 @@ function params(g: Groups, doc: CadDocument): AssocArrayParams | undefined {
       const rotateItems = flag(g, 290);
       if (!center || !base || items === undefined || fill === undefined) return undefined;
       if (rotateItems === undefined) return undefined;
-      const fillAngle = (fill * Math.PI) / 180;
+      const fillAngle = degreesToRadians(fill);
       return { kind: 'polar', center, base, items, fillAngle, rows, rowSpacing, rotateItems };
     }
     case PATH: {

@@ -1,6 +1,7 @@
 // Command-line text to values (M2-01, ARCHITECTURE.md §5.1): numbers with `'cal`-lite arithmetic,
 // angles, and AutoCAD's coordinate forms. Coordinates are typed in the current UCS (M3-06 part
 // 7) and answered in world coordinates; AutoCAD's `*` prefix types them in the WCS.
+import { degreesToRadians } from '../geom/angle';
 import type { Vec2 } from '../geom/types';
 import { OSNAP, type OsnapMode } from '../input/osnap';
 import { isWorld, turnToWorld, type PlanUcs } from '../input/ucs';
@@ -144,7 +145,7 @@ const CARDINAL: Readonly<Record<string, number>> = { e: 0, n: 90, w: 180, s: 270
 export function parseBearing(text: string): number | undefined {
   const t = text.trim();
   const cardinal = CARDINAL[t.toLowerCase()];
-  if (cardinal !== undefined) return (cardinal * Math.PI) / 180;
+  if (cardinal !== undefined) return degreesToRadians(cardinal);
   const m = BEARING.exec(t);
   if (!m) return undefined;
   const a = m[2]!;
@@ -153,7 +154,7 @@ export function parseBearing(text: string): number | undefined {
   const north = m[1]!.toLowerCase() === 'n';
   const east = m[3]!.toLowerCase() === 'e';
   const direction = north ? (east ? 90 - deg : 90 + deg) : east ? 270 + deg : 270 - deg;
-  return (direction * Math.PI) / 180;
+  return degreesToRadians(direction);
 }
 
 /**
@@ -165,7 +166,7 @@ export function parseBearing(text: string): number | undefined {
 export function parseAngleValue(text: string): number | undefined {
   const t = text.trim();
   const dms = dmsDegrees(t);
-  if (dms !== undefined) return (dms * Math.PI) / 180;
+  if (dms !== undefined) return degreesToRadians(dms);
   const bearing = parseBearing(t);
   if (bearing !== undefined) return bearing;
   const unit = /^(.*\d\.?)([rg])$/i.exec(t);
@@ -175,7 +176,7 @@ export function parseAngleValue(text: string): number | undefined {
     return unit[2]!.toLowerCase() === 'r' ? v : (v * Math.PI) / 200;
   }
   const deg = parseNumber(t);
-  return deg === undefined ? undefined : (deg * Math.PI) / 180;
+  return deg === undefined ? undefined : degreesToRadians(deg);
 }
 
 /** A typed angle turned into a world angle (radians, counter-clockwise from +X). */

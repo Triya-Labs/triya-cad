@@ -7,6 +7,7 @@
 // Values are raw (distances and coordinates in drawing units, angles in radians counter-clockwise
 // from world +X, as Properties shows them whatever ANGBASE says); the front-end formats them
 // with the drawing's LUNITS/LUPREC and AUNITS/AUPREC (`units`).
+import { degreesToRadians } from '../geom/angle';
 import { distance, sub } from '../geom/vec';
 import type { Vec2 } from '../geom/types';
 import type { DocumentModel } from '../model/document';
@@ -2047,7 +2048,7 @@ function constraintSection(
   const angular = cs.map((c) => c.dimension === 'angular');
   const values = cs.map((c) => {
     const v = measuredValue(c, lookup);
-    return v === undefined ? undefined : c.dimension === 'angular' ? (v * Math.PI) / 180 : v;
+    return v === undefined ? undefined : c.dimension === 'angular' ? degreesToRadians(v) : v;
   });
   const sameKind = angular.every((a) => a === angular[0]);
   const known = values.filter((v): v is number => v !== undefined);

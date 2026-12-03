@@ -15,6 +15,7 @@ import {
   CadDictionary,
   DictionaryCloningFlags,
   Insert,
+  MathHelper,
   XRecord,
   XYZ,
   type CadDocument,
@@ -130,7 +131,7 @@ function fill(x: XRecord, a: AssocArray): void {
       x.createEntry(11, xyz(p.base));
       x.createEntry(90, p.items);
       x.createEntry(91, p.rows);
-      x.createEntry(50, (p.fillAngle * 180) / Math.PI);
+      x.createEntry(50, MathHelper.radToDegRoundTrip(p.fillAngle));
       x.createEntry(41, p.rowSpacing);
       x.createEntry(290, p.rotateItems);
       break;
