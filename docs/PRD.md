@@ -116,7 +116,7 @@ Full list with aliases and tiers in `COMMANDS.md`. Summary:
 
 - **FR-B1** INSERT (scale/rotation/explode/repeat, from file or drawing), BLOCK/-BLOCK, WBLOCK, BEDIT (Block Editor: in-place edit of definition, redefines inserts), REFEDIT/REFCLOSE, EXPLODE, nested blocks, `BYBLOCK` resolution. Must.
 - **FR-B2** Attributes: ATTDEF, ATTEDIT, EATTEDIT (dialog), ATTSYNC, BATTMAN (manage), ATTDISP, constant/invisible/verify/preset/lock-position/multiline attribute flags. Must.
-- **FR-B3** Dynamic blocks: render the stored current-state block; grips inert; badge "Dynamic — edit in AutoCAD"; preserve. Must.
+- **FR-B3** Dynamic blocks: render the stored current-state block; grips inert; badge "Dynamic — edit in AutoCAD"; the Block Editor refuses them, as REFEDIT does (owner, 2026-12-02); preserve. Must.
 - **FR-B4** Xrefs: "Missing references" panel; attach via file or folder drop; cached handles for silent resolve; overlay/attach semantics; nested xrefs; XCLIP; xref layer naming `name|layer`; read-only; BIND (bind/insert); DETACH/RELOAD/UNLOAD. Must.
 - **FR-B5** Raster images: attach, scale, clip, fade/contrast, transparency, frame; PNG/JPEG/BMP/TIFF (via decoder). Must.
 - **FR-B6** PDF underlay: attach page, scale calibration, clip, fade, osnap to underlay vectors (where pdf.js exposes paths). Must.

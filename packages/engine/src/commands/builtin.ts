@@ -108,6 +108,7 @@ import {
   imageadjustDashCommand,
   imageclipCommand,
   imagequalityCommand,
+  transparencyCommand,
 } from './image';
 import { imageattachCommand } from './image-attach';
 import { pdfattachCommand } from './pdf-attach';
@@ -278,6 +279,7 @@ export function builtinCommands(): CommandRegistry {
     imageadjustCommand(),
     imageadjustDashCommand(),
     imagequalityCommand(),
+    transparencyCommand(),
     ...INQUIRY_COMMANDS.map((make) => make()),
     ...ARRAY_COMMANDS.map((make) => make()),
     ...GROUP_COMMANDS.map((make) => make()),

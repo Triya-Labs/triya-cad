@@ -36,6 +36,7 @@ import type { Handle } from '../model/handle';
 import type { BlockTableRecord } from '../model/types';
 import { blockNameProblem, blockNamed, defineBlock, insertableBlocks } from '../edit/blocks';
 import { modelSpaceOf } from './bus';
+import { dynamicBlockOf } from '../model/dynamic-block';
 import { wcmatch } from './modify/attributes';
 
 type Sub<T> = AsyncGenerator<Prompt, T, PromptAnswer>;
@@ -81,9 +82,24 @@ export interface BlockCloseRequest {
   readonly next?: string;
 }
 
-/** The blocks the editor opens: named ones, not a layout's, an xref's or an xref's dependent. */
+/**
+ * BEDIT's words for a dynamic block, REFEDIT's (M11-14, G-004; owner decision 2026-12-02): Triya
+ * draws a dynamic block's references in the `*U` states AutoCAD saved and does not evaluate its
+ * parameters (PRD non-goal 2), so an edit to the definition would never reach them.
+ */
+export const DYNAMIC_REFUSAL = '** An anonymous or dynamic block cannot be edited in place **';
+
+const isDynamic = (ctx: CommandContext, block: Handle): boolean =>
+  dynamicBlockOf(ctx.model.blocks, block) !== undefined;
+
+/**
+ * The blocks the editor opens: named ones, not a layout's, an xref's or an xref's dependent, nor a
+ * dynamic block.
+ */
 export function editableBlocks(ctx: CommandContext): BlockTableRecord[] {
-  return insertableBlocks(ctx.model).filter((r) => !r.name.includes('|'));
+  return insertableBlocks(ctx.model).filter(
+    (r) => !r.name.includes('|') && !isDynamic(ctx, r.handle),
+  );
 }
 
 /**
@@ -93,6 +109,7 @@ export function editableBlocks(ctx: CommandContext): BlockTableRecord[] {
 function editRefusal(ctx: CommandContext, name: string): string | undefined {
   const r = blockNamed(ctx.model, name);
   if (!r) return blockNameProblem(name);
+  if (isDynamic(ctx, r.handle)) return DYNAMIC_REFUSAL;
   if (!editableBlocks(ctx).includes(r)) return `Block "${name}" not found.`;
   return undefined;
 }
@@ -108,6 +125,13 @@ const shownName = (ctx: CommandContext): string => editorName(ctx, ctx.blockEdit
 
 /** Whether `name` is <Current Drawing> (as the dialog answers it, any case). */
 const isCurrentDrawing = (name: string) => name.toUpperCase() === CURRENT_DRAWING.toUpperCase();
+
+/** Whether the one reference selected first is to a dynamic block or one of its states. */
+function dynamicSelected(ctx: CommandContext): boolean {
+  if (ctx.preselected.length !== 1) return false;
+  const g = ctx.model.entity(ctx.preselected[0]!)?.geom;
+  return g?.kind === 'INSERT' && isDynamic(ctx, g.block);
+}
 
 /** The block a reference selected first names (BEDIT on a selected block reference). */
 function selectedBlock(
@@ -230,6 +254,10 @@ export function beditCommand(): CommandDef {
     async *run(ctx) {
       if (ctx.refEdit.session) {
         ctx.message('** BEDIT is not allowed while a reference is edited in place **');
+        return;
+      }
+      if (dynamicSelected(ctx)) {
+        ctx.message(DYNAMIC_REFUSAL);
         return;
       }
       yield* ctx.dash ? dashBedit(ctx) : beditDialog(ctx);

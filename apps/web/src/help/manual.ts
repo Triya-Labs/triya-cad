@@ -200,7 +200,7 @@ const WORKFLOWS: ManualTopic = {
         '{BLOCK} makes a block from objects, {INSERT} places one, {WBLOCK} writes one to a file of its own.',
         '{BEDIT} opens the block editor; {REFEDIT} edits a block or xref in place.',
         '{ATTDEF} defines attributes, the fields a block asks for as it is inserted; {EATTEDIT} or a double-click edits their values; {BATTMAN} manages a block’s attributes and {ATTSYNC} brings its inserts up to date.',
-        'Dynamic blocks made in AutoCAD show and save as they are.',
+        'Dynamic blocks made in AutoCAD show and save as they are; the block editor does not open them, so edit them in AutoCAD.',
         '{ADCENTER} ([[Ctrl+2]]) is DesignCenter: drag blocks, layers and styles from other drawings into this one. The {LIBRARY} palette holds ready-made symbols and your own.',
       ],
     },
@@ -210,8 +210,9 @@ const WORKFLOWS: ManualTopic = {
       items: [
         '{XATTACH} attaches another drawing as an xref, {IMAGEATTACH} a picture and {PDFATTACH} a PDF page as an underlay. {EXTERNALREFERENCES} (`ER`) lists them with their status: Loaded, Not found or Unloaded.',
         'A browser cannot read a file by its path, so Triya asks for the files a drawing refers to: drop them on the window with the drawing, or use Find files... or Choose folder... in the External References palette.',
-        '{XCLIP}, {IMAGECLIP} and {PDFCLIP} clip what shows; {IMAGEADJUST} sets brightness, contrast and fade; {ULAYERS} turns a PDF’s layers on and off.',
+        '{XCLIP}, {IMAGECLIP} and {PDFCLIP} clip what shows; {IMAGEADJUST} sets brightness, contrast and fade; {TRANSPARENCY} makes an image’s background clear; {ULAYERS} turns a PDF’s layers on and off.',
         '{XBIND} binds an xref into the drawing, so it no longer needs its file.',
+        'A drawing with no units, inserted or attached into one with units, asks what units it was drawn in and is scaled by them.',
       ],
     },
     {

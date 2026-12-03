@@ -202,6 +202,7 @@ export {
   imagequalityCommand,
   rasterVariables,
   setImageFrame,
+  transparencyCommand,
   type ImageAdjustRequest,
   type ImageAdjustSettings,
 } from './image';

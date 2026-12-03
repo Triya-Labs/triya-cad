@@ -24,6 +24,14 @@
 // IMAGEQUALITY (AutoCAD Help, "IMAGEQUALITY (Command)"):
 //   Enter image quality setting [High/Draft] <High>:
 //
+// TRANSPARENCY (AutoCAD Help, "TRANSPARENCY (Command)": "Controls whether background pixels in
+// an image are transparent or opaque"; M11-14, G-006):
+//   Select image(s):
+//   Enter transparency mode [ON/OFF] <OFF>:      (the first image's mode offered)
+//   ON sets the IMAGE's DXF 70 bit 8 on every image selected, OFF clears it; the renderer then
+//   leaves a bitonal image's background and a picture's transparent pixels clear
+//   (render/image.ts). Properties' Misc > Background transparency sets the same flag.
+//
 // IMAGEFRAME is a system variable (0, 1, 2), kept with IMAGEQUALITY in the drawing's
 // RASTERVARIABLES (`setImageFrame`, SETVAR's `raster` store).
 //
@@ -47,8 +55,10 @@ import type {
 } from '../model/types';
 import {
   imageClipFrom,
+  imageTransparent,
   withImageClip,
   withImageClipping,
+  withImageTransparency,
   withoutImageClip,
 } from '../edit/image-clip';
 import type { CommandContext, CommandDef } from './command';
@@ -295,13 +305,7 @@ function imageadjust(name: string): CommandDef {
     async *run(ctx) {
       const s = yield ctx.prompt.selection({ message: 'Select image(s)', editable: true });
       const ids: readonly EntityId[] = s.kind === 'selection' ? s.ids : [];
-      const images = ids.map((id) => ctx.model.entity(id)).filter(isImage);
-      const others = ids.length - images.length;
-      if (others > 0) {
-        ctx.message(
-          `${others} ${others === 1 ? 'object is not an image' : 'objects are not images'}.`,
-        );
-      }
+      const images = imagesAmong(ctx, ids);
       if (images.length === 0) return;
       if (name === 'IMAGEADJUST' && images.length === 1) {
         yield* adjustDialog(ctx, images[0]!);
@@ -340,6 +344,46 @@ function imageadjust(name: string): CommandDef {
 
 export const imageadjustCommand = (): CommandDef => imageadjust('IMAGEADJUST');
 export const imageadjustDashCommand = (): CommandDef => imageadjust('-IMAGEADJUST');
+
+// ── TRANSPARENCY ────────────────────────────────────────────────────────────────────────────
+
+/** The images among `ids`, the others counted aloud as IMAGEADJUST counts them. */
+function imagesAmong(
+  ctx: CommandContext,
+  ids: readonly EntityId[],
+): (Entity & { geom: ImageGeometry })[] {
+  const images = ids.map((id) => ctx.model.entity(id)).filter(isImage);
+  const others = ids.length - images.length;
+  if (others > 0) {
+    ctx.message(`${others} ${others === 1 ? 'object is not an image' : 'objects are not images'}.`);
+  }
+  return images;
+}
+
+export function transparencyCommand(): CommandDef {
+  return {
+    name: 'TRANSPARENCY',
+    usesSelection: 'during',
+    async *run(ctx) {
+      const s = yield ctx.prompt.selection({ message: 'Select image(s)', editable: true });
+      const images = imagesAmong(ctx, s.kind === 'selection' ? s.ids : []);
+      if (images.length === 0) return;
+      const a = yield ctx.prompt.keyword({
+        message: 'Enter transparency mode',
+        options: ['ON', 'OFF'],
+        default: { kind: 'keyword', keyword: imageTransparent(images[0]!.geom) ? 'ON' : 'OFF' },
+      });
+      const k = keyword(a);
+      if (k !== 'ON' && k !== 'OFF') return;
+      const on = k === 'ON';
+      const changing = images.filter((e) => imageTransparent(e.geom) !== on);
+      if (changing.length === 0) return;
+      ctx.edit((b) => {
+        for (const e of changing) b.updateEntity(e.id, { geom: withImageTransparency(e.geom, on) });
+      });
+    },
+  };
+}
 
 // ── IMAGEQUALITY ────────────────────────────────────────────────────────────────────────────
 

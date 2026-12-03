@@ -12,6 +12,7 @@ import type { Vec2 } from '../geom/types';
 import type { DocumentModel } from '../model/document';
 import { dynamicBlockOf } from '../model/dynamic-block';
 import { centerMarkOf, isAssociated } from '../edit/center-marks';
+import { imageTransparent } from '../edit/image-clip';
 import { defaultTableBreaks } from '../annotation/table-breaks';
 import { TABLE_BREAK_DIRECTIONS, TABLE_BREAK_FLAGS, type TableBreakFlag } from './table-breaks';
 import { dynamicProperties } from './dynamic';
@@ -1533,6 +1534,20 @@ function typeSections(
       ]);
       break;
     }
+    case 'IMAGE':
+      // AutoCAD 2024's palette for a raster image, Misc: whether the image's background pixels
+      // are transparent (DXF 70 bit 8), as TRANSPARENCY sets it (M11-14, G-006). Named
+      // "Background transparency" so it is not mistaken for General's Transparency.
+      add('Misc', [
+        row(es, {
+          key: 'imageTransparency',
+          label: 'Background transparency',
+          kind: 'choice',
+          options: YES_NO,
+          get: (e) => yesNo(imageTransparent(geomOf<'IMAGE'>(e))),
+        }),
+      ]);
+      break;
     case 'PDFUNDERLAY': {
       // AutoCAD 2024's palette for a PDF underlay, Misc: Layer display override reads Applied
       // when ULAYERS turned any of its layers off (M2-56 part 1), None otherwise; ULAYERS edits it.
