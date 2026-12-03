@@ -134,8 +134,9 @@ test('keeps a dropped folder and finds the references in it again, after a reloa
   launchOptions,
 }) => {
   test.setTimeout(120_000);
-  // A profile on disk, as a user's is: a test context is off the record, and its Chromium
-  // closes when a page reads a kept origin-private handle back from IndexedDB after a reload.
+  // A profile on disk, as a user's is. Its Chromium (Chrome for Testing 156) aborts if the page
+  // reloads while IndexedDB writes a handle or a Blob (M11-21): the folder is kept at the drop,
+  // long before the reload.
   const profile = mkdtempSync(path.join(tmpdir(), 'triya-references-'));
   const context = await playwright.chromium.launchPersistentContext(profile, launchOptions);
   try {

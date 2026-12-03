@@ -458,8 +458,8 @@ async function keepPicture(
 }
 
 /** Takes and keeps the start screen's picture of drawing `id` (autosave, save). */
-async function pictureForRecent(id: number): Promise<void> {
-  await keepPicture(await takePicture(id));
+function pictureForRecent(id: number): Promise<void> {
+  return recent.keeping(takePicture(id).then(keepPicture));
 }
 
 /**
@@ -1365,7 +1365,7 @@ async function closeDoc(id: number): Promise<boolean> {
   // Closed with nothing unsaved, the start screen pictures it as it is now; closed with its
   // changes thrown away, it keeps the picture of its last autosave or save (M2-32).
   const now = store.getSnapshot().docs.find((d) => d.id === id);
-  if (now && !isDirty(now)) void takePicture(id).then(keepPicture);
+  if (now && !isDirty(now)) void pictureForRecent(id);
   if (previewMode.get()?.doc === id) previewMode.close();
   lastPlotSettings.forget(id);
   pictureFiles.forget(id);
@@ -2940,6 +2940,7 @@ export function App() {
   // Clean Screen (Ctrl+0, M7-06) hides the ribbon and the Palettes rail.
   const clean = useSyncExternalStore(cleanScreen.subscribe, cleanScreen.on);
   const recentFiles = useSyncExternalStore(recent.subscribe, recent.getSnapshot);
+  const recentKept = useSyncExternalStore(recent.subscribe, recent.isKept);
   const layerColumns = useSyncExternalStore(preferences.subscribe, preferences.get).layerColumns;
   // The Ctrl+K palette's items run last (M7-06 part 2).
   const paletteRecent = useSyncExternalStore(preferences.subscribe, preferences.get).paletteRecent;
@@ -3179,6 +3180,8 @@ export function App() {
     <div
       className={dragging ? 'app dragging' : 'app'}
       data-testid="app"
+      // The recent list and its pictures are written (M11-21): tests wait for it before a reload.
+      data-recent-kept={recentKept}
       onDragEnter={(e) => {
         if (e.dataTransfer.types.includes('Files')) setDragging(true);
       }}
