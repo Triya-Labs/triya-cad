@@ -87,6 +87,7 @@ import { selectSimilarCommand } from './select-similar';
 import { setvarCommand } from './setvar';
 import { PALETTE_COMMANDS } from './palettes';
 import { INTERFACE_COMMANDS } from './interface';
+import { multipleCommand } from './multiple';
 import { DESIGN_CENTER_COMMANDS } from './design-center';
 import { PARAMETERS_COMMANDS } from './parameters';
 import { viewCommand } from './view/named-view';
@@ -227,6 +228,7 @@ export function builtinCommands(): CommandRegistry {
     wblockCommand(),
     ...PALETTE_COMMANDS.map((make) => make()),
     ...INTERFACE_COMMANDS.map((make) => make()),
+    multipleCommand(),
     ...DESIGN_CENTER_COMMANDS.map((make) => make()),
     ...DRAFTING_SETTINGS_COMMANDS.map((make) => make()),
     ...UNITS_COMMANDS.map((make) => make()),

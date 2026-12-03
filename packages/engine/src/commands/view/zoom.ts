@@ -51,11 +51,16 @@ export async function viewRequest(ctx: CommandContext, r: ViewRequest): Promise<
   return reply;
 }
 
-/** Real-time PAN or ZOOM with the left button, until Enter or Esc. */
+/**
+ * Real-time PAN or ZOOM with the left button, until Enter or Esc. Esc is an answer here, not a
+ * cancel (C-002, M11-13): it ends only the real-time pan or zoom, so a transparent 'P or 'Z
+ * resumes the command it ran inside, as AutoCAD 2024's PAN says ("To exit panning, press Enter
+ * or Esc").
+ */
 async function* realtime(ctx: CommandContext, mode: 'pan' | 'zoom'): CommandGenerator {
   if (!(await viewRequest(ctx, { op: 'realtime', mode })).ok) return;
   try {
-    yield ctx.prompt.keyword({ message: 'Press ESC or ENTER to exit' });
+    yield ctx.prompt.keyword({ message: 'Press ESC or ENTER to exit', escape: true });
   } finally {
     await ctx.view.request({ op: 'realtime', mode: 'none' });
   }
