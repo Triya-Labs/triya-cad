@@ -488,7 +488,17 @@ export function CommandLine({
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        return sendRef.current('');
+        // What the field shows, as its own Enter sends: keys Dynamic Input held while the focus
+        // stayed outside, and replayed here at a prompt without its tooltip, such as `Command:`
+        // after an Esc, are in the field but not focused (M11-31 lost a CIRCLE typed so).
+        const shown = input.current?.value ?? '';
+        const p = promptRef.current;
+        if (e.key === ' ' && shown !== '' && p?.kind === 'string' && p.spaces) {
+          input.current?.focus();
+          setText(shown + ' ');
+          return;
+        }
+        return sendRef.current(shown);
       }
       if (e.key.length === 1 && input.current) {
         e.preventDefault();
