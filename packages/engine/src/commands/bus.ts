@@ -117,10 +117,14 @@ import { constraintPropertyCommand } from './constraint-properties';
 import { textOf } from '../properties/multileader';
 import type { EntityType } from '../model/types';
 import { LAYERP, layerPreviousOf } from './layer-previous';
+import { MULTIPLE } from './multiple';
 import { designCenterCommand, type DesignCenterDrop } from './design-center';
 import { referencePathCommand, type ReferencePathEdit } from './reference-path';
 import { constraintGripCommand, constraintTextCommand } from './constraint-grips';
 import { constraintGripAt } from '../edit/constraint-grips';
+
+/** A ribbon macro's pause (AutoCAD's `\`): it waits for the drafter's answer (`invoke`, M11-13). */
+export const MACRO_PAUSE = '\\';
 
 /**
  * What a double click on an object of each type runs (AutoCAD's DBLCLKEDIT; its CUI's
@@ -355,6 +359,8 @@ interface Frame {
   readonly gen: CommandGenerator;
   readonly transparent: boolean;
   prompt: Prompt | undefined;
+  /** It has shown a prompt: MULTIPLE repeats only a command that asks something (M11-13). */
+  asked?: boolean;
   /** It waits on the app (`waitsOnApp`): no prompt shows (M2-41). */
   waiting?: boolean;
   /** It waits on the app loading the xrefs it attached (XATTACH, M5-04 part 6: `joinLoad`). */
@@ -498,6 +504,14 @@ export class PromptBus {
   /** CONSTRAINTINFER as the app last told it (M9-05 part 7): off, AutoCAD's initial 0. */
   #constraintInfer = false;
   #last: { readonly def: CommandDef; readonly dash: boolean } | undefined;
+  /**
+   * The keys a ribbon macro still has to type (`invoke`), for the command started at stack
+   * depth `depth`; `at`, where a pause waits for the drafter's answer (`#where`).
+   */
+  #macro:
+    { keys: string[]; readonly depth: number; at: readonly unknown[] | undefined } | undefined;
+  /** What MULTIPLE repeats each time it ends, until Esc (M11-13, `CommandContext.repeat`). */
+  #multiple: { readonly def: CommandDef; readonly dash: boolean } | undefined;
   /** The outermost command running, whose record `#close` makes. */
   #current: CommandDef | undefined;
   #lastPoint: Vec2 | undefined;
@@ -750,6 +764,10 @@ export class PromptBus {
       if (!prompt?.escape) return this.#cancel();
       this.#log(`${this.promptText} *Cancel*`);
       this.#collectors = [];
+      // Esc still ends MULTIPLE's repetition (MULTIPLE PAN), though the prompt takes it, and
+      // what a macro had left to type.
+      if (this.#stack.length === 1) this.#multiple = undefined;
+      this.#macro = undefined;
       // A selection prompt that takes Esc (TABLESTYLE's "Select a table", M4-16) drops what
       // was being selected.
       if (frame!.select) {
@@ -763,18 +781,62 @@ export class PromptBus {
   /**
    * Starts a command as a ribbon button or the palette does: a command already running is
    * cancelled first (AutoCAD's ^C^C), unless the new one can run transparently inside it.
+   * `keys` answer its prompts in order, as a ribbon macro types them (`^C^C_arc \_c`): each at
+   * the next prompt the command shows, `\` (`MACRO_PAUSE`) waiting for the drafter's own answer
+   * there (M11-13, the ribbon's Arc and Circle methods). Keys left when the command ends, or Esc,
+   * are dropped.
    */
-  invoke(name: string): Promise<void> {
+  invoke(name: string, keys: readonly string[] = []): Promise<void> {
     return this.#enqueue(async () => {
       // A system variable's name too, as typed at `Command:` (the status bar's annotation
       // scale sets CANNOSCALE so, M6-03).
       const found = this.#registry.resolve(name) ?? this.#variable(name);
       if (!found) return this.#log(`Unknown command "${name.toUpperCase()}".  Press F1 for help.`);
-      if (this.#stack.length === 1 && found.def.transparent) return this.#transparent(`'${name}`);
+      const macro = (depth: number) => {
+        this.#macro = keys.length > 0 ? { keys: [...keys], depth, at: undefined } : undefined;
+      };
+      if (this.#stack.length === 1 && found.def.transparent) {
+        macro(2);
+        return this.#transparent(`'${name}`);
+      }
       if (this.#stack.length > 0) await this.#cancel();
+      macro(1);
       this.#log(`Command: ${found.dash ? '-' : ''}${found.def.name}`);
       await this.#start(found.def, found.dash, false);
     });
+  }
+
+  /** Where input goes now: MACRO_PAUSE waits until an answer moves it on (`#macro`). */
+  #where(): readonly unknown[] {
+    const frame = this.#stack.at(-1);
+    return [this.#stack.length, frame, frame?.prompt, frame?.select, this.#collectors.at(-1)];
+  }
+
+  /**
+   * Types the macro's next keys at the prompts they reach (`invoke`), stopping at a pause until
+   * the drafter's answer leads to another prompt, and dropping the rest once the command the
+   * macro started has ended.
+   */
+  async #continueMacro(): Promise<void> {
+    for (let m = this.#macro; m; m = this.#macro) {
+      if (this.#stack.length < m.depth) {
+        this.#macro = undefined;
+        return;
+      }
+      if (m.at) {
+        const now = this.#where();
+        if (now.every((v, i) => v === m.at![i])) return;
+        m.at = undefined;
+      }
+      const key = m.keys.shift();
+      if (m.keys.length === 0) this.#macro = undefined;
+      if (key === undefined) return;
+      if (key === MACRO_PAUSE) {
+        if (this.#macro) m.at = this.#where();
+        continue;
+      }
+      await this.#input(key);
+    }
   }
 
   /**
@@ -1514,7 +1576,10 @@ export class PromptBus {
   }
 
   #enqueue(task: () => Promise<void> | void): Promise<void> {
-    const run = this.#queue.then(task);
+    const run = this.#queue.then(async () => {
+      await task();
+      if (this.#macro) await this.#continueMacro();
+    });
     this.#queue = run.catch(() => undefined);
     return run;
   }
@@ -1772,6 +1837,13 @@ export class PromptBus {
       setLastPoint: (p) => {
         bus.#lastPoint = p;
       },
+      repeat: (name) => {
+        const found = bus.#registry.resolve(name);
+        if (!found) return `Unknown command "${name.toUpperCase()}".  Press F1 for help.`;
+        if (found.def.name === MULTIPLE) return `** ${MULTIPLE} cannot repeat itself **`;
+        bus.#multiple = { def: found.def, dash: found.dash };
+        return undefined;
+      },
       get preselected() {
         return transparent ? [] : (bus.#pickfirst ?? []);
       },
@@ -1899,6 +1971,7 @@ export class PromptBus {
       step = answer === undefined ? await frame.gen.next() : await frame.gen.next(answer);
     } catch (err) {
       this.#fault(err, frame.def.name);
+      this.#multiple = undefined;
       return this.#end(frame, true);
     }
     if (step.done) {
@@ -1918,9 +1991,13 @@ export class PromptBus {
           this.#fault(err, frame.def.name);
         }
       }
-      return this.#end(frame, false);
+      const again = frame === this.#stack[0] ? this.#repeatAfter(frame) : undefined;
+      this.#end(frame, false);
+      if (again) await this.#start(again.def, again.dash, false);
+      return;
     }
     frame.prompt = step.value;
+    frame.asked = true;
     if (step.value.kind === 'selection') return this.#beginSelection(frame, step.value);
     this.#showPrompt();
   }
@@ -2211,6 +2288,18 @@ export class PromptBus {
     }
   }
 
+  /**
+   * The command MULTIPLE runs next as `frame`, the outermost command, ends: what it repeats,
+   * unless `frame` asked nothing (a command AutoCAD's MULTIPLE does not repeat, one that only
+   * shows a dialog box), which ends the repetition rather than running it forever.
+   */
+  #repeatAfter(frame: Frame): { readonly def: CommandDef; readonly dash: boolean } | undefined {
+    const again = this.#multiple;
+    if (!again || frame.def.name === MULTIPLE) return again;
+    if (!frame.asked) this.#multiple = undefined;
+    return this.#multiple;
+  }
+
   /** A command ended: close its record, or resume the one it ran inside. */
   #end(frame: Frame, cancelled: boolean): void {
     this.#stack.pop();
@@ -2248,6 +2337,9 @@ export class PromptBus {
   async #cancel(): Promise<void> {
     this.#log(`${this.promptText} *Cancel*`);
     this.#collectors = [];
+    // Esc, or another command started from the ribbon, ends MULTIPLE's repetition and a macro.
+    this.#multiple = undefined;
+    this.#macro = undefined;
     // Esc at `Command:` deselects, as in AutoCAD.
     if (this.#stack.length === 0) {
       this.#idle.clear();

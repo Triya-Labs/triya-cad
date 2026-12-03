@@ -4,8 +4,8 @@
 Draw (protected)
   small-label line<line>
   small-label polyline<polyline>
-  small-label circle<circle-cr> ▾ [circle-cr<circle-cr>, circle-2p<circle-2p>, circle-3p<circle-3p>, circle-ttr<circle-ttr>]
-  small-label arc<arc> ▾ [arc-3p<arc>, arc-cse<arc-cse>]
+  small-label circle<circle-cr> ▾ [circle-cr<circle-cr>, circle-cd<circle-cd>, circle-2p<circle-2p>, circle-3p<circle-3p>, circle-ttr<circle-ttr>, circle-ttt<circle-ttt>]
+  small-label arc<arc> ▾ [arc-3p<arc>, arc-sce<arc-sce>, arc-sca<arc-sca>, arc-scl<arc-scl>, arc-sea<arc-sea>, arc-sed<arc-sed>, arc-ser<arc-ser>, arc-cse<arc-cse>, arc-csa<arc-csa>, arc-csl<arc-csl>, arc-continue<arc-continue>]
   small-label rectangle<rectangle_landscape> ▾ [rectang<rectangle_landscape>, polygon<pentagon>]
   small-label ellipse<ellipse-center> ▾ [ellipse-center<ellipse-center>, ellipse-axis<ellipse-axis>, ellipse-arc<ellipse-arc>]
   small-label hatch<hatch> ▾ [hatch-hatch<hatch>, gradient<gradient>, boundary<boundary>, region<region>]

@@ -33,6 +33,7 @@ function squares(x: number, y: number, cols: number, rows: number, gap: number):
 }
 
 const CIRCLE = 'M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13';
+const ARC = 'M3.5 14.5a6.5 6.5 0 0 1 13 0';
 const ELLIPSE = 'M2.5 10a7.5 4.5 0 1 0 15 0 7.5 4.5 0 1 0-15 0';
 const LAYER = 'M10 4.5l6.5 3-6.5 3-6.5-3z';
 
@@ -53,6 +54,67 @@ export const CAD_GLYPHS = {
       [16.5, 14.5],
     ],
   },
+  // The ARC methods (M11-13): the dots are the points picked, in AutoCAD's order of the name's
+  // first two; a radius pair says Angle, a chord Length, a tangent Direction, one radius Radius.
+  'arc-sce': {
+    d: ARC,
+    dots: [
+      [3.5, 14.5],
+      [10, 14.5],
+      [16.5, 14.5],
+    ],
+  },
+  'arc-sca': {
+    d: `${ARC}M3.5 14.5h6.5l4.6-4.6`,
+    dots: [
+      [3.5, 14.5],
+      [10, 14.5],
+    ],
+  },
+  'arc-scl': {
+    d: `${ARC}M3.5 14.5h13`,
+    dots: [
+      [3.5, 14.5],
+      [10, 14.5],
+    ],
+  },
+  'arc-sea': {
+    d: `${ARC}M3.5 14.5h6.5l4.6-4.6`,
+    dots: [
+      [3.5, 14.5],
+      [16.5, 14.5],
+    ],
+  },
+  'arc-sed': {
+    d: `${ARC}M3.5 14.5v-7`,
+    dots: [
+      [3.5, 14.5],
+      [16.5, 14.5],
+    ],
+  },
+  'arc-ser': {
+    d: `${ARC}M10 14.5v-6.5`,
+    dots: [
+      [3.5, 14.5],
+      [16.5, 14.5],
+    ],
+  },
+  'arc-csa': {
+    d: `${ARC}M3.5 14.5h6.5l4.6-4.6`,
+    dots: [
+      [10, 14.5],
+      [3.5, 14.5],
+    ],
+  },
+  'arc-csl': {
+    d: `${ARC}M3.5 14.5h13`,
+    dots: [
+      [10, 14.5],
+      [3.5, 14.5],
+    ],
+  },
+  // Continue: an arc tangent to the end of the line before it.
+  'arc-continue': { d: 'M2.5 16.5h7.5a6 6 0 0 0 6-6', dots: [[10, 16.5]] },
   'arc-cse': {
     d: 'M3.5 14.5a6.5 6.5 0 0 1 13 0',
     dots: [
@@ -62,6 +124,7 @@ export const CAD_GLYPHS = {
     ],
   },
   'circle-cr': { d: `${CIRCLE}M10 10h6.5`, dots: [[10, 10]] },
+  'circle-cd': { d: `${CIRCLE}M3.5 10h13`, dots: [[10, 10]] },
   'circle-2p': {
     d: `${CIRCLE}M3.5 10h13`,
     dots: [
@@ -78,6 +141,8 @@ export const CAD_GLYPHS = {
     ],
   },
   'circle-ttr': { d: 'M2.5 2.5v15h15M8.5 5.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12' },
+  // Tan, Tan, Tan: the circle inscribed in three lines.
+  'circle-ttt': { d: 'M2.5 16.5h15L10 3.5zM10 7.84a4.33 4.33 0 1 0 0 8.66 4.33 4.33 0 0 0 0-8.66' },
   'ellipse-axis': {
     d: `${ELLIPSE}M2.5 10h15`,
     dots: [

@@ -38,6 +38,7 @@ import type { Handle } from '../model/handle';
 import type { Group, NonGraphicalObject } from '../model/types';
 import { selectableHandles, selectableMembers } from '../edit/groups';
 import {
+  formatPrompt,
   matchKeyword,
   type Prompt,
   type SelectionTake,
@@ -660,11 +661,19 @@ export class SelectionLoop {
     if (!this.#o.atCommand) this.#host.log(line);
   }
 
-  /** The prompt as the history echoes it, its default shown (DIMANGULAR's, F-008). */
+  /**
+   * The prompt as the history echoes it, whole: its options and default shown (DIMANGULAR's,
+   * F-008; "Select object to offset or [Exit/Undo] <Exit>: 1 found", D-007).
+   */
   #label(): string {
     if (this.#remove) return 'Remove objects:';
-    const d = this.#o.defaultLabel;
-    return d === undefined ? `${this.#o.message}:` : `${this.#o.message} <${d}>:`;
+    const { message, options, defaultLabel } = this.#o;
+    return formatPrompt({
+      kind: 'selection',
+      message,
+      ...(options && { options }),
+      ...(defaultLabel !== undefined && { defaultLabel }),
+    });
   }
 
   async #take(

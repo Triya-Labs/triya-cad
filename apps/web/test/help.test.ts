@@ -65,7 +65,8 @@ describe('the command reference', () => {
     const library = findCommand(reference, 'LIBRARYCLOSE')!;
     expect(library.names).toEqual(['LIBRARY', 'LIBRARYCLOSE']);
     expect(library.title).toBe('LIBRARY / LIBRARYCLOSE');
-    expect(findCommand(reference, 'POINT')!.availability).toBe('partial');
+    expect(findCommand(reference, 'ZOOM')!.availability).toBe('partial');
+    expect(findCommand(reference, 'POINT')!.availability).toBe('available');
     expect(findCommand(reference, 'DBLIST')!.availability).toBe('planned');
     expect(findCommand(reference, 'HELP')!.availability).toBe('available');
     expect(findCommand(reference, 'NOSUCHCOMMAND')).toBeUndefined();
