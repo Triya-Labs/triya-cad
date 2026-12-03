@@ -20,6 +20,7 @@
 // Here the column, row and path item spacings start at 1.5 × the selection's width and height
 // (the larger of the two for rows round a circle or along a path), which leaves a half-size gap
 // between items, as AutoCAD's defaults look on screen.
+import { followConstraintLocations } from '../../edit/constraint-follow';
 import { followCenterMarks } from '../../edit/center-marks';
 import { followLeaderBreaks } from '../../edit/leader-breaks';
 import { removeCopies } from '../../edit/groups';
@@ -1090,6 +1091,8 @@ export function followAssociations(ctx: CommandContext, changes: readonly Change
   followCenterMarks(ctx.model, (build) => ctx.edit(build), changes);
   // Leaders and multileaders broken by what the command changed are drawn again (M4-15).
   followLeaderBreaks(ctx.model, (build) => ctx.edit(build), changes);
+  // Dimensional constraints' dimension lines keep their offsets from what they measure (M11-24).
+  followConstraintLocations(ctx.model, (build) => ctx.edit(build), changes);
   const updated = new Set<Handle>();
   const touched = new Set<Handle>();
   const added: Entity[] = [];
