@@ -61,6 +61,7 @@ import {
   layoutSheet,
   constraintBarKey,
   offsetSnapPoint,
+  OSNAP,
   polarLabel,
   trackLabel,
   trackedSnaps,
@@ -3902,7 +3903,17 @@ export class CanvasController {
       return { point, ...(exact && { snap: { mode: hit.mode, id: hit.id } }) };
     }
     const p = this.#prompt;
-    const missed = p?.kind === 'point' && p.osnap !== undefined && p.osnap !== 0;
+    // An EXT or PAR override's point is on its own path, as the running modes' is (E-002).
+    const onPath = (label: string, mode: number) =>
+      (p?.kind === 'point' &&
+        ((p.osnap ?? 0) & mode) !== 0 &&
+        aided.track?.paths.some((t) => t.label === label)) === true;
+    const missed =
+      p?.kind === 'point' &&
+      p.osnap !== undefined &&
+      p.osnap !== 0 &&
+      !onPath('Extension', OSNAP.EXT) &&
+      !onPath('Parallel', OSNAP.PAR);
     // Placed on PARallel's or object snap tracking's paths: which, for Infer (M9-05 part 8).
     const tracks = aided.track ? trackedSnaps(aided.track) : [];
     return {

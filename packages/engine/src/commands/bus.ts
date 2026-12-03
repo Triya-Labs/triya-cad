@@ -2345,16 +2345,7 @@ export class PromptBus {
    */
   async #directDistance(prompt: PointPrompt, d: number, echo: string): Promise<void> {
     const along = this.#along;
-    if (along) {
-      // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
-      const c = Math.cos(along.angle);
-      const n = Math.sin(along.angle);
-      const point = {
-        x: along.from.x + (Math.abs(c) < 1e-12 ? 0 : c) * d,
-        y: along.from.y + (Math.abs(n) < 1e-12 ? 0 : n) * d,
-      };
-      return this.#deliver({ kind: 'point', point }, echo);
-    }
+    if (along) return this.#deliver({ kind: 'point', point: alongPath(along, d) }, echo);
     const from = prompt.rubberBand!.from;
     const to = this.#cursor;
     const len = to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
@@ -2451,6 +2442,13 @@ export class PromptBus {
     // A number at an orthogonal collector: that far from its base towards the cursor (TK).
     const d = c.ortho && c.band && p === undefined ? parseDistance(t, lunits) : undefined;
     if (d !== undefined && c.band) p = orthoDistance(c.band, this.#cursor, d, this.#ucs().angle);
+    // At an EXT or PAR override's "of", a number goes that far along the path the cursor is on
+    // from where it starts, as with the running modes (M11-16, E-002).
+    const along = this.#along;
+    if (p === undefined && along && c.osnap !== undefined && c.osnap & (OSNAP.EXT | OSNAP.PAR)) {
+      const n = parseDistance(t, lunits);
+      if (n !== undefined) p = alongPath(along, n);
+    }
     if (p === undefined || p === 'invalid') return this.#reject('Invalid point.');
     this.#log(`${this.promptText} ${t}`);
     return this.#feedPoint(p);
@@ -2589,6 +2587,17 @@ function nearestGrip(
     }
   }
   return best;
+}
+
+/** `d` along a tracking path from where it starts (M11-05). */
+function alongPath(along: TrackedPath, d: number): Vec2 {
+  // Exactly on the axes for 0°, 90°, … so a tracked point has no stray 1e-15 (`track.ts`).
+  const c = Math.cos(along.angle);
+  const n = Math.sin(along.angle);
+  return {
+    x: along.from.x + (Math.abs(c) < 1e-12 ? 0 : c) * d,
+    y: along.from.y + (Math.abs(n) < 1e-12 ? 0 : n) * d,
+  };
 }
 
 /** Whether a prompt solves this deferred TAN or PER (M3-01 part 2). */

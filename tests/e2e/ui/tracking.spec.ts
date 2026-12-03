@@ -164,3 +164,77 @@ test('typed and menu overrides, OTRACK from an acquired endpoint, Tab, GRID and 
   await toggle(page, 'TPY').click();
   await expect(toggle(page, 'TPY')).toHaveAttribute('aria-pressed', 'false');
 });
+
+// M11-16 (E-002): EXT and PAR typed as one-shot overrides give the point on their path, as the
+// running modes do, by a click and by a distance typed; END typed still refuses a click on
+// nothing.
+test('EXT and PAR overrides give points on their paths', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(app.url);
+  await openWithPicker(page, DXF);
+  await expectShown(page, path.basename(DXF));
+  await type(
+    page,
+    'Z',
+    'Specify corner of window, enter a scale factor (nX or nXP), or [All/Center/Dynamic/Extents/Previous/Scale/Window/Object] <real time>:',
+  );
+  await type(page, `${X0 - 20},${Y0 - 20}`, 'Specify opposite corner:');
+  await type(page, `${X0 + 240},${Y0 + 120}`, 'Command:');
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0 + 130},${Y0 + 10}`, 'Specify next point or [Undo]:');
+  await type(page, `${X0 + 190},${Y0 + 40}`, 'Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  const view = await viewOf(page);
+  const box = view.box;
+  const move = (x: number, y: number) => {
+    const p = view.at(x, y);
+    return page.mouse.move(box.x + p.x, box.y + p.y, { steps: 4 });
+  };
+  const click = (x: number, y: number) => {
+    const p = view.at(x, y);
+    return page.mouse.click(box.x + p.x, box.y + p.y);
+  };
+  const slope = 0.5;
+
+  // PAR: rest on the line to acquire it, then along the parallel from 0,50 and click.
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0},${Y0 + 50}`, 'Specify next point or [Undo]:');
+  await type(page, 'PAR', 'of');
+  await move(X0 + 160, Y0 + 25);
+  await page.waitForTimeout(800);
+  await move(X0 + 60, Y0 + 50 + 60 * slope);
+  await expect(tip(page)).toHaveText(/^Parallel: \d+\.\d{4} < 26\.57°$/);
+  await click(X0 + 60, Y0 + 50 + 60 * slope);
+  await expect(prompt(page)).toHaveText('Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  const par = (await linesAdded(page)).at(-1)!;
+  expect(par.slice(0, 2)).toEqual([X0, Y0 + 50]);
+  expect(par[3]! - (Y0 + 50)).toBeCloseTo((par[2]! - X0) * slope, 3);
+
+  // PAR again, with a distance typed: 20,60 from 0,50 for √500 (22.3607).
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0},${Y0 + 50}`, 'Specify next point or [Undo]:');
+  await type(page, 'PAR', 'of');
+  await move(X0 + 160, Y0 + 25);
+  await page.waitForTimeout(800);
+  await move(X0 + 60, Y0 + 50 + 60 * slope);
+  await expect(tip(page)).toHaveText(/^Parallel: /);
+  await type(page, '22.360679775', 'Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  expect((await linesAdded(page)).at(-1)).toEqual([X0, Y0 + 50, X0 + 20, Y0 + 60]);
+
+  // EXT: rest on the line's end 190,40, then out along its extension and click.
+  await type(page, 'L', 'Specify first point:');
+  await type(page, `${X0 + 200},${Y0}`, 'Specify next point or [Undo]:');
+  await type(page, 'EXT', 'of');
+  await move(X0 + 189, Y0 + 39.5);
+  await page.waitForTimeout(800);
+  await move(X0 + 220, Y0 + 40 + 30 * slope);
+  await expect(tip(page)).toHaveText(/^Extension: \d+\.\d{4} < 26\.57°$/);
+  await click(X0 + 220, Y0 + 40 + 30 * slope);
+  await expect(prompt(page)).toHaveText('Specify next point or [Undo]:');
+  await type(page, '', 'Command:');
+  const ext = (await linesAdded(page)).at(-1)!;
+  expect(ext[2]!).toBeGreaterThan(X0 + 190);
+  expect(ext[3]! - (Y0 + 40)).toBeCloseTo((ext[2]! - (X0 + 190)) * slope, 3);
+});

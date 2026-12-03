@@ -744,6 +744,42 @@ describe('PromptBus', () => {
     near(drawn[2]!.end, { x: 210, y: 60 });
   });
 
+  // M11-16 (E-002): EXT and PAR typed as one-shot overrides take a distance typed at their "of"
+  // along the path the cursor is on, as the running modes do (AutoCAD 2024 Help, "Object
+  // Snaps": an override applies to the next point only, with the running mode's behaviour);
+  // another override refuses a bare number, as before.
+  it('takes a distance typed at an EXT or PAR override along the path the cursor is on', async () => {
+    const { bus, lines, events } = setup();
+    const log = () => events.flatMap((e) => (e.type === 'log' ? [e.line] : []));
+    const before = lines().length;
+    await bus.script(['LINE', '0,50', 'PAR']);
+    expect(bus.promptText).toBe('of');
+    // Parallel to a line from 130,10 to 190,40, from the base 0,50.
+    const a = Math.atan2(30, 60);
+    bus.pointer(
+      { x: 40 * Math.cos(a), y: 50 + 40 * Math.sin(a) },
+      { from: { x: 0, y: 50 }, angle: a },
+    );
+    await bus.submit(String(Math.sqrt(500)));
+    expect(bus.promptText).toBe('Specify next point or [Undo]:');
+    await bus.submit('EXT');
+    bus.pointer(
+      { x: 190 + 10 * Math.cos(a), y: 40 + 10 * Math.sin(a) },
+      { from: { x: 190, y: 40 }, angle: a },
+    );
+    await bus.submit(String(Math.sqrt(500)));
+    await bus.submit('END');
+    await bus.submit('5');
+    expect(log().at(-1)).toBe('Invalid point.');
+    expect(bus.promptText).toBe('of');
+    bus.pointer(undefined);
+    await bus.submit('@0,0');
+    await bus.submit('');
+    const drawn = lines().slice(before);
+    near(drawn[0]!.end, { x: 20, y: 60 });
+    near(drawn[1]!.end, { x: 210, y: 50 });
+  });
+
   it('ends a command that throws, keeping and committing what it drew', async () => {
     const { bus, commits } = setup();
     await bus.script(['BOOM', '0,0']);
