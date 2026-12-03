@@ -14,6 +14,7 @@ import {
   expectShown,
   ink,
   openWithPicker,
+  viewOf,
 } from '../app/page';
 import { CORPUS, startApp } from '../app/server';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -134,6 +135,72 @@ test('shows and edits the selected objects’ properties', async ({ page }) => {
   await expect(palette).toBeHidden();
   await type(page, 'PR', 'Command:');
   await expect(palette).toBeVisible();
+});
+
+// M11-16: a value the palette refuses (E-004) is put back in its field, as AutoCAD reverts the
+// cell, while the command line says why; an ellipse's radii are edited there (E-006).
+test('puts back a refused value; edits an ellipse’s radii', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(app.url);
+  await openWithPicker(page, DXF);
+  await expectShown(page, path.basename(DXF));
+  const canvas = activeCanvas(page);
+  await type(page, 'Z', /^Specify corner of window/);
+  await type(page, '1000000,1000000', 'Specify opposite corner:');
+  await type(page, '1000160,1000100', 'Command:');
+  await type(page, 'CIRCLE', /^Specify center point for circle/);
+  await type(page, '1000050,1000050', /^Specify radius of circle/);
+  await type(page, '20', 'Command:');
+  await type(page, 'ELLIPSE', /^Specify axis endpoint of ellipse/);
+  await type(page, 'C', 'Specify center of ellipse:');
+  await type(page, '1000110,1000050', 'Specify endpoint of axis:');
+  await type(page, '1000130,1000050', /^Specify distance to other axis/);
+  await type(page, '5', 'Command:');
+
+  const palette = page.getByRole('complementary', { name: 'Properties' });
+  const objects = palette.getByRole('combobox', { name: 'Objects selected' });
+  const undocked = (await canvas.boundingBox())!.width;
+  await page.keyboard.press('Control+1');
+  await expect(palette).toBeVisible();
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeLessThan(undocked);
+  await expectDrawn(page, { timeout: 15_000 });
+  const view = await viewOf(page);
+  const click = (x: number, y: number) => {
+    const p = view.at(x, y);
+    return page.mouse.click(view.box.x + p.x, view.box.y + p.y);
+  };
+
+  await click(1000070, 1000050);
+  await expect(objects).toHaveText('Circle (1)');
+  const radius = palette.getByRole('textbox', { name: 'Radius' });
+  await expect(radius).toHaveValue(/^20\.0+$/);
+  const history = page.getByRole('log', { name: 'Recent command lines' });
+  for (const refused of ['-5', '0', 'abc']) {
+    await radius.fill(refused);
+    await radius.press('Enter');
+    await expect(history.locator('div').last()).toHaveText('Invalid input.');
+    await expect(radius).toHaveValue(/^20\.0+$/);
+  }
+  await expect(palette.getByLabel('Diameter', { exact: true })).toHaveValue(/^40\.0+$/);
+
+  await palette.getByRole('heading', { name: 'Properties' }).click();
+  await page.keyboard.press('Escape');
+  await expect(objects).toHaveText('No selection');
+  await click(1000130, 1000050);
+  await expect(objects).toHaveText('Ellipse (1)');
+  const major = palette.getByRole('textbox', { name: 'Major radius' });
+  const minor = palette.getByRole('textbox', { name: 'Minor radius' });
+  await expect(major).toHaveValue(/^20\.0+$/);
+  await expect(minor).toHaveValue(/^5\.0+$/);
+  await expect(palette.getByLabel('Area', { exact: true })).toHaveText(/^314\.159\d/);
+  await major.fill('25');
+  await major.press('Enter');
+  await expect(major).toHaveValue(/^25\.0+$/);
+  await expect(minor).toHaveValue(/^5\.0+$/);
+  await expect(palette.getByLabel('Radius ratio', { exact: true })).toHaveText(/^0\.20*$/);
+  await minor.fill('10');
+  await minor.press('Enter');
+  await expect(palette.getByLabel('Area', { exact: true })).toHaveText(/^785\.398\d/);
 });
 
 // M2-35 part 7: in an architectural drawing (LUNITS 4) lengths are typed in feet and inches, at

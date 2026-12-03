@@ -15,14 +15,18 @@ function isOverallViewport(e: Entity): boolean {
   return e.geom.kind === 'VIEWPORT' && e.geom.id === 1;
 }
 
-/** ALL: the space's objects, but not those on frozen or locked layers (off layers included). */
-export function selectAll(model: DocumentModel, space: Handle): EntityId[] {
+/**
+ * ALL: the space's objects, but not those on frozen or locked layers (off layers included).
+ * `locked` keeps those on locked layers, for "Select objects" in a command that edits: AutoCAD
+ * counts them as found and then says they "were on a locked layer" (M11-16, D-006).
+ */
+export function selectAll(model: DocumentModel, space: Handle, locked = false): EntityId[] {
   if (!model.hasBlock(space)) return [];
   return model.blockEntities(space).filter((id) => {
     const e = model.entity(id);
     if (!e || isOverallViewport(e)) return false;
     const l = model.tables.layers.get(e.layer);
-    return !l || (!l.frozen && !l.locked);
+    return !l || (!l.frozen && (locked || !l.locked));
   });
 }
 

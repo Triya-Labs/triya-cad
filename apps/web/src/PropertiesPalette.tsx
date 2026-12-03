@@ -16,7 +16,7 @@
 // joins the drawing and the linetype highlighted at OK goes to the objects shown, or is made
 // current with none, as one undo step.
 // Fully keyboard operable: every value is a native select, text field or button.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   colorValue,
   parseColorValue,
@@ -374,11 +374,21 @@ function TypedField({
   const [text, setText] = useState(shown);
   // A new sheet (another selection, an edit applied) shows its value.
   useEffect(() => setText(shown), [shown]);
+  // A value sent: the sheet the engine sends after it shows what the object has, the old value
+  // when the edit was refused ("Invalid input.", E-004), as AutoCAD's palette reverts the cell.
+  // Only then: a sheet sent while the drafter types keeps what is typed.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!sent.current) return;
+    sent.current = false;
+    setText(shown);
+  }, [row]);
   const choices =
     row.kind === 'transparency' ? (row.options ?? []).map((o) => o.value) : suggestions;
   const list = choices && choices.length > 0 ? `${row.key}-choices` : undefined;
   const commit = () => {
     if ((text.trim() === '' && !row.clearable) || text === shown) return setText(shown);
+    sent.current = true;
     set(row.key, text);
   };
   return (

@@ -687,6 +687,11 @@ export type CommandInput =
     }
   /** Ctrl+A (M2-03, `PromptBus.selectAll`). */
   | { readonly kind: 'select-all' }
+  /**
+   * A line of command history the app adds, as AutoCAD echoes a toggle key's new state ("<Groups
+   * off>", M11-16 D-008); nothing else changes, and the prompt shown stays.
+   */
+  | { readonly kind: 'echo'; readonly line: string }
   /** Ctrl+R (M7-06, `PromptBus.nextViewport`): the layout's next viewport made current. */
   | { readonly kind: 'next-viewport' }
   /**
@@ -1191,6 +1196,9 @@ export class EngineSession {
       }
       case 'select-all':
         return this.#bus.selectAll();
+      case 'echo':
+        this.#bus.echo(input.line);
+        return Promise.resolve();
       case 'next-viewport':
         return this.#bus.nextViewport();
       case 'double-click':

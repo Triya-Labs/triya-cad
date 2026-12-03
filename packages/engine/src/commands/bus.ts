@@ -1092,6 +1092,11 @@ export class PromptBus {
     });
   }
 
+  /** A line of history from the app (a toggle key's "<Groups off>", M11-16): only logged. */
+  echo(line: string): void {
+    this.#log(line);
+  }
+
   /** PICKFIRST: picks at `Command:` select, and a command that selects takes them. */
   get pickfirst(): boolean {
     return this.#pickfirstOn;

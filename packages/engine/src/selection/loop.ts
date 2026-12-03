@@ -536,7 +536,8 @@ export class SelectionLoop {
         this.#say(label);
         return 'more';
       case 'ALL':
-        return this.#apply(selectAll(model, space), this.#op(false), label);
+        // A command that edits is told how many were on locked layers, as for a window (D-006).
+        return this.#apply(selectAll(model, space, this.#o.editable), this.#op(false), label);
       case 'Last': {
         const last = selectLast(model, space);
         const { ids, groups } = await this.#grouped(last === undefined ? [] : [last]);

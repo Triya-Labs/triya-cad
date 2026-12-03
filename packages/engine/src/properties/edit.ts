@@ -625,13 +625,39 @@ function geometryChange(
       }
       return undefined;
     }
-    case 'ELLIPSE':
+    case 'ELLIPSE': {
       if (key === 'centerX' || key === 'centerY') {
         if (n === undefined) return 'invalid';
         const axis = key === 'centerX' ? 'x' : 'y';
         return { move: delta(g.center[axis], n, axis) };
       }
+      // M11-16 (E-006): a radius keeps the other one, so the ratio follows; the ratio stays in
+      // (0, 1] (DXF 40), so the minor radius is never the longer.
+      const major = Math.hypot(g.majorAxis.x, g.majorAxis.y);
+      const minor = major * g.ratio;
+      if (key === 'majorRadius') {
+        if (n === undefined || !pos || n < minor) return 'invalid';
+        const k = n / major;
+        const majorAxis = { x: g.majorAxis.x * k, y: g.majorAxis.y * k };
+        return geomPatch({ ...g, majorAxis, ratio: Math.min(1, minor / n) });
+      }
+      if (key === 'minorRadius') {
+        if (n === undefined || !pos || n > major) return 'invalid';
+        return geomPatch({ ...g, ratio: n / major });
+      }
+      if (key === 'startAngle' || key === 'endAngle') {
+        if (n === undefined) return 'invalid';
+        const a = normalizeAngle(n);
+        const other = normalizeAngle(key === 'startAngle' ? g.endParam : g.startParam);
+        // Start and end at one angle are the whole ellipse again, from that angle.
+        const whole = Math.abs(a - other) < 1e-12;
+        if (key === 'startAngle') {
+          return geomPatch({ ...g, startParam: a, endParam: whole ? a + TAU : g.endParam });
+        }
+        return geomPatch({ ...g, endParam: whole ? g.startParam + TAU : a });
+      }
       return undefined;
+    }
     case 'TOLERANCE':
       // M4-21: Position X/Y move the frame and Direction turns it about its insertion point,
       // so a leader attached to it follows as it does for MOVE and ROTATE.
@@ -736,9 +762,10 @@ function withoutElevation<T extends { readonly elevation?: number }>(g: T): T {
   return rest as T;
 }
 
+const TAU = 2 * Math.PI;
+
 function normalizeAngle(a: number): number {
-  const tau = 2 * Math.PI;
-  return ((a % tau) + tau) % tau;
+  return ((a % TAU) + TAU) % TAU;
 }
 
 const ANGLE_KEYS = new Set(['rotation', 'startAngle', 'endAngle', 'oblique']);

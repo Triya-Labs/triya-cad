@@ -901,18 +901,12 @@ function typeSections(
       add('Geometry', [
         row(es, { key: 'centerX', label: 'Center X', kind: 'distance', get: (e) => g(e).center.x }),
         row(es, { key: 'centerY', label: 'Center Y', kind: 'distance', get: (e) => g(e).center.y }),
-        row(es, {
-          key: 'majorRadius',
-          label: 'Major radius',
-          kind: 'distance',
-          readOnly: true,
-          get: major,
-        }),
+        // The radii and angles are editable and Area is shown, as AutoCAD's (M11-16, E-006).
+        row(es, { key: 'majorRadius', label: 'Major radius', kind: 'distance', get: major }),
         row(es, {
           key: 'minorRadius',
           label: 'Minor radius',
           kind: 'distance',
-          readOnly: true,
           get: (e) => major(e) * g(e).ratio,
         }),
         row(es, {
@@ -921,6 +915,31 @@ function typeSections(
           kind: 'number',
           readOnly: true,
           get: (e) => g(e).ratio,
+        }),
+        // The parameters, as LIST gives them (0° and 360° for a whole ellipse).
+        row(es, {
+          key: 'startAngle',
+          label: 'Start angle',
+          kind: 'angle',
+          get: (e) => g(e).startParam,
+        }),
+        row(es, {
+          key: 'endAngle',
+          label: 'End angle',
+          kind: 'angle',
+          get: (e) => g(e).startParam + arcSweep(g(e).startParam, g(e).endParam),
+        }),
+        row(es, {
+          key: 'area',
+          label: 'Area',
+          kind: 'area',
+          readOnly: true,
+          // An elliptical arc's is the region its chord closes, as an arc's: the circle's
+          // (sweep − sin sweep) / 2 stretched by the axes, πab for the whole ellipse.
+          get: (e) => {
+            const sweep = arcSweep(g(e).startParam, g(e).endParam);
+            return ((major(e) ** 2 * g(e).ratio) / 2) * (sweep - Math.sin(sweep));
+          },
         }),
       ]);
       break;
