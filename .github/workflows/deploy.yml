@@ -1,0 +1,151 @@
+name: Deploy
+
+# M10-33 (DEC-115, supersedes DEC-107's Pages preview): the production build on Cloudflare
+# Workers with static assets (apps/web/wrangler.jsonc).
+#
+#   push to main          -> staging Worker    (triya-cad-staging, its custom domain in the config)
+#   push of a tag v*      -> production Worker (triya-cad-production, triya-cad-2d.openengtools.com)
+#                            then the GitHub release from docs/releases/<tag>.md
+#   Run workflow (manual) -> staging from the branch picked, or production from a v* tag picked
+#
+# The owner's setup is docs/DEPLOY.md: the repository secrets CLOUDFLARE_API_TOKEN ("Edit
+# Cloudflare Workers" template, the openengtools.com zone) and CLOUDFLARE_ACCOUNT_ID. Until they
+# exist a merge to main only leaves a notice; a release tag fails. It is not CI: auto-merge.yml
+# waits for CI alone and the required checks are unchanged. tests/ci/deploy.test.ts pins this.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+# One deploy per Worker at a time, never cancelled half-way through an upload; a newer waiting
+# run replaces an older waiting one.
+concurrency:
+  group: deploy-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: cloudflare secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - id: secrets
+        name: Cloudflare credentials are set
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          msg="The repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not both set (docs/DEPLOY.md, step 4)."
+          case "$GITHUB_REF" in
+            refs/tags/v*) echo "::error::$msg Nothing was released."; exit 1 ;;
+            *) echo "::notice::$msg Staging was not deployed." ;;
+          esac
+
+  deploy:
+    name: deploy to ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TARGET: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    environment:
+      # `env` is not available here, so the same expression as TARGET.
+      name: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+      url: ${{ steps.site.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+          # The release check asks whether the tag's commit is on main.
+          fetch-depth: 0
+      - name: Release tag matches the version, has notes and is on main
+        if: env.TARGET == 'production'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          fail=0
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG is not the packages' version v$version. Bump the version in a PR first (docs/DEPLOY.md, step 7)."; fail=1
+          fi
+          if [ ! -f "docs/releases/$TAG.md" ]; then
+            echo "::error::docs/releases/$TAG.md is missing: the GitHub release takes its notes from it."; fail=1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points at a commit that is not on main. Tag a commit of main."; fail=1
+          fi
+          exit "$fail"
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - id: site
+        name: Site address
+        run: |
+          host=$(node -e "
+            const fs = require('node:fs');
+            const text = fs.readFileSync('apps/web/wrangler.jsonc', 'utf8')
+              .split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')
+              .replace(/,(\s*[}\]])/g, '\$1');
+            console.log(JSON.parse(text).env[process.env.TARGET].routes[0].pattern);
+          ")
+          echo "url=https://$host" >> "$GITHUB_OUTPUT"
+      - name: Upload to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          URL: ${{ steps.site.outputs.url }}
+          NO_COLOR: '1'
+        run: |
+          npx --yes wrangler@4.173.1 deploy --config apps/web/wrangler.jsonc --env "$TARGET"
+          echo "Deployed \`$GITHUB_SHA\` ($GITHUB_REF_NAME) to $TARGET: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: github release
+    needs: deploy
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # 1.0.0-beta.2 is a pre-release (DEC-110); 1.0.0 is not.
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Made on GitHub's "Draft a new release" page (docs/DEPLOY.md), or a re-run that only
+            # redeployed: keep what it says, but fill in empty notes and the pre-release flag.
+            body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+            if [ -z "$body" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "docs/releases/$TAG.md"
+            fi
+            if [ -n "$pre" ]; then gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease; fi
+            echo "Release $TAG already existed; kept it."
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Triya CAD $TAG" --notes-file "docs/releases/$TAG.md" $pre
