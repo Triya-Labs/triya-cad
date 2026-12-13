@@ -1,0 +1,27 @@
+// M10-33 (DEC-115): the app as a Cloudflare Worker with static assets, deployed by
+// .github/workflows/deploy.yml with `wrangler deploy --config apps/web/wrangler.jsonc --env <env>`.
+// There is no Worker script: Cloudflare serves `pnpm build`'s output as it is, applying its
+// `_headers` file (CSP and security headers, M10-05) as Pages did.
+// The Workers are named <name>-<env>: triya-cad-staging and triya-cad-production. Wrangler adds
+// each custom domain and its DNS record on deploy; the zone openengtools.com must be in the same
+// Cloudflare account (docs/DEPLOY.md). Change a domain here, in a PR, never in the dashboard.
+// Not at the repository root on purpose: the dashboard's Workers Builds would read it there.
+{
+  "name": "triya-cad",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+  },
+  "env": {
+    // A push to main. Also on <name>.<account>.workers.dev, for when the domain is not ready.
+    "staging": {
+      "workers_dev": true,
+      "routes": [{ "pattern": "triya-cad-staging.openengtools.com", "custom_domain": true }],
+    },
+    // A pushed v* tag. Only on its own domain.
+    "production": {
+      "workers_dev": false,
+      "routes": [{ "pattern": "triya-cad-2d.openengtools.com", "custom_domain": true }],
+    },
+  },
+}

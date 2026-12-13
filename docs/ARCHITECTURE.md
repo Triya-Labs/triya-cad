@@ -378,8 +378,8 @@ PDF writer (M2-16 part 1, `packages/pdf`, no DOM): `PdfDocument` (pages at their
 ## 18. Build and release
 
 - `pnpm` workspaces + `turbo`; Node 22; TypeScript strict; ESLint + boundaries; Prettier.
-- `pnpm build` produces `apps/web/dist`, its `_headers` file included (M10-05). `.github/workflows/preview.yml` (M10-15, DEC-107) builds it on GitHub's runner and uploads it to Cloudflare Pages with Wrangler: `main` to the `preview` branch (`preview.<project>.pages.dev`), each same-repository PR to `pr-<n>`. The project's production branch is `production`, which only the release deploys.
-- Release = tag `vX.Y.Z` → GitHub Release with changelog → Pages deploy.
+- `pnpm build` produces `apps/web/dist`, its `_headers` file included (M10-05). `.github/workflows/deploy.yml` (M10-33, DEC-115) builds it on GitHub's runner and deploys it with Wrangler as a Cloudflare Worker with static assets (`apps/web/wrangler.jsonc`, no Worker script): a push to `main` to the staging Worker, a pushed `v*` tag to the production Worker at `triya-cad-2d.openengtools.com`. The owner's setup is `docs/DEPLOY.md`.
+- Release = bump the version and add `docs/releases/v<version>.md` in a PR, then push tag `v<version>` on `main` → production deploy → GitHub Release with those notes (a pre-release for a `-beta.N` version).
 - `third_party/planegcs` builds in CI (Emscripten docker) when its inputs or the committed module change, and a verified pair of hashes is cached (M9-01); `third_party/acad-ts` is a filtered snapshot of a pinned upstream commit (DEC-033, `third_party/sync-acad-ts.sh`) with a `PATCHES.md` listing every local change and its upstream PR.
 
 ## 19. Things that look optional but are not
