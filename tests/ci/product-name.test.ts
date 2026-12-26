@@ -3,8 +3,8 @@
 // tracked text file may carry it. CHANGELOG.md is the exception: it records what earlier
 // versions were called, and CLAUDE.md says threads never edit it directly.
 //
-// The repository (`triya-cad-2d`) and the app URL (`triya-cad-2d.openengtools.com`) keep their
-// names: renaming those is the owner's, and the pattern below does not match them.
+// The package name (`triya-cad-2d`) keeps its name, and the pattern below does not match it or the
+// app URL (`triya-cad.openengtools.com`, owner 2026-12-26, DEC-116).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,6 @@ describe('the product name (M10-14)', () => {
       name: string;
     };
     expect(manifest.name).toMatch(/triya-cad-2d/);
-    expect(OLD_NAME.test('https://triya-cad-2d.openengtools.com')).toBe(false);
+    expect(OLD_NAME.test('https://triya-cad.openengtools.com')).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 # Triya CAD — Product Requirements Document
 
 **Status:** Accepted v1.0 (2026-11-01) · **Owner:** Shubham (shubhs650) · **Product:** Open Engineering Tools (OET)
-**URL:** https://triya-cad-2d.openengtools.com · **Repo:** github.com/shubhs650/triya-cad · **License:** MIT
+**URL:** https://triya-cad.openengtools.com · **Repo:** github.com/shubhs650/triya-cad · **License:** MIT
 
 This document is the source of truth for *what* Triya CAD is and is not. `ARCHITECTURE.md` says *how*. `DECISIONS.md` records *why*. `ROADMAP.md` says *in what order*. When documents conflict, this PRD wins on scope, `DECISIONS.md` wins on rationale.
 

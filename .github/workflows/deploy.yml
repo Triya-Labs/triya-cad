@@ -4,7 +4,7 @@ name: Deploy
 # Workers with static assets (apps/web/wrangler.jsonc).
 #
 #   push to main          -> staging Worker    (triya-cad-staging, its custom domain in the config)
-#   push of a tag v*      -> production Worker (triya-cad-production, triya-cad-2d.openengtools.com)
+#   push of a tag v*      -> production Worker (triya-cad-production, triya-cad.openengtools.com)
 #                            then the GitHub release from docs/releases/<tag>.md
 #   Run workflow (manual) -> staging from the branch picked, or production from a v* tag picked
 #
@@ -113,8 +113,13 @@ jobs:
           URL: ${{ steps.site.outputs.url }}
           NO_COLOR: '1'
         run: |
-          npx --yes wrangler@4.173.1 deploy --config apps/web/wrangler.jsonc --env "$TARGET"
-          echo "Deployed \`$GITHUB_SHA\` ($GITHUB_REF_NAME) to $TARGET: $URL" >> "$GITHUB_STEP_SUMMARY"
+          if npx --yes wrangler@4.173.1 deploy --config apps/web/wrangler.jsonc --env "$TARGET"; then
+            echo "Deployed \`$GITHUB_SHA\` ($GITHUB_REF_NAME) to $TARGET: $URL" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Wrangler's "No access to the specified resource" names no secret or setting (M10-35).
+          bash scripts/cloudflare-access.sh
+          exit 1
 
   release:
     name: github release
@@ -133,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # 1.0.0-beta.2 is a pre-release (DEC-110); 1.0.0 is not.
+          # 1.1.0-beta is a pre-release (DEC-110); 1.0.0 is not.
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
@@ -147,5 +152,7 @@ jobs:
             echo "Release $TAG already existed; kept it."
             exit 0
           fi
+          # The owner names a beta "v1.1.0 Beta" (2026-12-26); the tag stays semver.
+          title="Triya CAD $(printf '%s' "$TAG" | sed -E 's/-beta(\.([0-9]+))?$/ Beta \2/; s/ +$//')"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Triya CAD $TAG" --notes-file "docs/releases/$TAG.md" $pre
+            --title "$title" --notes-file "docs/releases/$TAG.md" $pre

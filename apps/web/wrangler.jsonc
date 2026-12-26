@@ -21,7 +21,7 @@
     // A pushed v* tag. Only on its own domain.
     "production": {
       "workers_dev": false,
-      "routes": [{ "pattern": "triya-cad-2d.openengtools.com", "custom_domain": true }],
+      "routes": [{ "pattern": "triya-cad.openengtools.com", "custom_domain": true }],
     },
   },
 }

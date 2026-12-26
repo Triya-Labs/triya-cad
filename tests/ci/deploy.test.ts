@@ -4,6 +4,7 @@
 // release from docs/releases. Both are Cloudflare Workers with static assets, deployed by a pinned
 // Wrangler from GitHub's runner; the custom domains live in the committed Wrangler config. The
 // Cloudflare token reaches the deploy step only, and nothing deploys until the owner has added it.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -168,6 +169,17 @@ describe('deploy.yml build and deploy', () => {
     expect(upload?.run).not.toContain('pages deploy');
   });
 
+  it('explains a refused upload: which secret or token setting to fix (M10-35)', () => {
+    // Wrangler said only "No access to the specified resource" on the first staging runs.
+    const run = upload?.run ?? '';
+    expect(run).toMatch(/if npx --yes wrangler@\S+ deploy /);
+    expect(run).toContain('bash scripts/cloudflare-access.sh');
+    expect(run.indexOf('bash scripts/cloudflare-access.sh')).toBeGreaterThan(
+      run.indexOf('wrangler@'),
+    );
+    expect(run.trim().endsWith('exit 1')).toBe(true);
+  });
+
   it('gives the Cloudflare token to the deploy step only, and the deploy no write access', () => {
     expect(deployYml.permissions).toEqual({ contents: 'read' });
     expect(deploy.permissions).toBeUndefined();
@@ -208,6 +220,24 @@ describe('deploy.yml GitHub release', () => {
     expect(run).toContain('gh release view');
     expect(run).toContain('gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file');
   });
+
+  it('titles a beta the way the owner names it: v1.1.0-beta is "Triya CAD v1.1.0 Beta"', () => {
+    // Owner 2026-12-26: "just name it v1.1.0 Beta". The tag stays semver (the version check and
+    // the error report's schema need it); only the GitHub release's title reads as a name.
+    const run = (release.steps ?? []).map((s) => s.run ?? '').join('\n');
+    const line = run.split('\n').find((l) => l.trim().startsWith('title='));
+    expect(line, 'a title= line in the release step').toBeDefined();
+    expect(run).toContain('--title "$title"');
+    const titleOf = (tag: string) =>
+      execFileSync('bash', ['-c', `${line}\nprintf '%s' "$title"`], {
+        env: { ...process.env, TAG: tag },
+        encoding: 'utf8',
+      });
+    expect(titleOf('v1.1.0-beta')).toBe('Triya CAD v1.1.0 Beta');
+    expect(titleOf('v1.0.0-beta.2')).toBe('Triya CAD v1.0.0 Beta 2');
+    expect(titleOf('v1.0.0')).toBe('Triya CAD v1.0.0');
+    expect(titleOf('v1.2.0-rc.1')).toBe('Triya CAD v1.2.0-rc.1');
+  });
 });
 
 describe('apps/web/wrangler.jsonc', () => {
@@ -226,13 +256,13 @@ describe('apps/web/wrangler.jsonc', () => {
     expect(config.env['production']?.name).toBeUndefined();
     expect(config.env['staging']?.name).toBeUndefined();
     expect(config.env['production']?.routes).toEqual([
-      { pattern: 'triya-cad-2d.openengtools.com', custom_domain: true },
+      { pattern: 'triya-cad.openengtools.com', custom_domain: true },
     ]);
     const staging = config.env['staging']?.routes ?? [];
     expect(staging).toHaveLength(1);
     expect(staging[0]?.custom_domain).toBe(true);
     expect(staging[0]?.pattern).toMatch(/\.openengtools\.com$/);
-    expect(staging[0]?.pattern).not.toBe('triya-cad-2d.openengtools.com');
+    expect(staging[0]?.pattern).not.toBe('triya-cad.openengtools.com');
   });
 
   it('serves production at its own domain only, staging also at workers.dev', () => {

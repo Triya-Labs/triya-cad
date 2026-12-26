@@ -5,7 +5,7 @@ This is the owner's click-by-click setup for M10-33 (DEC-115). You do it once; a
 | What you do | What happens | Where it shows |
 |---|---|---|
 | A PR merges into `main` | The **Deploy** workflow builds the app and updates staging | https://triya-cad-staging.openengtools.com |
-| You publish a release with a new tag `v<version>` | The **Deploy** workflow builds that tag and updates production, then fills in the GitHub release | https://triya-cad-2d.openengtools.com |
+| You publish a release with a new tag `v<version>` | The **Deploy** workflow builds that tag and updates production, then fills in the GitHub release | https://triya-cad.openengtools.com |
 
 Both sites are Cloudflare Workers that only serve files (no server code): `triya-cad-staging` and `triya-cad-production`. The workflow is `.github/workflows/deploy.yml`, the Cloudflare settings (Worker names, domains) are `apps/web/wrangler.jsonc`. Nothing is deployed until you finish step 5.
 
@@ -34,7 +34,7 @@ Cloudflare cannot attach a site to an address that already has a DNS record.
 
 1. **Domains** > click `openengtools.com` > in its left menu **DNS** > **Records**.
 2. In the search box type `triya-cad-staging`. If a record shows up, click **Edit** on it > **Delete** and confirm.
-3. Do the same for `triya-cad-2d`. (If production is already served from somewhere else that you want to keep until release day, leave this record and delete it just before your first release in step 7.)
+3. Do the same for `triya-cad` (the production address, triya-cad.openengtools.com; type `triya-cad` and look for the record named exactly that, not `triya-cad-staging`). (If production is already served from somewhere else that you want to keep until release day, leave this record and delete it just before your first release in step 7.)
 
 ## Step 3. Create the API token GitHub will use
 
@@ -75,6 +75,7 @@ Your repository is still connected to Cloudflare's own builder (Workers Builds) 
 
 1. Cloudflare dashboard > **Workers & Pages**. You see one or two Workers named `triya-cad` and/or `triya-cad-2d`.
 2. Click the first one > **Settings** tab > **Builds** > **Disconnect** and confirm. Do the same for the other.
+   On the same **Settings** tab, look at **Domains & Routes**. If either old Worker lists `triya-cad.openengtools.com` or `triya-cad-staging.openengtools.com`, click the `…` next to it > **Remove** (or **Delete**). An address can belong to one Worker only, and the release would fail on it with "already in use" or "hostname already has externally managed DNS records".
 3. Now the first staging deploy. On GitHub: repository > **Actions** tab > in the left list click **Deploy** > on the right **Run workflow** > leave **Branch: main** > green **Run workflow** button.
 4. Refresh after a few seconds and click the new run. You will see `cloudflare secrets` and then `deploy to staging`. It takes about 5 minutes. Green ticks mean done; the run's summary shows the address.
 5. Open https://triya-cad-staging.openengtools.com. The first time, DNS and the certificate can take up to 10 minutes; if the browser says the site cannot be reached, wait and retry.
@@ -85,21 +86,21 @@ Your repository is still connected to Cloudflare's own builder (Workers Builds) 
 
 A release is a version number, its notes, and a tag `v<version>` on `main`. The workflow refuses a tag that does not match the version in the code, so prepare it first.
 
-**7a. Prepare the release (Claude does this).** In the project chat write, for example: *"Prepare release 1.0.0-beta.2"*. A PR bumps every package to that version, folds the change notes into `CHANGELOG.md` and adds `docs/releases/v1.0.0-beta.2.md`. Wait until it has merged.
+**7a. Prepare the release (Claude does this).** In the project chat write, for example: *"Prepare release 1.1.0-beta"*. A PR bumps every package to that version, folds the change notes into `CHANGELOG.md` and adds `docs/releases/v1.1.0-beta.md`. Wait until it has merged.
 
 **7b. Publish the release on GitHub (this creates the tag).**
 
 1. Open https://github.com/Triya-Labs/triya-cad/releases/new (or: repository **Code** tab > right column **Releases** > **Draft a new release**).
-2. Click **Choose a tag** (newer layout: **Select tag**), type the new tag, exactly `v` + the version, e.g. `v1.0.0-beta.2`, and click **Create new tag: v1.0.0-beta.2 on publish**.
+2. Click **Choose a tag** (newer layout: **Select tag**), type the new tag, exactly `v` + the version, e.g. `v1.1.0-beta`, and click **Create new tag: v1.1.0-beta on publish**.
 3. **Target:** `main`.
-4. **Release title:** `Triya CAD v1.0.0-beta.2`.
-5. **Description:** leave it empty. The workflow copies the notes from `docs/releases/v1.0.0-beta.2.md` into it.
+4. **Release title:** `Triya CAD v1.1.0 Beta`.
+5. **Description:** leave it empty. The workflow copies the notes from `docs/releases/v1.1.0-beta.md` into it.
 6. For a beta, tick **Set as a pre-release**. For `v1.0.0` leave it unticked (and keep **Set as the latest release** ticked).
 7. Click **Publish release**.
 
-**7c. Watch it go live.** **Actions** tab > **Deploy** > the run named after your tag. It runs `deploy to production` and then `github release`. When both are green, open https://triya-cad-2d.openengtools.com. (A copy of the app that is already open or installed offers the update itself: accept its update prompt.)
+**7c. Watch it go live.** **Actions** tab > **Deploy** > the run named after your tag. It runs `deploy to production` and then `github release`. When both are green, open https://triya-cad.openengtools.com. (A copy of the app that is already open or installed offers the update itself: accept its update prompt.)
 
-If you prefer a terminal later: `git tag v1.0.0-beta.2 origin/main && git push origin v1.0.0-beta.2` does the same, and the workflow then creates the GitHub release itself.
+If you prefer a terminal later: `git tag v1.1.0-beta origin/main && git push origin v1.1.0-beta` does the same, and the workflow then creates the GitHub release itself.
 
 ## Redeploying and going back
 

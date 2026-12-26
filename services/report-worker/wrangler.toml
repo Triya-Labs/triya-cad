@@ -6,7 +6,7 @@ workers_dev = false
 routes = [{ pattern = "report.openengtools.com", custom_domain = true }]
 
 [vars]
-ALLOWED_ORIGIN = "https://triya-cad-2d.openengtools.com"
+ALLOWED_ORIGIN = "https://triya-cad.openengtools.com"
 # The private triage repository, owner/name (ARCHITECTURE.md §17). Set before deploying.
 TRIAGE_REPO = ""
 
