@@ -1,6 +1,6 @@
 {
   "name": "@triya/web",
-  "version": "1.0.0-beta.1",
+  "version": "1.1.0-beta",
   "private": true,
   "description": "Vite + React PWA shell (the only app)",
   "license": "MIT",

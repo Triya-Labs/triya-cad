@@ -1,6 +1,6 @@
 {
   "name": "@triya/testkit",
-  "version": "1.0.0-beta.1",
+  "version": "1.1.0-beta",
   "private": true,
   "description": "Corpus loader, reference-plot diff, round-trip diff, perf harness",
   "license": "MIT",

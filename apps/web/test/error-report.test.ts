@@ -27,7 +27,7 @@ const BYTES = readFileSync(FILE);
 /** Every marker the file holds, read from its text. */
 const MARKERS = [...new Set(BYTES.toString('latin1').match(/MARKER_[A-Z_]+/g))];
 
-const ORIGIN = 'https://triya-cad-2d.openengtools.com';
+const ORIGIN = 'https://triya-cad.openengtools.com';
 const CHROME =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 

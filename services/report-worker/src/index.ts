@@ -25,7 +25,7 @@ export interface Env {
   readonly ALLOWED_ORIGIN?: string;
 }
 
-export const DEFAULT_ORIGIN = 'https://triya-cad-2d.openengtools.com';
+export const DEFAULT_ORIGIN = 'https://triya-cad.openengtools.com';
 
 /** Reports filed per client address per hour, in one worker instance (best effort). */
 export const PER_HOUR = 10;
