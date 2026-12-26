@@ -57,13 +57,19 @@ if [ "$has" != true ]; then
   fi
   explain "The token's Account Resources do not include the account CLOUDFLARE_ACCOUNT_ID names. Edit the token (My Profile > API Tokens > the token > Edit): Account Resources > Include > the account that has $ZONE_NAME (docs/DEPLOY.md, step 3, item 6). If that account is the one in the secret, also check the secret is its Account ID."
 fi
+# The zone and the Workers permission are separate token settings; name every one that is wrong.
+# A token made for the old Pages preview (Cloudflare Pages: Edit only) fails both.
+problems=0
 if [ -z "$zone_id" ]; then
-  explain "The token cannot see the zone $ZONE_NAME, so Cloudflare cannot attach the site's address. Edit the token: Zone Resources > Include > Specific zone > $ZONE_NAME (docs/DEPLOY.md, step 3, item 7). If $ZONE_NAME is in another Cloudflare account, use that account's ID and a token made there."
-fi
-if [ "$same_account" != yes ]; then
-  explain "$ZONE_NAME is in another Cloudflare account than the one CLOUDFLARE_ACCOUNT_ID names. Put the Account ID shown on $ZONE_NAME's Overview page into the secret (docs/DEPLOY.md, step 4)."
+  echo "::error::The token cannot see the zone $ZONE_NAME, so Cloudflare cannot attach the site's address. Edit the token: Zone Resources > Include > Specific zone > $ZONE_NAME (docs/DEPLOY.md, step 3, item 7). If $ZONE_NAME is in another Cloudflare account, use that account's ID and a token made there."
+  problems=1
+elif [ "$same_account" != yes ]; then
+  echo "::error::$ZONE_NAME is in another Cloudflare account than the one CLOUDFLARE_ACCOUNT_ID names. Put the Account ID shown on $ZONE_NAME's Overview page into the secret (docs/DEPLOY.md, step 4)."
+  problems=1
 fi
 if [ "$(json 'r.success === true' "$(api "accounts/$id/workers/scripts")")" != true ]; then
-  explain "The token reaches the account and $ZONE_NAME but may not manage Workers: it lacks Workers Scripts Edit. Make a new token from the Edit Cloudflare Workers template, leaving its Permissions as they are (docs/DEPLOY.md, step 3), and paste it into CLOUDFLARE_API_TOKEN."
+  echo "::error::The token may not manage Workers: it lacks Workers Scripts Edit, which a token made for the old Pages preview does not have. Make a new token from the Edit Cloudflare Workers template, leaving its Permissions as they are (docs/DEPLOY.md, step 3), and paste it into CLOUDFLARE_API_TOKEN (step 4)."
+  problems=1
 fi
+[ "$problems" = 0 ] || exit 0
 explain "The token and account look right: the token is active, sees the account and $ZONE_NAME and may manage its Workers. Read Wrangler's error above: an address already used by another Worker (docs/DEPLOY.md, step 6, item 2) or a DNS record on it (step 2) are the usual causes."

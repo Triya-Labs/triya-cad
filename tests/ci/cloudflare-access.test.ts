@@ -106,9 +106,23 @@ describe('scripts/cloudflare-access.sh', () => {
       'user/tokens/verify': active,
       'accounts?per_page=50': accounts(ACCOUNT),
       'zones?name=openengtools.com': ok([]),
+      [`accounts/${ACCOUNT}/workers/scripts`]: ok([]),
     });
     expect(errors(out)).toHaveLength(1);
     expect(errors(out)[0]).toMatch(/Zone Resources/);
+  });
+
+  it("the old Pages preview's token: both the zone and the Workers permission are named", () => {
+    // What the staging run of 2026-12-26 found: active, the right account, no zone.
+    const out = explain({
+      'user/tokens/verify': active,
+      'accounts?per_page=50': accounts(ACCOUNT),
+      'zones?name=openengtools.com': ok([]),
+    });
+    expect(out).toMatch(/It sees 1 account\(s\); CLOUDFLARE_ACCOUNT_ID is one of them/);
+    expect(errors(out)).toHaveLength(2);
+    expect(errors(out)[0]).toMatch(/Zone Resources/);
+    expect(errors(out)[1]).toMatch(/Edit Cloudflare Workers/);
   });
 
   it('a token without the Workers permissions', () => {

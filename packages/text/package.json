@@ -1,6 +1,6 @@
 {
   "name": "@triya/text",
-  "version": "1.0.0-beta.1",
+  "version": "1.1.0-beta",
   "private": true,
   "description": "SHX parser/renderer, TTF shaping, MTEXT formatting engine",
   "license": "MIT",
